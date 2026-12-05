@@ -179,6 +179,9 @@ static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, e
 
 static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs) __attribute__((noreturn));
 static void Patch(uint32_t site);
+// The instruction at `pc` as the CPU may still run it: a patched site's original one, which a
+// stale instruction cache line can run (and trap with) after the patch.
+static uint32_t Instruction(uint32_t pc);
 
 // Which instruction faulted: the kernel's saved pc points at it or 8 bytes past it, depending on
 // the path the exception took. The one whose decoded access hits the faulting address is it.
@@ -196,7 +199,7 @@ static int FindFaulting(CpuRegisters *regs, uint32_t far, uint32_t *pcOut, struc
         r.r[13] = regs->sp;
         r.r[14] = regs->lr;
         r.r[15] = pc;
-        if (ArmAccessDecode(*(const uint32_t *)pc, &r, a))
+        if (ArmAccessDecode(Instruction(pc), &r, a))
             continue;
         for (i = 0; i < a->count; i++)
             if ((far & ~0xFFFu) == (a->units[i].address & ~0xFFFu)) {
@@ -242,7 +245,7 @@ void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
     target = Classify(excep->far, &host);
     if (target == TARGET_NONE || FindFaulting(regs, excep->far, &pc, &access))
         Fatal(excep, regs);
-    if (!ConditionPassed(*(const uint32_t *)pc, regs->cpsr)) {
+    if (!ConditionPassed(Instruction(pc), regs->cpsr)) {
         regs->pc = pc + 4;  // cannot fault, but be safe
         return;
     }
@@ -338,6 +341,13 @@ static struct PatchSite *FindSite(uint32_t site)
         if (sSites[i].site == site)
             return &sSites[i];
     return NULL;
+}
+
+static uint32_t Instruction(uint32_t pc)
+{
+    const struct PatchSite *s = FindSite(pc);
+
+    return s ? s->insn : *(const uint32_t *)pc;
 }
 
 static void Patch(uint32_t site)
