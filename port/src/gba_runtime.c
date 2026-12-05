@@ -1,6 +1,9 @@
 // The libgcc division helpers that game code calls by name, with agbcc's behaviour:
 // dividing by zero returns 0 instead of trapping, and INT_MIN / -1 wraps.
 
+#ifndef WL4_3DS
+// On ARM these are libgcc's own (they also hold __aeabi_idiv), with the same results: its
+// division by zero goes to __aeabi_idiv0, which returns 0, and the 3DS port links that.
 int __divsi3(int a, int b)
 {
     if (b == 0)
@@ -26,6 +29,8 @@ unsigned int __umodsi3(unsigned int a, unsigned int b)
 {
     return b == 0 ? 0 : a % b;
 }
+
+#endif
 
 // m4a's asm helper (asm/m4a_asm.s, an ARM umull): the high 32 bits of an unsigned product.
 unsigned int umul3232H32(unsigned int multiplier, unsigned int multiplicand)

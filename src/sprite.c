@@ -858,11 +858,11 @@ init_loop:
         goto init_loop;
     }
 
-    r2 = 0x040000D4;
+    r2 = GBA_HW(0x040000D4);
     r1 = (u32)sPrimarySpriteGraphicsPointers;
     r0 = *(u32*)r1;
     *(volatile u32*)(r2 + 0) = r0;
-    r0 = 0x06017800;
+    r0 = GBA_HW(0x06017800);
     *(volatile u32*)(r2 + 4) = r0;
     r3 = (u32)sPrimarySpriteGraphicsSizes;
     r0 = *(u32*)r3;
@@ -875,7 +875,7 @@ init_loop:
     r1 = (u32)sPrimarySpritePalettePointers;
     r0 = *(u32*)r1;
     *(volatile u32*)(r2 + 0) = r0;
-    r0 = 0x050003E0;
+    r0 = GBA_HW(0x050003E0);
     *(volatile u32*)(r2 + 4) = r0;
     r0 = 0x80000010;
     *(volatile u32*)(r2 + 8) = r0;
@@ -929,7 +929,7 @@ main_loop:
     r0 = r2 + r1;
     r3 = *(u32*)r0;
     r0 = r5 << 11;
-    r1 = 0x06014000;
+    r1 = GBA_HW(0x06014000);
     r4 = r0 + r1;
     r1 = (u32)sPrimarySpriteGraphicsSizes;
     r0 = r2 + r1;
@@ -945,7 +945,7 @@ main_loop:
     r2 += r0;
     r2 = *(u32*)r2;
     r0 = r5 << 5;
-    r3 = 0x05000300;
+    r3 = GBA_HW(0x05000300);
     r4 = r0 + r3;
     r1 >>= 11;
     *(volatile u32*)(r6 + 0) = r2;

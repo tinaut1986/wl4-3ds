@@ -57,14 +57,14 @@ void BackupPalettesToSecondaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x05000000;
-    dma[1] = 0x02020400;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x05000000);
+    dma[1] = GBA_HW(0x02020400);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x05000200;
-    dma[1] = 0x02020600;
+    dma[0] = GBA_HW(0x05000200);
+    dma[1] = GBA_HW(0x02020600);
     dma[2] = control;
     dma[2];
 }
@@ -74,14 +74,14 @@ void BackupPalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x05000000;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x05000000);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x05000200;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x05000200);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -91,14 +91,14 @@ void CopySecondaryPalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x02020400;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x02020400);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x02020600;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x02020600);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -108,14 +108,14 @@ void CopyAlternatePalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x02020800;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x02020800);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x02020A00;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x02020A00);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -125,14 +125,14 @@ void CopyAlternateBgAndSecondaryObjPalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x02020800;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x02020800);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x02020600;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x02020600);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -148,8 +148,8 @@ void BuildGrayscaleBgPaletteBuffer(void)
     s32 remaining;
 
     weights = sGrayscaleWeights;
-    destination = (u16*)0x02020800;
-    source = (const u16*)0x02020400;
+    destination = (u16*)GBA_HW(0x02020800);
+    source = (const u16*)GBA_HW(0x02020400);
     redWeight = weights.red;
     greenWeight = weights.green;
     blueWeight = weights.blue;
@@ -225,9 +225,9 @@ void UploadColorFadePalettes(void)
     if (flags != 0) {
         value = flags & 1;
         if (value != 0) {
-            dma = (vu32*)0x040000D4;
-            dma[0] = 0x02020000;
-            dma[1] = 0x05000000;
+            dma = (vu32*)GBA_HW(0x040000D4);
+            dma[0] = GBA_HW(0x02020000);
+            dma[1] = GBA_HW(0x05000000);
             dma[2] = 0x80000100;
             dma[2];
             value = flags & 0xFE;
@@ -236,9 +236,9 @@ void UploadColorFadePalettes(void)
         flags = fade->uploadFlags;
         value = flags & 2;
         if (value != 0) {
-            dma = (vu32*)0x040000D4;
-            dma[0] = 0x02020200;
-            dma[1] = 0x05000200;
+            dma = (vu32*)GBA_HW(0x040000D4);
+            dma[0] = GBA_HW(0x02020200);
+            dma[1] = GBA_HW(0x05000200);
             dma[2] = 0x80000100;
             dma[2];
             value = flags & 0xFD;
@@ -259,8 +259,8 @@ void ColorFadingProcess(void)
     if (flags != 0) {
         value = flags & 1;
         if (value != 0) {
-            dmaSmall = (vu32*)0x040000D4;
-            dmaSmall[0] = 0x02020000;
+            dmaSmall = (vu32*)GBA_HW(0x040000D4);
+            dmaSmall[0] = GBA_HW(0x02020000);
             value = 160;
             value <<= 19;
             dmaSmall[1] = value;
@@ -273,9 +273,9 @@ void ColorFadingProcess(void)
         flags = fade[4];
         value = flags & 2;
         if (value != 0) {
-            dmaSmall = (vu32*)0x040000D4;
-            dmaSmall[0] = 0x02020200;
-            dmaSmall[1] = 0x05000200;
+            dmaSmall = (vu32*)GBA_HW(0x040000D4);
+            dmaSmall[0] = GBA_HW(0x02020200);
+            dmaSmall[1] = GBA_HW(0x05000200);
             dmaSmall[2] = 0x80000100;
             dmaSmall[2];
             value = flags & 0xFD;
@@ -293,12 +293,12 @@ void ColorFadingProcess(void)
         if (timerFlags != 0) {
             timerValue = timerFlags & 2;
             if (timerValue != 0) {
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 timerValue = timer[1] << 5;
-                base = 0x02020E00;
+                base = GBA_HW(0x02020E00);
                 dma[0] = timerValue + base;
                 timerValue = timer[1] << 5;
-                base = 0x05000200;
+                base = GBA_HW(0x05000200);
                 dma[1] = timerValue + base;
                 timerValue = timer[2] << 4;
                 base = 0x80000000;
@@ -314,9 +314,9 @@ void ColorFadingProcess(void)
             if (timerFlags != 0) {
                 timerValue = timerFlags & 1;
                 if (timerValue != 0) {
-                    dma = (vu32*)0x040000D4;
+                    dma = (vu32*)GBA_HW(0x040000D4);
                     timerValue = timer[1] << 5;
-                    base = 0x02020C00;
+                    base = GBA_HW(0x02020C00);
                     dma[0] = timerValue + base;
                     timerValue = timer[1] << 5;
                     base = 160;
@@ -350,12 +350,12 @@ void UploadBossColorFadePalettes(void)
     if (flags != 0) {
         value = flags & 2;
         if (value != 0) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             value = timer[1] << 5;
-            base = 0x02020E00;
+            base = GBA_HW(0x02020E00);
             dma[0] = value + base;
             value = timer[1] << 5;
-            base = 0x05000200;
+            base = GBA_HW(0x05000200);
             dma[1] = value + base;
             value = timer[2] << 4;
             base = 0x80000000;
@@ -371,12 +371,12 @@ void UploadBossColorFadePalettes(void)
         if (flags != 0) {
             value = flags & 1;
             if (value != 0) {
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 value = timer[1] << 5;
-                base = 0x02020C00;
+                base = GBA_HW(0x02020C00);
                 dma[0] = value + base;
                 value = timer[1] << 5;
-                base = 0x05000000;
+                base = GBA_HW(0x05000000);
                 dma[1] = value + base;
                 value = timer[2] << 4;
                 base = 0x80000000;
@@ -415,7 +415,7 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
             {
                 register u16* destinationInit PIN("r1");
 
-                destinationInit = (u16*)0x02020000;
+                destinationInit = (u16*)GBA_HW(0x02020000);
                 COMPILER_BARRIER(destinationInit);
                 destination = destinationInit;
             }
@@ -423,10 +423,10 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
             flags = fadeLow->sourceFlags;
             test = 1;
             test &= flags;
-            sourceInit = (u16*)0x02020400;
+            sourceInit = (u16*)GBA_HW(0x02020400);
             source = sourceInit;
             if (test != 0) {
-                sourceInit = (u16*)0x02020800;
+                sourceInit = (u16*)GBA_HW(0x02020800);
                 source = sourceInit;
             }
         } else {
@@ -436,16 +436,16 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
             u32 test;
             u16* sourceInit;
 
-            destinationInit = (u16*)0x02020200;
+            destinationInit = (u16*)GBA_HW(0x02020200);
             destination = destinationInit;
             fadeLow = fade;
             flags = fadeLow->sourceFlags;
             test = 2;
             test &= flags;
-            sourceInit = (u16*)0x02020600;
+            sourceInit = (u16*)GBA_HW(0x02020600);
             source = sourceInit;
             if (test != 0) {
-                sourceInit = (u16*)0x02020A00;
+                sourceInit = (u16*)GBA_HW(0x02020A00);
                 source = sourceInit;
             }
         }
@@ -744,24 +744,24 @@ speed_ready: {
 
         fadeLow = fade;
         factor = fadeLow->progress;
-        GP_SET(pointers.dst, (u16*)0x02020000);
+        GP_SET(pointers.dst, (u16*)GBA_HW(0x02020000));
 
         if (paletteSet == 0) {
             register u16* srcAInit PIN("r1");
             register u16* srcBInit PIN("r2");
 
-            srcAInit = (u16*)0x02020400;
+            srcAInit = (u16*)GBA_HW(0x02020400);
             COMPILER_BARRIER(srcAInit);
             srcA = srcAInit;
-            srcBInit = (u16*)0x02020800;
+            srcBInit = (u16*)GBA_HW(0x02020800);
             GP_SET(pointers.srcB, srcBInit);
         } else {
             u16* srcBInit;
             u16* srcAInit;
 
-            srcBInit = (u16*)0x02020400;
+            srcBInit = (u16*)GBA_HW(0x02020400);
             GP_SET(pointers.srcB, srcBInit);
-            srcAInit = (u16*)0x02020800;
+            srcAInit = (u16*)GBA_HW(0x02020800);
             srcA = srcAInit;
         }
 
@@ -927,7 +927,7 @@ void ConvertObjPaletteBankToGrayscale(u8 arg0)
         u32 base;
 
         offset = paletteIndex << 5;
-        base = 0x05000200;
+        base = GBA_HW(0x05000200);
         palette = (u16*)(offset + base);
     }
     colorIndex = paletteIndex << 4;
@@ -978,12 +978,12 @@ void ConvertObjPaletteBankToGrayscale(u8 arg0)
         u32 base;
         register u32 value PIN("r0");
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         offset = paletteIndex << 5;
-        base = 0x05000200;
+        base = GBA_HW(0x05000200);
         value = offset + base;
         dma[0] = value;
-        r7Value = 0x02020600;
+        r7Value = GBA_HW(0x02020600);
         ASM_BARRIER_VOLATILE(: "+r"(r7Value));
         value = offset + r7Value;
         dma[1] = value;
@@ -1036,12 +1036,12 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
 
     copyBack = 0;
     if (gSubGameMode == 2 || gSubGameMode == 6) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         paletteOffset = palette << 5;
-        type = 0x05000200;
+        type = GBA_HW(0x05000200);
         value = paletteOffset + type;
         dma[0] = value;
-        type = 0x02021200;
+        type = GBA_HW(0x02021200);
         value = paletteOffset + type;
         dma[1] = value;
         type = count << 4;
@@ -1050,12 +1050,12 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
         dma[2] = value;
         value = dma[2];
     } else {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         paletteOffset = palette << 5;
-        type = 0x02020600;
+        type = GBA_HW(0x02020600);
         value = paletteOffset + type;
         dma[0] = value;
-        type = 0x02021200;
+        type = GBA_HW(0x02021200);
         value = paletteOffset + type;
         dma[1] = value;
         type = count << 4;
@@ -1067,7 +1067,7 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
     }
 
     if (mode == 1) {
-        mode = 0x05000200;
+        mode = GBA_HW(0x05000200);
         dst = (u16*)(paletteOffset + mode);
         if (type != 0) {
             value = 0x7FFF;
@@ -1086,7 +1086,7 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
         return;
     }
     if (mode == 3) {
-        mode = 0x05000200;
+        mode = GBA_HW(0x05000200);
         COMPILER_BARRIER(mode);
         dst = (u16*)(paletteOffset + mode);
         if (type != 0) {
@@ -1107,11 +1107,11 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
 copy_palette:
 
     if (copyBack != 0) {
-        dma = (vu32*)0x040000D4;
-        mode = 0x05000200;
+        dma = (vu32*)GBA_HW(0x040000D4);
+        mode = GBA_HW(0x05000200);
         value = paletteOffset + mode;
         dma[0] = value;
-        mode = 0x02020600;
+        mode = GBA_HW(0x02020600);
         value = paletteOffset + mode;
         dma[1] = value;
         value = 0x80000000;
@@ -1177,13 +1177,13 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
     if (gSubGameMode == 2 || gSubGameMode == 6) {
         value = timer[0];
         if (value == 2 || value == 4 || value == 6 || value == 8) {
-            reg = (vu32*)0x040000D4;
+            reg = (vu32*)GBA_HW(0x040000D4);
             offset = paletteIndex << 5;
-            value = 0x05000000;
+            value = GBA_HW(0x05000000);
             COMPILER_BARRIER(value);
             value = offset + value;
             reg[0] = value;
-            value = 0x02021000;
+            value = GBA_HW(0x02021000);
             offset += value;
             reg[1] = offset;
             value = tileCount << 4;
@@ -1193,12 +1193,12 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
             reg[2];
         }
     } else {
-        reg = (vu32*)0x040000D4;
+        reg = (vu32*)GBA_HW(0x040000D4);
         value = paletteIndex << 5;
-        offset = 0x02020400;
+        offset = GBA_HW(0x02020400);
         offset += value;
         reg[0] = offset;
-        offset = 0x02021000;
+        offset = GBA_HW(0x02021000);
         value += offset;
         reg[1] = value;
         value = tileCount << 4;
@@ -1214,7 +1214,7 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
         u16* ptr;
         register u32 fill PIN("r2");
 
-        base = 0x05000000;
+        base = GBA_HW(0x05000000);
         COMPILER_BARRIER(base);
         value = paletteIndex << 5;
         base = (value) - (-(base));
@@ -1237,7 +1237,7 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
         u16* ptr;
         u32 fill;
 
-        base = 0x05000000;
+        base = GBA_HW(0x05000000);
         COMPILER_BARRIER(base);
         value = paletteIndex << 5;
         base = (value) - (-(base));
@@ -1256,13 +1256,13 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
     }
 
     if (uploadAgain != 0) {
-        reg = (vu32*)0x040000D4;
+        reg = (vu32*)GBA_HW(0x040000D4);
         offset = paletteIndex << 5;
-        value = 0x05000000;
+        value = GBA_HW(0x05000000);
         COMPILER_BARRIER(value);
         value = offset + value;
         reg[0] = value;
-        value = 0x02020400;
+        value = GBA_HW(0x02020400);
         COMPILER_BARRIER(value);
         offset += value;
         reg[1] = offset;
@@ -1291,7 +1291,7 @@ void UpdateBossDefeatPaletteFade(void)
             temp_r0 = (u8)temp_r0;
             if ((u32)temp_r0 <= 0x20U) {
                 temp_r1 = gBossDefeatTimer[1] << 5;
-                ApplyTimedPaletteFade((s16*)(temp_r1 + 0x02020E00), (u16*)(temp_r1 + 0x02021200), gBossDefeatTimer);
+                ApplyTimedPaletteFade((s16*)(temp_r1 + GBA_HW(0x02020E00)), (u16*)(temp_r1 + GBA_HW(0x02021200)), gBossDefeatTimer);
                 gBossDefeatTimer[4] = 2U;
                 return;
             }
@@ -1320,7 +1320,7 @@ void UpdateGoldenDivaPaletteFade(void)
             temp_r0 = (u8)temp_r0;
             if ((u32)temp_r0 <= 0x20U) {
                 temp_r1 = gGoldenDivaRoomTimer[1] << 5;
-                ApplyTimedPaletteFade((s16*)(temp_r1 + 0x02020C00), (u16*)(temp_r1 + 0x02021000), gGoldenDivaRoomTimer);
+                ApplyTimedPaletteFade((s16*)(temp_r1 + GBA_HW(0x02020C00)), (u16*)(temp_r1 + GBA_HW(0x02021000)), gGoldenDivaRoomTimer);
                 gGoldenDivaRoomTimer[4] = 1U;
                 return;
             }
@@ -1672,8 +1672,8 @@ void BuildRoomTintPalette(u32 arg0)
     s32 channelIndex;
 
     direction = (u8)arg0;
-    destination = (u16*)0x02020800;
-    source = (u16*)0x02020400;
+    destination = (u16*)GBA_HW(0x02020800);
+    source = (u16*)GBA_HW(0x02020400);
     *destination = 0;
     *source = 0;
     destination++;
@@ -1748,12 +1748,12 @@ s32 UpdatePaletteFadeStep(u32 arg0, u32 arg1)
     } else if (gColorFading.progress == sPaletteFadeStepLimits[tableIndex]) {
         if (mode != 0) {
             if (gColorFading.type == 1) {
-                *(vu16*)0x04000050 = 0x00BF;
+                *(vu16*)GBA_HW(0x04000050) = 0x00BF;
             } else {
-                *(vu16*)0x04000050 = 0x00FF;
+                *(vu16*)GBA_HW(0x04000050) = 0x00FF;
             }
             gBldy = 16;
-            *(vu16*)0x04000054 = 16;
+            *(vu16*)GBA_HW(0x04000054) = 16;
         } else {
             if ((gColorFading.sourceFlags & 1) != 0) {
                 CopyAlternateBgAndSecondaryObjPalettesToPrimaryBuffers();
@@ -1794,10 +1794,10 @@ void InitializeColorFadeEffect(void)
             if (HandleSwitchColorFade() != 0) {
                 vu32* dma;
                 register u32 value PIN("r0");
-                dma = (vu32*)0x040000D4;
-                value = 0x02020800;
+                dma = (vu32*)GBA_HW(0x040000D4);
+                value = GBA_HW(0x02020800);
                 dma[0] = value;
-                value = 0x05000000;
+                value = GBA_HW(0x05000000);
                 dma[1] = value;
                 value = 0x80000100;
                 dma[2] = value;
@@ -1837,10 +1837,10 @@ void FillColorFadePalettes(void)
     if (fade[0] == 1) {
         color = 0x7FFF;
     }
-    dst0 = (u16*)0x02020000;
-    dst1 = (u16*)0x02020200;
-    dst2 = (u16*)0x05000000;
-    dst3 = (u16*)0x05000200;
+    dst0 = (u16*)GBA_HW(0x02020000);
+    dst1 = (u16*)GBA_HW(0x02020200);
+    dst2 = (u16*)GBA_HW(0x05000000);
+    dst3 = (u16*)GBA_HW(0x05000200);
     count = 255;
     do {
         *dst0 = color;

@@ -3,7 +3,7 @@
 
 #include "gba/types.h"
 
-#define FLASH_BASE ((u8 *)0xE000000)
+#define FLASH_BASE ((u8 *)GBA_HW(0xE000000))
 
 #define FLASH_WRITE(addr, data) ((*(vu8 *)(FLASH_BASE + (addr))) = (data))
 

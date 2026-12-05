@@ -425,38 +425,38 @@ extern GBA_PTR(const u8*) sHeartMeterGfx[];
 
 void LoadHudSpriteGraphics(void)
 {
-    DmaCopy16(3, sCommonSpritesGfx, 0x6011000, sizeof(sCommonSpritesGfx));
+    DmaCopy16(3, sCommonSpritesGfx, GBA_HW(0x6011000), sizeof(sCommonSpritesGfx));
 
     if (gCurrentStageNumber != STAGE_BOSS) {
         return;
     }
 
-    DmaCopy16(3, sBossStageSpritesGfx, 0x6012400, sizeof(sBossStageSpritesGfx));
+    DmaCopy16(3, sBossStageSpritesGfx, GBA_HW(0x6012400), sizeof(sBossStageSpritesGfx));
 
     switch (gCurrentShopItem) {
         case SHOP_ITEM_APPLE_BOMB:
-            DmaCopy16(3, sAppleBombGfx, 0x6013000, sizeof(sAppleBombGfx));
+            DmaCopy16(3, sAppleBombGfx, GBA_HW(0x6013000), sizeof(sAppleBombGfx));
             break;
         case SHOP_ITEM_BLAST_CANNON:
-            DmaCopy16(3, sBlastCannonGfx, 0x6013000, sizeof(sBlastCannonGfx));
+            DmaCopy16(3, sBlastCannonGfx, GBA_HW(0x6013000), sizeof(sBlastCannonGfx));
             break;
         case SHOP_ITEM_VIZORMAN:
-            DmaCopy16(3, sVizormanGfx, 0x6013000, sizeof(sVizormanGfx));
+            DmaCopy16(3, sVizormanGfx, GBA_HW(0x6013000), sizeof(sVizormanGfx));
             break;
         case SHOP_ITEM_BUGLE:
-            DmaCopy16(3, sBugleGfx, 0x6013000, sizeof(sBugleGfx));
+            DmaCopy16(3, sBugleGfx, GBA_HW(0x6013000), sizeof(sBugleGfx));
             break;
         case SHOP_ITEM_BLACK_DOG:
-            DmaCopy16(3, sBlackDogGfx, 0x6013000, sizeof(sBlackDogGfx));
+            DmaCopy16(3, sBlackDogGfx, GBA_HW(0x6013000), sizeof(sBlackDogGfx));
             break;
         case SHOP_ITEM_LARGE_LIPS:
-            DmaCopy16(3, sLargeLipsGfx, 0x6013000, sizeof(sLargeLipsGfx));
+            DmaCopy16(3, sLargeLipsGfx, GBA_HW(0x6013000), sizeof(sLargeLipsGfx));
             break;
         case SHOP_ITEM_BIG_FIST:
-            DmaCopy16(3, sBigFistGfx, 0x6013000, sizeof(sBigFistGfx));
+            DmaCopy16(3, sBigFistGfx, GBA_HW(0x6013000), sizeof(sBigFistGfx));
             break;
         case SHOP_ITEM_BLACK_DRAGON:
-            DmaCopy16(3, sBlackDragonGfx, 0x6013000, sizeof(sBlackDragonGfx));
+            DmaCopy16(3, sBlackDragonGfx, GBA_HW(0x6013000), sizeof(sBlackDragonGfx));
             break;
     }
 }
@@ -469,7 +469,7 @@ void UpdateBossHealthGauge(void)
 #ifdef PORTABLE
     PortRumbleBossHealth();
 #endif
-    DmaCopy16(3, GP(sBossLifeMeterGfx[health]), 0x6012C00, 10 * TILE_SIZE_4BPP);
+    DmaCopy16(3, GP(sBossLifeMeterGfx[health]), GBA_HW(0x6012C00), 10 * TILE_SIZE_4BPP);
 }
 
 void UpdateWarioLifeHud(void)

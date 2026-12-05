@@ -320,13 +320,13 @@ void AerodentWeakPointUpdateHitbox(void)
 }
 void AerodentLoadNormalGraphics(void)
 {
-    DmaCopy16(3, sUnk_83DB610, (void *)0x06015800, 0x100);
-    DmaCopy16(3, sUnk_83DB610 + 128, (void *)0x06015C00, 0x100);
+    DmaCopy16(3, sUnk_83DB610, (void *)GBA_HW(0x06015800), 0x100);
+    DmaCopy16(3, sUnk_83DB610 + 128, (void *)GBA_HW(0x06015C00), 0x100);
 }
 void AerodentLoadFlashGraphics(void)
 {
-    DmaCopy16(3, sUnk_83DB810, (void *)0x06015800, 0x100);
-    DmaCopy16(3, sUnk_83DB810 + 128, (void *)0x06015C00, 0x100);
+    DmaCopy16(3, sUnk_83DB810, (void *)GBA_HW(0x06015800), 0x100);
+    DmaCopy16(3, sUnk_83DB810 + 128, (void *)GBA_HW(0x06015C00), 0x100);
 }
 void AerodentUpdateDamageGraphics(void)
 {

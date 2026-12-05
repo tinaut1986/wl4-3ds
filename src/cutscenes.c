@@ -271,13 +271,13 @@ void InitializeAffineCutsceneBackground(void)
     fill = 0;
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)&fill;
-    dma[1] = 0x06003FC0;
+    dma[1] = GBA_HW(0x06003FC0);
     dma[2] = 0x85000010;
     dma[2];
 
     fill = -1;
     dma[0] = (u32)&fill;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000400;
     dma[2];
 
@@ -286,8 +286,8 @@ void InitializeAffineCutsceneBackground(void)
     dma[2] = 0x80000020;
     dma[2];
 
-    CopyCutsceneTilemapRect(sUnk_82844B8, (u16*)0x060088E8, 9, 3, 16);
-    DecodeCutsceneTileRuns(sUnk_82844EE, (u16*)0x06008000);
+    CopyCutsceneTilemapRect(sUnk_82844B8, (u16*)GBA_HW(0x060088E8), 9, 3, 16);
+    DecodeCutsceneTileRuns(sUnk_82844EE, (u16*)GBA_HW(0x06008000));
 
     REG_BG0CNT = 0x1001;
     REG_BG2CNT = 0x5180;
@@ -366,14 +366,14 @@ void UpdateAffineCutsceneBackground(s32 frame)
                     value += 31;
                 }
                 color = value >> 5;
-                *(vu16*)0x0500002A = CUTSCENE_GRAY(color);
+                *(vu16*)GBA_HW(0x0500002A) = CUTSCENE_GRAY(color);
 
                 value = (timer * 5) << 2;
                 if (value < 0) {
                     value += 31;
                 }
                 color = value >> 5;
-                *(vu16*)0x0500002C = CUTSCENE_GRAY(color);
+                *(vu16*)GBA_HW(0x0500002C) = CUTSCENE_GRAY(color);
 
                 timer = timer * 3;
                 value = timer << 2;
@@ -381,14 +381,14 @@ void UpdateAffineCutsceneBackground(s32 frame)
                     value += 31;
                 }
                 color = value >> 5;
-                *(vu16*)0x0500002E = CUTSCENE_GRAY(color);
+                *(vu16*)GBA_HW(0x0500002E) = CUTSCENE_GRAY(color);
 
                 value = timer << 1;
                 if (value < 0) {
                     value += 31;
                 }
                 color = value >> 5;
-                *(vu16*)0x05000032 = CUTSCENE_GRAY(color);
+                *(vu16*)GBA_HW(0x05000032) = CUTSCENE_GRAY(color);
             } else {
                 gUnk_3002C64 = 0;
                 gUnk_3002C60++;
@@ -432,11 +432,11 @@ void InitializeVariantCutsceneBackground(void)
     fillPtr = &fillValue;
     fillValue = 0;
     dma[0] = (u32)fillPtr;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x81000800;
     dma[2];
 
-    DecodeCutsceneTileRuns(sUnk_828566C, (u16*)0x06008000);
+    DecodeCutsceneTileRuns(sUnk_828566C, (u16*)GBA_HW(0x06008000));
 
     variant = &gUnk_3002C7C;
     variantValue = *variant;
@@ -444,7 +444,7 @@ void InitializeVariantCutsceneBackground(void)
     if (variantValue != 0) {
         tileRuns = sUnk_828588C;
     }
-    DecodeCutsceneTileRuns(tileRuns, (u16*)0x06008800);
+    DecodeCutsceneTileRuns(tileRuns, (u16*)GBA_HW(0x06008800));
 
     REG_BG0CNT = 0x1000;
     REG_BG1CNT = 0x1100;
@@ -498,7 +498,7 @@ void UpdateCutsceneSequence150(s32 frame)
                     } else if ((frame & 7) == 7) {
                         gCutsceneBackgroundVerticalOffset++;
                     }
-                    *(vu16*)0x04000016 = gCutsceneBackgroundVerticalOffset;
+                    *(vu16*)GBA_HW(0x04000016) = gCutsceneBackgroundVerticalOffset;
                 } else {
                     {
                         u32 loadedTimer;
@@ -597,13 +597,13 @@ void InitializeCutsceneBackgroundGraphics(void)
 
     zero = 0;
     dma[0] = (u32)&zero;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x81000C00;
     dma[2];
 
-    DecodeCutsceneTileRuns((u16*)sUnk_82873E4, (u16*)0x06008000);
-    DecodeCutsceneTileRuns((u16*)sUnk_8287472, (u16*)0x06008800);
-    DecodeCutsceneTileRuns((u16*)sUnk_828759C, (u16*)0x06009000);
+    DecodeCutsceneTileRuns((u16*)sUnk_82873E4, (u16*)GBA_HW(0x06008000));
+    DecodeCutsceneTileRuns((u16*)sUnk_8287472, (u16*)GBA_HW(0x06008800));
+    DecodeCutsceneTileRuns((u16*)sUnk_828759C, (u16*)GBA_HW(0x06009000));
 
     REG_BG0CNT = 0x1000;
     REG_BG1CNT = 0x1100;
@@ -652,28 +652,28 @@ void InitializeLayeredScrollCutscene(void)
     fillPointer = &fillValue;
     fillValue = 0;
     dma[0] = (u32)fillPointer;
-    dma[1] = 0x06007FE0;
+    dma[1] = GBA_HW(0x06007FE0);
     dma[2] = 0x81000010;
     dma[2];
 
     fillValue32 = 0x03FF03FF;
     dma[0] = (u32)&fillValue32;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000800;
     dma[2];
 
-    DecodeCutsceneTileRuns(sUnk_8288D2E, (u16*)0x06008000);
-    DecodeCutsceneTileRuns(sUnk_8288C48, (u16*)0x06009000);
+    DecodeCutsceneTileRuns(sUnk_8288D2E, (u16*)GBA_HW(0x06008000));
+    DecodeCutsceneTileRuns(sUnk_8288C48, (u16*)GBA_HW(0x06009000));
 
     fillValue = 21;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06009440;
+    dma[1] = GBA_HW(0x06009440);
     dma[2] = 0x81000060;
     dma[2];
 
     fillValue = 21;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06009C40;
+    dma[1] = GBA_HW(0x06009C40);
     dma[2] = 0x81000060;
     dma[2];
 
@@ -681,13 +681,13 @@ void InitializeLayeredScrollCutscene(void)
 
     fillValue = 21;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x0600A000;
+    dma[1] = GBA_HW(0x0600A000);
     dma[2] = 0x81000220;
     dma[2];
 
     fillValue = 0x03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x0600A440;
+    dma[1] = GBA_HW(0x0600A440);
     dma[2] = 0x810001E0;
     dma[2];
 
@@ -708,12 +708,12 @@ void LoadCutsceneBackgroundVariant(u32 variant)
     u16* destination;
 
     index = variant & 3;
-    DecodeCutsceneTileRuns(GP(sUnk_878E790[index]), (u16*)0x06008000);
-    CopyCutsceneTilemapRect(sUnk_8288E6C + index * 8, (u16*)0x0600934E, 2, 4, 32);
-    CopyCutsceneTilemapRect(sUnk_8288EAC + index * 36, (u16*)0x06009220, 4, 9, 32);
-    DecodeCutsceneTileRuns(GP(sUnk_878E780[index]), (u16*)0x06009000);
+    DecodeCutsceneTileRuns(GP(sUnk_878E790[index]), (u16*)GBA_HW(0x06008000));
+    CopyCutsceneTilemapRect(sUnk_8288E6C + index * 8, (u16*)GBA_HW(0x0600934E), 2, 4, 32);
+    CopyCutsceneTilemapRect(sUnk_8288EAC + index * 36, (u16*)GBA_HW(0x06009220), 4, 9, 32);
+    DecodeCutsceneTileRuns(GP(sUnk_878E780[index]), (u16*)GBA_HW(0x06009000));
     value = sUnk_878E6CC[index];
-    destination = (u16*)0x06009C7E;
+    destination = (u16*)GBA_HW(0x06009C7E);
     for (i = 23; i >= 0; i--) {
         *destination = value;
         destination--;
@@ -727,11 +727,11 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
     u32 timer;
     switch (gUnk_3002C60) {
         case 0:
-            LZ77UnCompVram(sUnk_82877B8, (void*)0x06000000);
+            LZ77UnCompVram(sUnk_82877B8, (void*)GBA_HW(0x06000000));
             InitCutsceneDarkenBlendFromBlack(39);
-            *((vu16*)0x04000000) = 0x0700;
+            *((vu16*)GBA_HW(0x04000000)) = 0x0700;
             WaitForVBlankInterrupt();
-            *((vu16*)0x05000000) = 0x7FFF;
+            *((vu16*)GBA_HW(0x05000000)) = 0x7FFF;
             gUnk_3002C60++;
             break;
 
@@ -746,8 +746,8 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
                 if ((frame & 3) == 3) {
                     nextHorizontal = horizontal1 + 1;
                     gCutsceneBackgroundHorizontalOffset = nextHorizontal;
-                    *((vu16*)0x04000010) = nextHorizontal;
-                    *((vu16*)0x04000014) = nextHorizontal;
+                    *((vu16*)GBA_HW(0x04000010)) = nextHorizontal;
+                    *((vu16*)GBA_HW(0x04000014)) = nextHorizontal;
                 }
             }
             if (frame == 510) {
@@ -780,7 +780,7 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
                     break;
             }
 
-            bg2Vertical = (vu16*)0x0400001A;
+            bg2Vertical = (vu16*)GBA_HW(0x0400001A);
             timerPointerWork = &gUnk_3002C64;
             work = *timerPointerWork;
             work >>= 4;
@@ -835,12 +835,12 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
                         u32 maskedHorizontal;
                         vu16* bg2Horizontal;
 
-                        bg0Horizontal = (vu16*)0x04000010;
+                        bg0Horizontal = (vu16*)GBA_HW(0x04000010);
                         currentHorizontal = *(u16*)horizontalPointer;
                         maskedHorizontal = 0x1FF;
                         maskedHorizontal &= currentHorizontal;
                         *bg0Horizontal = maskedHorizontal;
-                        bg2Horizontal = (vu16*)0x04000014;
+                        bg2Horizontal = (vu16*)GBA_HW(0x04000014);
                         *bg2Horizontal = maskedHorizontal;
                     }
                 }
@@ -854,7 +854,7 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
                     const u8* waveTable;
                     u32 waveMask;
 
-                    blendY = (vu16*)0x04000012;
+                    blendY = (vu16*)GBA_HW(0x04000012);
                     waveTable = sUnk_878E6D8;
                     waveMask = 3;
                     timerValue &= waveMask;
@@ -866,7 +866,7 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
                     u32 waveIndex;
                     u32 waveMask;
 
-                    blendY = (vu16*)0x04000012;
+                    blendY = (vu16*)GBA_HW(0x04000012);
                     waveTable = sUnk_878E6D4;
                     waveIndex = timerValue >> 1;
                     waveMask = 3;
@@ -903,13 +903,13 @@ void InitializeWindowedCutsceneBackgrounds(void)
 
     fillValue = 0;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06007FE0;
+    dma[1] = GBA_HW(0x06007FE0);
     dma[2] = 0x85000008;
     dma[2];
 
     fillValue = 0x03FF03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000C00;
     dma[2];
 
@@ -944,17 +944,17 @@ void UpdateLayeredBackgroundTransition(s32 inputFrame)
     frame = inputFrame;
     switch (gUnk_3002C60) {
         case 0:
-            LZ77UnCompVram(sUnk_8289324, (void*)0x06000000);
-            DecodeCutsceneTileRuns(sUnk_828AE70, (u16*)0x06008000);
-            DecodeCutsceneTileRuns(sUnk_828AE1A, (u16*)0x0600A000);
-            DecodeCutsceneTileRuns(sUnk_828ACD8, (u16*)0x0600C000);
+            LZ77UnCompVram(sUnk_8289324, (void*)GBA_HW(0x06000000));
+            DecodeCutsceneTileRuns(sUnk_828AE70, (u16*)GBA_HW(0x06008000));
+            DecodeCutsceneTileRuns(sUnk_828AE1A, (u16*)GBA_HW(0x0600A000));
+            DecodeCutsceneTileRuns(sUnk_828ACD8, (u16*)GBA_HW(0x0600C000));
             gUnk_3002C60++;
             break;
 
         case 1:
-            LZ77UnCompVram(sUnk_828AEE8, (void*)0x06010000);
+            LZ77UnCompVram(sUnk_828AEE8, (void*)GBA_HW(0x06010000));
             gUnk_3002C60++;
-            *((vu16*)0x04000000) = 0x3700;
+            *((vu16*)GBA_HW(0x04000000)) = 0x3700;
             InitCutsceneBrightenBlend(55);
             break;
 
@@ -987,62 +987,62 @@ void UpdateLayeredBackgroundTransition(s32 inputFrame)
                         gCutsceneBackgroundHorizontalOffset--;
                     }
                 }
-                *((vu16*)0x04000010) = gCutsceneBackgroundHorizontalOffset & 0x1FF;
-                *((vu16*)0x04000014) = gCutsceneBackgroundHorizontalOffset & 0x1FF;
+                *((vu16*)GBA_HW(0x04000010)) = gCutsceneBackgroundHorizontalOffset & 0x1FF;
+                *((vu16*)GBA_HW(0x04000014)) = gCutsceneBackgroundHorizontalOffset & 0x1FF;
             }
         }
             waveIndex = frame;
             waveIndex &= 3;
             new_var2 = &sUnk_878E6DC[waveIndex];
             wave = *new_var2;
-            *((vu16*)0x04000012) = wave;
+            *((vu16*)GBA_HW(0x04000012)) = wave;
             ;
-            *((vu16*)0x04000014) = (gCutsceneBackgroundHorizontalOffset - wave) & 0x1FF;
-            new_var = (u32)(((u8*)0x05000020) + ((frame % 13) * 32));
+            *((vu16*)GBA_HW(0x04000014)) = (gCutsceneBackgroundHorizontalOffset - wave) & 0x1FF;
+            new_var = (u32)(((u8*)GBA_HW(0x05000020)) + ((frame % 13) * 32));
             {
                 u32 dmaValue;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 dma[0] = new_var;
-                ASM_BARRIER(: "=r"(dmaValue) : "0"((u32)0x05000020));
+                ASM_BARRIER(: "=r"(dmaValue) : "0"((u32)GBA_HW(0x05000020)));
                 dma[1] = dmaValue;
                 dmaValue = 0x84000008;
                 dma[2] = dmaValue;
                 dmaValue = dma[2];
             }
             if (gCutsceneBackgroundHorizontalOffset == 240) {
-                *((vu16*)0x04000054) = 1;
+                *((vu16*)GBA_HW(0x04000054)) = 1;
             } else if (gCutsceneBackgroundHorizontalOffset == 238) {
-                *((vu16*)0x04000054) = 2;
+                *((vu16*)GBA_HW(0x04000054)) = 2;
             } else if (gCutsceneBackgroundHorizontalOffset == 236) {
-                *((vu16*)0x04000054) = 3;
+                *((vu16*)GBA_HW(0x04000054)) = 3;
             } else if (gCutsceneBackgroundHorizontalOffset == 120) {
-                *((vu16*)0x04000054) = 16;
+                *((vu16*)GBA_HW(0x04000054)) = 16;
             } else if (gCutsceneBackgroundHorizontalOffset == 116) {
-                *((vu16*)0x04000054) = 15;
+                *((vu16*)GBA_HW(0x04000054)) = 15;
             } else if (gCutsceneBackgroundHorizontalOffset == 112) {
-                *((vu16*)0x04000054) = 14;
+                *((vu16*)GBA_HW(0x04000054)) = 14;
             } else if (gCutsceneBackgroundHorizontalOffset == 108) {
-                *((vu16*)0x04000054) = 13;
+                *((vu16*)GBA_HW(0x04000054)) = 13;
             } else if (gCutsceneBackgroundHorizontalOffset == 104) {
-                *((vu16*)0x04000054) = 12;
+                *((vu16*)GBA_HW(0x04000054)) = 12;
             } else if (gCutsceneBackgroundHorizontalOffset == 100) {
-                *((vu16*)0x04000054) = 11;
+                *((vu16*)GBA_HW(0x04000054)) = 11;
             } else if (gCutsceneBackgroundHorizontalOffset == 96) {
-                *((vu16*)0x04000054) = 10;
+                *((vu16*)GBA_HW(0x04000054)) = 10;
             } else if (gCutsceneBackgroundHorizontalOffset == 92) {
-                *((vu16*)0x04000054) = 9;
+                *((vu16*)GBA_HW(0x04000054)) = 9;
             } else if (gCutsceneBackgroundHorizontalOffset == 88) {
-                *((vu16*)0x04000054) = 8;
+                *((vu16*)GBA_HW(0x04000054)) = 8;
             } else if (gCutsceneBackgroundHorizontalOffset == 84) {
-                *((vu16*)0x04000054) = 7;
+                *((vu16*)GBA_HW(0x04000054)) = 7;
             } else if (gCutsceneBackgroundHorizontalOffset == 80) {
-                *((vu16*)0x04000054) = 6;
+                *((vu16*)GBA_HW(0x04000054)) = 6;
             } else if (gCutsceneBackgroundHorizontalOffset == 78) {
-                *((vu16*)0x04000054) = 5;
+                *((vu16*)GBA_HW(0x04000054)) = 5;
             } else if (gCutsceneBackgroundHorizontalOffset == 76) {
-                *((vu16*)0x04000054) = 4;
+                *((vu16*)GBA_HW(0x04000054)) = 4;
             } else if (gCutsceneBackgroundHorizontalOffset == 74) {
-                *((vu16*)0x04000054) = 3;
+                *((vu16*)GBA_HW(0x04000054)) = 3;
             }
             if (frame == 350) {
                 gSubGameMode++;
@@ -1122,7 +1122,7 @@ void InitializeScaledSpriteCutscene(void)
 
     if (gUnk_3002C7C == 1) {
         dma[0] = (u32)sUnk_828C710;
-        dma[1] = 0x05000240;
+        dma[1] = GBA_HW(0x05000240);
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -1137,7 +1137,7 @@ void InitializeScaledSpriteCutscene(void)
     fillPtr = &fillValue;
     fillValue = 0;
     dma[0] = (u32)fillPtr;
-    dma[1] = 0x06008700;
+    dma[1] = GBA_HW(0x06008700);
     dma[2] = 0x81000780;
     dma[2];
 
@@ -1171,8 +1171,8 @@ void UpdateLayeredSpriteCutsceneSequence(s32 inputFrame)
 
     switch (gUnk_3002C60) {
         case 0:
-            LZ77UnCompVram(sUnk_828B234, (void*)0x06000F00);
-            LZ77UnCompVram(sUnk_828C730, (void*)0x06014000);
+            LZ77UnCompVram(sUnk_828B234, (void*)GBA_HW(0x06000F00));
+            LZ77UnCompVram(sUnk_828C730, (void*)GBA_HW(0x06014000));
             gUnk_3002C64 = 0;
             gUnk_3002C60++;
             break;
@@ -1196,7 +1196,7 @@ void UpdateLayeredSpriteCutsceneSequence(s32 inputFrame)
                 vu16* displayPointer;
                 register s32 displayValue PIN("r4");
                 register s32 storedDisplayValue PIN("r0");
-                displayPointer = (volatile u16*)0x04000000;
+                displayPointer = (volatile u16*)GBA_HW(0x04000000);
                 displayValue = 0x1404;
                 ASM_BARRIER(: "+r"(displayPointer), "+r"(displayValue));
                 storedDisplayValue = displayValue;
@@ -1229,8 +1229,8 @@ void UpdateLayeredSpriteCutsceneSequence(s32 inputFrame)
                     gUnk_3002C64 = 0;
                     m4aSongNumStartOrChange(0x1B9);
                     gUnk_3002C68 = 0;
-                    *(volatile u16*)0x04000054 = 3;
-                    *(volatile u16*)0x04000050 = 180;
+                    *(volatile u16*)GBA_HW(0x04000054) = 3;
+                    *(volatile u16*)GBA_HW(0x04000050) = 180;
                 }
             }
             break;
@@ -1400,51 +1400,51 @@ void UpdateLayeredSpriteCutsceneSequence(s32 inputFrame)
         timer = *loadedTimerPointer;
         blendTimerPointer = loadedTimerPointer;
         if (timer == 15) {
-            *(volatile u16*)0x04000054 = 4;
+            *(volatile u16*)GBA_HW(0x04000054) = 4;
         } else if (timer == 30) {
-            *(volatile u16*)0x04000054 = 5;
+            *(volatile u16*)GBA_HW(0x04000054) = 5;
         } else if (timer == 45) {
-            *(volatile u16*)0x04000054 = 6;
+            *(volatile u16*)GBA_HW(0x04000054) = 6;
         } else if (timer == 61) {
-            *(volatile u16*)0x04000054 = 7;
+            *(volatile u16*)GBA_HW(0x04000054) = 7;
         } else if (timer == 77) {
-            *(volatile u16*)0x04000054 = 8;
+            *(volatile u16*)GBA_HW(0x04000054) = 8;
         } else if (timer == 78) {
-            *(volatile u16*)0x04000054 = 16;
+            *(volatile u16*)GBA_HW(0x04000054) = 16;
         } else if (timer == 81) {
-            *(volatile u16*)0x04000054 = 15;
+            *(volatile u16*)GBA_HW(0x04000054) = 15;
         } else if (timer == 84) {
-            *(volatile u16*)0x04000054 = 14;
+            *(volatile u16*)GBA_HW(0x04000054) = 14;
         } else if (timer == 87) {
-            *(volatile u16*)0x04000054 = 13;
+            *(volatile u16*)GBA_HW(0x04000054) = 13;
         } else if (timer == 90) {
-            *(volatile u16*)0x04000054 = 12;
+            *(volatile u16*)GBA_HW(0x04000054) = 12;
         } else {
             timer = *loadedTimerPointer;
             if (timer == 93) {
-                *(volatile u16*)0x04000054 = 11;
+                *(volatile u16*)GBA_HW(0x04000054) = 11;
             } else if (timer == 96) {
-                *(volatile u16*)0x04000054 = 10;
+                *(volatile u16*)GBA_HW(0x04000054) = 10;
             } else if (timer == 99) {
-                *(volatile u16*)0x04000054 = 9;
+                *(volatile u16*)GBA_HW(0x04000054) = 9;
             } else if (timer == 102) {
-                *(volatile u16*)0x04000054 = 8;
+                *(volatile u16*)GBA_HW(0x04000054) = 8;
             } else if (timer == 105) {
-                *(volatile u16*)0x04000054 = 7;
+                *(volatile u16*)GBA_HW(0x04000054) = 7;
             } else if (timer == 107) {
-                *(volatile u16*)0x04000054 = 6;
+                *(volatile u16*)GBA_HW(0x04000054) = 6;
             } else if (timer == 109) {
-                *(volatile u16*)0x04000054 = 5;
+                *(volatile u16*)GBA_HW(0x04000054) = 5;
             } else if (timer == 111) {
-                *(volatile u16*)0x04000054 = 4;
+                *(volatile u16*)GBA_HW(0x04000054) = 4;
             } else if (timer == 113) {
-                *(volatile u16*)0x04000054 = 3;
+                *(volatile u16*)GBA_HW(0x04000054) = 3;
             } else if (timer == 115) {
-                *(volatile u16*)0x04000054 = 2;
+                *(volatile u16*)GBA_HW(0x04000054) = 2;
             } else if (timer == 117) {
-                *(volatile u16*)0x04000054 = 1;
+                *(volatile u16*)GBA_HW(0x04000054) = 1;
             } else if (timer == 119) {
-                *(volatile u16*)0x04000054 = 0;
+                *(volatile u16*)GBA_HW(0x04000054) = 0;
             }
         }
         (*blendTimerPointer)++;
@@ -1510,19 +1510,19 @@ void InitializeThreeLayerCutsceneBackground(void)
 
     fillValue = 0;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06007FE0;
+    dma[1] = GBA_HW(0x06007FE0);
     dma[2] = 0x85000008;
     dma[2];
 
     fillValue = 0x03FF03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000800;
     dma[2];
 
-    DecodeCutsceneTileRuns(sUnk_82940C8, (u16*)0x06008800);
-    DecodeCutsceneTileRuns(sUnk_8293FBE, (u16*)0x06009800);
-    DecodeCutsceneTileRuns(sUnk_8293FAC, (u16*)0x06008000);
+    DecodeCutsceneTileRuns(sUnk_82940C8, (u16*)GBA_HW(0x06008800));
+    DecodeCutsceneTileRuns(sUnk_8293FBE, (u16*)GBA_HW(0x06009800));
+    DecodeCutsceneTileRuns(sUnk_8293FAC, (u16*)GBA_HW(0x06008000));
 
     REG_BG1CNT = 0x1000;
     REG_BG1CNT = 0x9101;
@@ -1540,16 +1540,16 @@ void func_8005500(s32 frame)
 
     switch (gUnk_3002C60) {
         case 0:
-            LZ77UnCompVram(sUnk_828E880, (void*)0x06000000);
+            LZ77UnCompVram(sUnk_828E880, (void*)GBA_HW(0x06000000));
             WaitForVBlankInterrupt();
-            *(vu16*)0x04000000 = 0x0700;
+            *(vu16*)GBA_HW(0x04000000) = 0x0700;
             gUnk_3002C60++;
             break;
 
         case 1:
             if (DecreaseCutsceneBlendCoefficient(3) != 0) {
-                *(vu16*)0x04000050 = 0x0442;
-                *(vu16*)0x04000052 = 0x0808;
+                *(vu16*)GBA_HW(0x04000050) = 0x0442;
+                *(vu16*)GBA_HW(0x04000052) = 0x0808;
                 gUnk_3002C60++;
                 gUnk_3002C64 = 0;
                 gCutsceneBackgroundVerticalOffset = 16;
@@ -1570,7 +1570,7 @@ void func_8005500(s32 frame)
                 if (workValue > 0) {
                     vu16* bg3Horizontal;
 
-                    bg3Horizontal = (vu16*)0x0400001A;
+                    bg3Horizontal = (vu16*)GBA_HW(0x0400001A);
                     workValue = unsignedVertical - 1;
                     *verticalPointer = workValue;
                     *bg3Horizontal = workValue;
@@ -1627,16 +1627,16 @@ void func_8005500(s32 frame)
                 storeVertical3:
                     *(u16*)offsetOrPointer = work;
                 }
-                *(vu16*)0x04000016 = *(u16*)offsetOrPointer;
+                *(vu16*)GBA_HW(0x04000016) = *(u16*)offsetOrPointer;
             } else {
                 if (gUnk_3002C78 != 0) {
-                    GP_SET(gUnk_3002C88, (u16*)0x06008386);
+                    GP_SET(gUnk_3002C88, (u16*)GBA_HW(0x06008386));
                     GP_SET(gUnk_3002C90, sUnk_82941D2);
                     GP_SET(gUnk_3002C94, sUnk_829420E);
                     gCutsceneAnimationFinished = 30;
                     gUnk_3002C9A = 24;
                 } else {
-                    GP_SET(gUnk_3002C88, (u16*)0x06008382);
+                    GP_SET(gUnk_3002C88, (u16*)GBA_HW(0x06008382));
                     GP_SET(gUnk_3002C90, sUnk_829424A);
                     GP_SET(gUnk_3002C94, sUnk_82942A2);
                     gCutsceneAnimationFinished = 44;
@@ -1741,19 +1741,19 @@ void InitializeThreeLayerCutsceneBackgroundWithSprites(void)
 
     fillValue = 0;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06007FE0;
+    dma[1] = GBA_HW(0x06007FE0);
     dma[2] = 0x85000008;
     dma[2];
 
     fillValue = 0x03FF03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000800;
     dma[2];
 
-    DecodeCutsceneTileRuns(sUnk_82940C8, (u16*)0x06008800);
-    DecodeCutsceneTileRuns(sUnk_82D820C, (u16*)0x06009800);
-    DecodeCutsceneTileRuns(sUnk_8293FAC, (u16*)0x06008000);
+    DecodeCutsceneTileRuns(sUnk_82940C8, (u16*)GBA_HW(0x06008800));
+    DecodeCutsceneTileRuns(sUnk_82D820C, (u16*)GBA_HW(0x06009800));
+    DecodeCutsceneTileRuns(sUnk_8293FAC, (u16*)GBA_HW(0x06008000));
 
     REG_BG1CNT = 0x1000;
     REG_BG1CNT = 0x9101;
@@ -1778,17 +1778,17 @@ void func_80058AC(s32 frame)
 
     switch (gUnk_3002C60) {
         case 0:
-            LZ77UnCompVram(sUnk_82D41D4, (void*)0x06000000);
-            LZ77UnCompVram(sUnk_82D8390, (void*)0x06010000);
+            LZ77UnCompVram(sUnk_82D41D4, (void*)GBA_HW(0x06000000));
+            LZ77UnCompVram(sUnk_82D8390, (void*)GBA_HW(0x06010000));
             WaitForVBlankInterrupt();
-            *(vu16*)0x04000000 = 0x1700;
+            *(vu16*)GBA_HW(0x04000000) = 0x1700;
             gUnk_3002C60++;
             break;
 
         case 1:
             if (DecreaseCutsceneBlendCoefficient(3) != 0) {
-                *(vu16*)0x04000050 = 0x0442;
-                *(vu16*)0x04000052 = 0x0808;
+                *(vu16*)GBA_HW(0x04000050) = 0x0442;
+                *(vu16*)GBA_HW(0x04000052) = 0x0808;
                 gUnk_3002C60++;
                 gUnk_3002C64 = 0;
                 gCutsceneBackgroundVerticalOffset = 16;
@@ -1809,7 +1809,7 @@ void func_80058AC(s32 frame)
                 if (workValue > 0) {
                     vu16* bg3Vertical;
 
-                    bg3Vertical = (vu16*)0x0400001A;
+                    bg3Vertical = (vu16*)GBA_HW(0x0400001A);
                     workValue = unsignedVertical - 1;
                     *verticalPointer = workValue;
                     *bg3Vertical = workValue;
@@ -1866,16 +1866,16 @@ void func_80058AC(s32 frame)
                 storeVertical3:
                     *(u16*)offsetOrPointer = work;
                 }
-                *(vu16*)0x04000016 = *(u16*)offsetOrPointer;
+                *(vu16*)GBA_HW(0x04000016) = *(u16*)offsetOrPointer;
             } else {
                 if (gUnk_3002C78 != 0) {
-                    GP_SET(gUnk_3002C88, (u16*)0x06008390);
+                    GP_SET(gUnk_3002C88, (u16*)GBA_HW(0x06008390));
                     GP_SET(gUnk_3002C90, sUnk_82D825E);
                     GP_SET(gUnk_3002C94, sUnk_82D8278);
                     gCutsceneAnimationFinished = 13;
                     gUnk_3002C9A = 13;
                 } else {
-                    GP_SET(gUnk_3002C88, (u16*)0x06008388);
+                    GP_SET(gUnk_3002C88, (u16*)GBA_HW(0x06008388));
                     GP_SET(gUnk_3002C90, sUnk_82D8292);
                     GP_SET(gUnk_3002C94, sUnk_82D82D0);
                     gCutsceneAnimationFinished = 31;
@@ -2010,7 +2010,7 @@ void ApplyCutsceneBg0Scroll(void)
 {
     vu16* verticalOffset;
 
-    verticalOffset = (vu16*)0x04000012;
+    verticalOffset = (vu16*)GBA_HW(0x04000012);
     *verticalOffset = 95;
     verticalOffset--;
     *verticalOffset = -(gUnk_300188E << 3);
@@ -2037,7 +2037,7 @@ void InitializeSubGameTransitionGraphics(void)
         fillDma = (vu32*)REG_ADDR_DMA3;
         fillSource = (u32)&fillValue;
         fillDma[0] = fillSource;
-        fillDma[1] = 0x0600A000;
+        fillDma[1] = GBA_HW(0x0600A000);
         fillControl = 0x85000100;
         fillDma[2] = fillControl;
         fillDma[2];
@@ -2049,7 +2049,7 @@ void InitializeSubGameTransitionGraphics(void)
             secondSource = (u32)&fillValue;
             fillDma[0] = secondSource;
         }
-        fillDma[1] = 0x0600A800;
+        fillDma[1] = GBA_HW(0x0600A800);
         fillDma[2] = fillControl;
         fillDma[2];
     }
@@ -2077,20 +2077,20 @@ void InitializeSubGameTransitionGraphics(void)
         } else {
             tileRuns = sUnk_829892E;
         }
-        DecodeCutsceneTileRuns(tileRuns, (u16*)0x06008000);
+        DecodeCutsceneTileRuns(tileRuns, (u16*)GBA_HW(0x06008000));
         CutsceneLoadObjPalette(15);
     } else {
-        DecodeCutsceneTileRuns(sUnk_8295234, (u16*)0x06008000);
-        DecodeCutsceneTileRuns(sUnk_8295534, (u16*)0x06008000);
-        DecodeCutsceneTileRuns(sUnk_82953CA, (u16*)0x06008800);
-        DecodeCutsceneTileRuns(sUnk_8295534, (u16*)0x06008800);
+        DecodeCutsceneTileRuns(sUnk_8295234, (u16*)GBA_HW(0x06008000));
+        DecodeCutsceneTileRuns(sUnk_8295534, (u16*)GBA_HW(0x06008000));
+        DecodeCutsceneTileRuns(sUnk_82953CA, (u16*)GBA_HW(0x06008800));
+        DecodeCutsceneTileRuns(sUnk_8295534, (u16*)GBA_HW(0x06008800));
     }
 
-    DecodeCutsceneTileRuns(sUnk_82955A6, (u16*)0x06009000);
-    DecodeCutsceneTileRuns(sUnk_8295604, (u16*)0x0600A000);
-    DecodeCutsceneTileRuns(sUnk_829571E, (u16*)0x0600A800);
-    DecodeCutsceneTileRuns(sUnk_8295864, (u16*)0x0600B000);
-    DecodeCutsceneTileRuns(sUnk_82958F2, (u16*)0x0600B800);
+    DecodeCutsceneTileRuns(sUnk_82955A6, (u16*)GBA_HW(0x06009000));
+    DecodeCutsceneTileRuns(sUnk_8295604, (u16*)GBA_HW(0x0600A000));
+    DecodeCutsceneTileRuns(sUnk_829571E, (u16*)GBA_HW(0x0600A800));
+    DecodeCutsceneTileRuns(sUnk_8295864, (u16*)GBA_HW(0x0600B000));
+    DecodeCutsceneTileRuns(sUnk_82958F2, (u16*)GBA_HW(0x0600B800));
 
     {
         vu16* bgRegister;
@@ -2098,7 +2098,7 @@ void InitializeSubGameTransitionGraphics(void)
         register u32 oddValue PIN("r4");
         register u16 storeValue PIN("r0");
 
-        bgRegister = (vu16*)0x04000008;
+        bgRegister = (vu16*)GBA_HW(0x04000008);
         evenValue = 0x5000;
         *bgRegister = (storeValue = evenValue);
         bgRegister++;
@@ -2129,7 +2129,7 @@ void InitializeSubGameTransitionGraphics(void)
         }
         *verticalPointer = verticalValue;
 
-        scrollRegister = (vu16*)0x04000010;
+        scrollRegister = (vu16*)GBA_HW(0x04000010);
         *scrollRegister = zero;
         scrollRegister++;
         *scrollRegister = verticalValue;
@@ -2139,7 +2139,7 @@ void InitializeSubGameTransitionGraphics(void)
             register u32 blendControl PIN("r4");
             register u16 storeValue PIN("r0");
 
-            blendRegister = (vu16*)0x04000050;
+            blendRegister = (vu16*)GBA_HW(0x04000050);
             blendControl = 0x0E41;
             *blendRegister = (storeValue = blendControl);
         }
@@ -2156,7 +2156,7 @@ void InitializeSubGameTransitionGraphics(void)
             vu16* alphaRegister;
             u16 alphaValue;
 
-            alphaRegister = (vu16*)0x04000052;
+            alphaRegister = (vu16*)GBA_HW(0x04000052);
             alphaValue = 16;
             *alphaRegister = alphaValue;
         }
@@ -2215,31 +2215,31 @@ void UpdateLayeredSubGameCutscene(s32 frame)
 
     switch (gUnk_3002C60) {
         case 0:
-            LZ77UnCompVram(sUnk_829443C, (void*)0x06000000);
-            LZ77UnCompVram(sUnk_8295954, (void*)0x06004000);
+            LZ77UnCompVram(sUnk_829443C, (void*)GBA_HW(0x06000000));
+            LZ77UnCompVram(sUnk_8295954, (void*)GBA_HW(0x06004000));
             gUnk_3002C60++;
             break;
 
         case 1:
-            LZ77UnCompVram(sUnk_8298A50, (void*)0x06010000);
+            LZ77UnCompVram(sUnk_8298A50, (void*)GBA_HW(0x06010000));
             if (gUnk_3002C74 != 0) {
                 gUnk_3002C60 = 6;
             } else {
                 InterruptCallbackSetVCount(ApplyCutsceneBg0Scroll);
-                *((vu16*)0x04000004) &= 0x00FF;
-                *((vu16*)0x04000004) |= 0x9720;
-                *((vu16*)0x04000200) |= 4;
+                *((vu16*)GBA_HW(0x04000004)) &= 0x00FF;
+                *((vu16*)GBA_HW(0x04000004)) |= 0x9720;
+                *((vu16*)GBA_HW(0x04000200)) |= 4;
                 gUnk_3002C60++;
             }
             WaitForVBlankInterrupt();
-            *((vu16*)0x04000000) = 0x1F00;
+            *((vu16*)GBA_HW(0x04000000)) = 0x1F00;
             break;
 
         case 2:
             if (gUnk_3002C9A > 148) {
                 gUnk_3002C9A--;
             }
-            *((vu16*)0x04000010) = -(frame << 1);
+            *((vu16*)GBA_HW(0x04000010)) = -(frame << 1);
             if (gCutsceneBackgroundVerticalOffset > 0) {
                 if (gCutsceneBackgroundVerticalOffset > 10 && (frame & 3) == 3) {
                     gCutsceneBackgroundVerticalOffset--;
@@ -2249,7 +2249,7 @@ void UpdateLayeredSubGameCutscene(s32 frame)
                     gCutsceneBackgroundVerticalOffset--;
                 }
             }
-            bg0Vofs = (vu16*)0x04000012;
+            bg0Vofs = (vu16*)GBA_HW(0x04000012);
             *bg0Vofs = gCutsceneBackgroundVerticalOffset;
             if (frame > 400 && (frame & 15) == 15) {
                 u16* alphaA = (u16*)&gUnk_3002C5A;
@@ -2261,10 +2261,10 @@ void UpdateLayeredSubGameCutscene(s32 frame)
                 if (*alphaB <= 15) {
                     (*alphaB)++;
                 }
-                *((vu16*)0x04000052) = (*alphaB << 8) | *alphaA;
+                *((vu16*)GBA_HW(0x04000052)) = (*alphaB << 8) | *alphaA;
                 CutsceneLoadObjPalette(*alphaB);
                 if (*alphaB == 16) {
-                    *((vu16*)0x04000200) &= 0xFFFB;
+                    *((vu16*)GBA_HW(0x04000200)) &= 0xFFFB;
                     *bg0Vofs = 0;
                     gUnk_3002C60++;
                 }
@@ -2273,9 +2273,9 @@ void UpdateLayeredSubGameCutscene(s32 frame)
 
         case 3:
             if ((u32)gUnk_3002C64 <= 7) {
-                u32 dst = 0x06008000 + (gUnk_3002C64++ << 9);
+                u32 dst = GBA_HW(0x06008000) + (gUnk_3002C64++ << 9);
                 fillValue = 0x03FF03FF;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 dma[0] = (u32)&fillValue;
                 dma[1] = dst;
                 dma[2] = 0x85000080;
@@ -2286,7 +2286,7 @@ void UpdateLayeredSubGameCutscene(s32 frame)
                 } else {
                     oamData = sUnk_829892E;
                 }
-                DecodeCutsceneTileRuns(oamData, (u16*)0x06008000);
+                DecodeCutsceneTileRuns(oamData, (u16*)GBA_HW(0x06008000));
                 {
                     vu16* scroll;
                     register s16 negTwo PIN("r1");
@@ -2298,7 +2298,7 @@ void UpdateLayeredSubGameCutscene(s32 frame)
                         *vertical = -2;
                     }
                     negTwo = -2;
-                    scroll = (vu16*)0x04000010;
+                    scroll = (vu16*)GBA_HW(0x04000010);
                     *scroll = 0;
                     scroll++;
                     *scroll = negTwo;
@@ -2321,7 +2321,7 @@ void UpdateLayeredSubGameCutscene(s32 frame)
                     if (*alphaB != 0) {
                         (*alphaB)--;
                     }
-                    *((vu16*)0x04000052) = (*alphaB << 8) | *alphaA;
+                    *((vu16*)GBA_HW(0x04000052)) = (*alphaB << 8) | *alphaA;
                 }
                 if (*alphaA == 16) {
                     gUnk_3002C60++;
@@ -2347,7 +2347,7 @@ void UpdateLayeredSubGameCutscene(s32 frame)
             if (gButtonsPressed != 0) {
                 gUnk_3002C64 = 0;
                 gUnk_3002C5E = 0;
-                *((vu16*)0x04000054) = 0;
+                *((vu16*)GBA_HW(0x04000054)) = 0;
             }
             gUnk_3002C64++;
             if ((u32)gUnk_3002C64 > 3600) {
@@ -2419,11 +2419,11 @@ void UpdateLayeredSubGameCutscene(s32 frame)
         destination = AppendCutsceneOamTemplate(oamData, destination, 74, 76);
     }
     FinalizeCutsceneOamBuffer(destination);
-    *((vu16*)0x04000014) = -(frame << 2);
-    *((vu16*)0x04000018) = -(frame >> 3);
-    *((vu16*)0x0400001C) = -(frame >> 4);
+    *((vu16*)GBA_HW(0x04000014)) = -(frame << 2);
+    *((vu16*)GBA_HW(0x04000018)) = -(frame >> 3);
+    *((vu16*)GBA_HW(0x0400001C)) = -(frame >> 4);
     if (gUnk_3002C60 <= 5 && (gButtonsPressed & 9) != 0) {
-        *((vu16*)0x04000200) &= 0xFFFB;
+        *((vu16*)GBA_HW(0x04000200)) &= 0xFFFB;
         gSubGameMode = 46;
     }
 }
@@ -2529,14 +2529,14 @@ void func_8006680(void)
 
         fillValue = -1;
         dma[0] = (u32)&fillValue;
-        dma[1] = 0x06007F80;
+        dma[1] = GBA_HW(0x06007F80);
         dma[2] = 0x85000008;
         dma[2];
 
         LZ77UnCompVram((const u32*)sUnk_829B2C0, (void*)VRAM);
         LZ77UnCompVram((const u32*)sUnk_829D4D0, OBJ_VRAM0);
 
-        rowDestination = (u8*)0x06008000;
+        rowDestination = (u8*)GBA_HW(0x06008000);
         rowSource = sUnk_829D194;
         rowControl = 0x80000020;
         row = 17;
@@ -2550,8 +2550,8 @@ void func_8006680(void)
         } while (row >= 0);
     }
 
-    DecodeCutsceneTileRuns(sUnk_829D1D4, (u16*)0x06008800);
-    DecodeCutsceneTileRuns(sUnk_829D212, (u16*)0x06009000);
+    DecodeCutsceneTileRuns(sUnk_829D1D4, (u16*)GBA_HW(0x06008800));
+    DecodeCutsceneTileRuns(sUnk_829D212, (u16*)GBA_HW(0x06009000));
 
     {
         u8* tilemap;
@@ -2563,7 +2563,7 @@ void func_8006680(void)
             const u16* runs;
 
             runs = sUnk_829D270;
-            tilemap = (u8*)0x06009800;
+            tilemap = (u8*)GBA_HW(0x06009800);
             DecodeCutsceneTileRuns(runs, (u16*)tilemap);
         }
 
@@ -2601,7 +2601,7 @@ void func_8006680(void)
         register u32 value PIN("r2");
         register u16 storeValue PIN("r0");
 
-        bgRegister = (vu16*)0x04000008;
+        bgRegister = (vu16*)GBA_HW(0x04000008);
         value = 0x1001;
         *bgRegister = (storeValue = value);
         bgRegister++;
@@ -2672,8 +2672,8 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
                 s32 negativeValue;
                 register s16 scroll PIN("r1");
                 gUnk_3002C9A = (scroll = (negativeValue = -24));
-                *((vu16*)0x0400001A) = scroll;
-                *((vu16*)0x0400001E) = scroll;
+                *((vu16*)GBA_HW(0x0400001A)) = scroll;
+                *((vu16*)GBA_HW(0x0400001E)) = scroll;
             }
             gUnk_3002C9C = 120;
             gUnk_3002C9E = 64;
@@ -2691,9 +2691,9 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             if (timer == 0) {
                 gUnk_3002C5A = 17;
                 gUnk_3002C5C = 0;
-                *((vu16*)0x04000052) = 16;
-                *((vu16*)0x04000050) = 0x0C41;
-                *((vu16*)0x04000000) |= 0x1F00;
+                *((vu16*)GBA_HW(0x04000052)) = 16;
+                *((vu16*)GBA_HW(0x04000050)) = 0x0C41;
+                *((vu16*)GBA_HW(0x04000000)) |= 0x1F00;
             } else if (timer == 125) {
                 gUnk_3002C64 = 0;
                 gUnk_3002C60++;
@@ -2720,7 +2720,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
                 u32 finishedValue;
                 gUnk_3002C9E++;
                 gLayeredCutsceneOamOffsetY++;
-                bg2Horizontal = (vu16*)0x04000016;
+                bg2Horizontal = (vu16*)GBA_HW(0x04000016);
                 finished = &gCutsceneAnimationFinished;
                 finishedValue = (*finished) - 1;
                 *finished = finishedValue;
@@ -2779,7 +2779,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
                 vu16* scrollRegister;
                 register u16* valuePointer PIN("r1");
                 register s32 value PIN("r0");
-                scrollRegister = (vu16*)0x04000016;
+                scrollRegister = (vu16*)GBA_HW(0x04000016);
                 valuePointer = (u16*)&gCutsceneAnimationFinished;
                 value = (*valuePointer) - 1;
                 *valuePointer = value;
@@ -2789,7 +2789,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
                 value = (*valuePointer) + 1;
                 *valuePointer = value;
                 *scrollRegister = value;
-                *((vu16*)0x0400001E) = value;
+                *((vu16*)GBA_HW(0x0400001E)) = value;
                 valuePointer = (u16*)&gUnk_3002C9E;
                 value = (*valuePointer) + 1;
                 *valuePointer = value;
@@ -2809,7 +2809,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
                         vu16* blendRegister;
                         u32 alphaB;
                         register u16 alphaResult PIN("r0");
-                        blendRegister = (vu16*)0x04000052;
+                        blendRegister = (vu16*)GBA_HW(0x04000052);
                         {
                             u16* alphaBPointer;
                             alphaBPointer = &gUnk_3002C5C;
@@ -2872,7 +2872,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
                     gUnk_3002C52 -= 4;
                 } else {
                     InitCutsceneBrightenBlend(62);
-                    *((vu16*)0x04000000) = 0x1E00;
+                    *((vu16*)GBA_HW(0x04000000)) = 0x1E00;
                     gUnk_3002C64 = 0;
                     gUnk_3002C60++;
                 }
@@ -2938,19 +2938,19 @@ void InitializeLayeredWarioCutscene(void)
     dma[2];
 
     dma[0] = (u32)sUnk_82A2F12;
-    dma[1] = 0x05000380;
+    dma[1] = GBA_HW(0x05000380);
     dma[2] = 0x80000030;
     dma[2];
 
     dma[0] = (u32)sUnk_82A36AC;
-    dma[1] = 0x05000280;
+    dma[1] = GBA_HW(0x05000280);
     dma[2] = 0x80000010;
     dma[2];
 
-    LZ77UnCompVram((const u32*)sUnk_829FF48, (void*)0x06000000);
-    LZ77UnCompVram((const u32*)sUnk_82A2F74, (void*)0x06014000);
-    LZ77UnCompVram((const u32*)sUnk_82A36CC, (void*)0x06011280);
-    LZ77UnCompVram((const u32*)sUnk_82A3710, (void*)0x06011680);
+    LZ77UnCompVram((const u32*)sUnk_829FF48, (void*)GBA_HW(0x06000000));
+    LZ77UnCompVram((const u32*)sUnk_82A2F74, (void*)GBA_HW(0x06014000));
+    LZ77UnCompVram((const u32*)sUnk_82A36CC, (void*)GBA_HW(0x06011280));
+    LZ77UnCompVram((const u32*)sUnk_82A3710, (void*)GBA_HW(0x06011680));
 
     {
         u16* fillPointer;
@@ -2959,24 +2959,24 @@ void InitializeLayeredWarioCutscene(void)
         *fillPointer = 0x03FF;
         dma[0] = (u32)fillPointer;
     }
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x81000260;
     dma[2];
-    DecodeCutsceneTileRuns(sUnk_82A1CF0, (u16*)0x06008000);
+    DecodeCutsceneTileRuns(sUnk_82A1CF0, (u16*)GBA_HW(0x06008000));
 
     fillValue = 0x03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06009000;
+    dma[1] = GBA_HW(0x06009000);
     dma[2] = 0x81000260;
     dma[2];
-    DecodeCutsceneTileRuns(sUnk_82A1E7A, (u16*)0x06009000);
+    DecodeCutsceneTileRuns(sUnk_82A1E7A, (u16*)GBA_HW(0x06009000));
 
     fillValue = 0x93A0;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x0600A380;
+    dma[1] = GBA_HW(0x0600A380);
     dma[2] = 0x810000C0;
     dma[2];
-    DecodeCutsceneTileRuns(sUnk_82A1FBC, (u16*)0x0600A000);
+    DecodeCutsceneTileRuns(sUnk_82A1FBC, (u16*)GBA_HW(0x0600A000));
 
     CutsceneWarioLoadObjPalette();
     CutsceneWarioSetPose(0, 0, 16);
@@ -3028,24 +3028,24 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
                 horizontalPointer = &gCutsceneBackgroundHorizontalOffset;
                 horizontalValue = *horizontalPointer;
                 if (*horizontalPointer <= 15 && (frame & 3) == 3) {
-                    backgroundRegister = (vu16*)0x04000010;
+                    backgroundRegister = (vu16*)GBA_HW(0x04000010);
                     horizontalValue++;
                     *horizontalPointer = horizontalValue;
                     *backgroundRegister = horizontalValue;
-                    verticalRegister = (vu16*)0x04000012;
+                    verticalRegister = (vu16*)GBA_HW(0x04000012);
                     verticalPointer = &gCutsceneBackgroundVerticalOffset;
                     verticalValue = *(u16*)verticalPointer;
                     verticalValue--;
                     *verticalPointer = verticalValue;
                     *verticalRegister = verticalValue;
-                    backgroundRegister = (vu16*)0x04000014;
+                    backgroundRegister = (vu16*)GBA_HW(0x04000014);
                     *backgroundRegister = horizontalValue;
                     backgroundRegister++;
                     *backgroundRegister = verticalValue;
                 }
             }
             if ((frame & 7) == 7) {
-                *(vu16*)0x04000018 = gCutsceneBackgroundHorizontalOffset >> 1;
+                *(vu16*)GBA_HW(0x04000018) = gCutsceneBackgroundHorizontalOffset >> 1;
             }
             if (gCutscenePrimaryObjectY > 112) {
                 gCutscenePrimaryObjectY--;
@@ -3093,13 +3093,13 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
 
         case 3:
             if (IncreaseCutsceneBlendCoefficient(1)) {
-                LZ77UnCompVram(sUnk_82A229C, (void*)0x06008000);
+                LZ77UnCompVram(sUnk_82A229C, (void*)GBA_HW(0x06008000));
                 gCutsceneBackgroundHorizontalOffset = 0;
                 gCutsceneBackgroundVerticalOffset = 0;
-                *(vu16*)0x04000010 = 0;
-                *(vu16*)0x04000012 = 0;
-                *(vu16*)0x04000014 = 0;
-                *(vu16*)0x04000016 = 0;
+                *(vu16*)GBA_HW(0x04000010) = 0;
+                *(vu16*)GBA_HW(0x04000012) = 0;
+                *(vu16*)GBA_HW(0x04000014) = 0;
+                *(vu16*)GBA_HW(0x04000016) = 0;
                 gCutscenePrimaryObjectX = -32;
                 gCutscenePrimaryObjectY = 88;
                 gUnk_3002C9C = -32;
@@ -3109,7 +3109,7 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
                 gUnk_3002C60++;
                 m4aMPlayVolumeControl(&gMPlayInfo_2, 0xFFFF, 200);
                 m4aSongNumStartOrChange(0x27E);
-                *(vu16*)0x04000000 = 0x1300;
+                *(vu16*)GBA_HW(0x04000000) = 0x1300;
             }
             break;
 
@@ -3139,10 +3139,10 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
                 gCutsceneBackgroundVerticalOffset = halfTimer;
                 gUnk_3002C9C -= 2;
                 gUnk_3002C9E = halfTimer + 80;
-                *(vu16*)0x04000010 = gCutsceneBackgroundHorizontalOffset;
-                *(vu16*)0x04000012 = halfTimer;
-                *(vu16*)0x04000014 = gCutsceneBackgroundHorizontalOffset;
-                *(vu16*)0x04000016 = halfTimer;
+                *(vu16*)GBA_HW(0x04000010) = gCutsceneBackgroundHorizontalOffset;
+                *(vu16*)GBA_HW(0x04000012) = halfTimer;
+                *(vu16*)GBA_HW(0x04000014) = gCutsceneBackgroundHorizontalOffset;
+                *(vu16*)GBA_HW(0x04000016) = halfTimer;
                 counterValue += 2;
                 *counterPointer = counterValue;
                 if ((u32)counterValue > 112) {
@@ -3155,8 +3155,8 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
             effectMode = 16;
             gCutsceneBackgroundHorizontalOffset += 2;
             gUnk_3002C9C -= 2;
-            *(vu16*)0x04000010 = gCutsceneBackgroundHorizontalOffset;
-            *(vu16*)0x04000014 = gCutsceneBackgroundHorizontalOffset;
+            *(vu16*)GBA_HW(0x04000010) = gCutsceneBackgroundHorizontalOffset;
+            *(vu16*)GBA_HW(0x04000014) = gCutsceneBackgroundHorizontalOffset;
             if ((u16)gCutsceneBackgroundHorizontalOffset == 272) {
                 CutsceneWarioSetPose(0, 2, 16);
                 gUnk_3002C64 = 0;
@@ -3221,12 +3221,12 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
 
         case 10:
             if (IncreaseCutsceneBlendCoefficient(1)) {
-                LZ77UnCompVram(sUnk_82A2840, (void*)0x06008000);
-                LZ77UnCompVram(sUnk_82A2A24, (void*)0x06009000);
-                *(vu16*)0x04000010 = 0;
-                *(vu16*)0x04000012 = 0;
-                *(vu16*)0x04000014 = 0;
-                *(vu16*)0x04000016 = 0;
+                LZ77UnCompVram(sUnk_82A2840, (void*)GBA_HW(0x06008000));
+                LZ77UnCompVram(sUnk_82A2A24, (void*)GBA_HW(0x06009000));
+                *(vu16*)GBA_HW(0x04000010) = 0;
+                *(vu16*)GBA_HW(0x04000012) = 0;
+                *(vu16*)GBA_HW(0x04000014) = 0;
+                *(vu16*)GBA_HW(0x04000016) = 0;
                 gCutscenePrimaryObjectX = -32;
                 gCutscenePrimaryObjectY = 144;
                 gUnk_3002C9C = -32;
@@ -3491,7 +3491,7 @@ void InitializeAffineWarioCutscene(void)
 
     LZ77UnCompVram(sUnk_82A37C0, (void*)VRAM);
     LZ77UnCompVram(sUnk_82A4E3C, (void*)OBJ_VRAM0);
-    DecodeCutsceneTileRuns(sUnk_82A4934, (u16*)0x06008000);
+    DecodeCutsceneTileRuns(sUnk_82A4934, (u16*)GBA_HW(0x06008000));
 
     REG_BG0CNT = 0x5000;
     gCutscenePrimaryObjectX = 120;
@@ -3654,26 +3654,26 @@ void InitializeLayeredObjectCutscene(void)
     dma[2];
 
     dma[0] = (u32)sUnk_82A5318;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000070;
     dma[2];
 
-    LZ77UnCompVram((const u32*)sUnk_829FF48, (void*)0x06000000);
-    LZ77UnCompVram((const u32*)sUnk_82A53F8, (void*)0x06010000);
+    LZ77UnCompVram((const u32*)sUnk_829FF48, (void*)GBA_HW(0x06000000));
+    LZ77UnCompVram((const u32*)sUnk_82A53F8, (void*)GBA_HW(0x06010000));
 
     fillValue = 0x03FF03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000200;
     dma[2];
 
     fillValue = 0xA0C5A0C5;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06009000;
+    dma[1] = GBA_HW(0x06009000);
     dma[2] = 0x85000200;
     dma[2];
 
-    DecodeCutsceneTileRuns(sUnk_82A2CD0, (u16*)0x06009000);
+    DecodeCutsceneTileRuns(sUnk_82A2CD0, (u16*)GBA_HW(0x06009000));
 
     REG_BG0CNT = 0x5000;
     REG_BG1CNT = 0x5201;
@@ -3776,8 +3776,8 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
             if (!IncreaseCutsceneBlendCoefficient(1)) {
                 break;
             }
-            LZ77UnCompVram(sUnk_82A2840, (void*)0x06008000);
-            LZ77UnCompVram(sUnk_82A2A24, (void*)0x06009000);
+            LZ77UnCompVram(sUnk_82A2840, (void*)GBA_HW(0x06008000));
+            LZ77UnCompVram(sUnk_82A2A24, (void*)GBA_HW(0x06009000));
             gCutsceneBackgroundHorizontalOffset = 0;
             gCutsceneBackgroundVerticalOffset = 0;
             gCutscenePrimaryObjectX = 120;
@@ -4142,7 +4142,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
             if (!IncreaseCutsceneBlendCoefficient(1)) {
                 break;
             }
-            LZ77UnCompVram(sUnk_82A229C, (void*)0x06008000);
+            LZ77UnCompVram(sUnk_82A229C, (void*)GBA_HW(0x06008000));
             {
                 s16* objectPointer;
                 vu16* backgroundRegisterPointer;
@@ -4164,7 +4164,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 objectPointer = &gCutsceneBackgroundVerticalOffset;
                 verticalValue = 56;
                 *objectPointer = verticalValue;
-                backgroundRegisterPointer = (vu16*)0x04000010;
+                backgroundRegisterPointer = (vu16*)GBA_HW(0x04000010);
                 *backgroundRegisterPointer = horizontalValue;
                 backgroundRegisterPointer++;
                 *backgroundRegisterPointer = verticalValue;
@@ -4196,7 +4196,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 register s32 displayValue PIN("r4");
                 register s32 displayCopy PIN("r0");
 
-                displayControl = (vu16*)0x04000000;
+                displayControl = (vu16*)GBA_HW(0x04000000);
                 displayValue = 152;
                 displayValue <<= 5;
                 ASM_BARRIER(: "+r"(displayValue));
@@ -4360,21 +4360,21 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     ASM_BARRIER(: "+r"(fillPointer), "+r"(fillLoad));
                     fillConstant = fillLoad;
                     *fillPointer = fillConstant;
-                    fillDma = (vu32*)0x040000D4;
+                    fillDma = (vu32*)GBA_HW(0x040000D4);
                     fillDma[0] = (u32)fillPointer;
                 }
-                fillDma[1] = 0x06008000;
+                fillDma[1] = GBA_HW(0x06008000);
                 fillControl = 0x81000260;
                 fillDma[2] = fillControl;
                 fillDma[2];
-                DecodeCutsceneTileRuns(sUnk_82A1CF0, (u16*)0x06008000);
+                DecodeCutsceneTileRuns(sUnk_82A1CF0, (u16*)GBA_HW(0x06008000));
 
                 fillValue = fillConstant;
                 fillDma[0] = (u32)&fillValue;
-                fillDma[1] = 0x06009000;
+                fillDma[1] = GBA_HW(0x06009000);
                 fillDma[2] = fillControl;
                 fillDma[2];
-                DecodeCutsceneTileRuns(sUnk_82A1E7A, (u16*)0x06009000);
+                DecodeCutsceneTileRuns(sUnk_82A1E7A, (u16*)GBA_HW(0x06009000));
 
                 {
                     u16* fillPointer;
@@ -4388,10 +4388,10 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     *fillPointer = thirdFill;
                     fillDma[0] = (u32)fillPointer;
                 }
-                fillDma[1] = 0x0600A380;
+                fillDma[1] = GBA_HW(0x0600A380);
                 fillDma[2] = 0x810000C0;
                 fillDma[2];
-                DecodeCutsceneTileRuns(sUnk_82A1FBC, (u16*)0x0600A000);
+                DecodeCutsceneTileRuns(sUnk_82A1FBC, (u16*)GBA_HW(0x0600A000));
             }
             {
                 s16* objectPointer;
@@ -4407,7 +4407,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 objectPointer = &gCutsceneBackgroundVerticalOffset;
                 zero = 0;
                 *objectPointer = zero;
-                backgroundRegisterPointer = (vu16*)0x04000010;
+                backgroundRegisterPointer = (vu16*)GBA_HW(0x04000010);
                 *backgroundRegisterPointer = horizontalValue;
                 backgroundRegisterPointer++;
                 *backgroundRegisterPointer = zero;
@@ -4434,7 +4434,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 register s32 displayValue PIN("r3");
                 register s32 displayCopy PIN("r0");
 
-                displayControl = (vu16*)0x04000000;
+                displayControl = (vu16*)GBA_HW(0x04000000);
                 displayValue = 184;
                 displayValue <<= 5;
                 ASM_BARRIER(: "+r"(displayValue));
@@ -4490,10 +4490,10 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
             break;
     }
 
-    *(vu16*)0x04000010 = gCutsceneBackgroundHorizontalOffset;
-    *(vu16*)0x04000012 = verticalWave + gCutsceneBackgroundVerticalOffset;
-    *(vu16*)0x04000014 = gCutsceneBackgroundHorizontalOffset;
-    *(vu16*)0x04000016 = verticalWave + gCutsceneBackgroundVerticalOffset;
+    *(vu16*)GBA_HW(0x04000010) = gCutsceneBackgroundHorizontalOffset;
+    *(vu16*)GBA_HW(0x04000012) = verticalWave + gCutsceneBackgroundVerticalOffset;
+    *(vu16*)GBA_HW(0x04000014) = gCutsceneBackgroundHorizontalOffset;
+    *(vu16*)GBA_HW(0x04000016) = verticalWave + gCutsceneBackgroundVerticalOffset;
 
     destination = (u16*)gOamBuffer;
     if (gUnk_3002C60 <= 10) {
@@ -4645,20 +4645,20 @@ void InitializeEndingTreasureCutscene(void)
     dma[2];
 
     LZ77UnCompVram((const u32*)sUnk_829B2C0, (void*)VRAM);
-    LZ77UnCompVram((const u32*)sUnk_82A88E0, (void*)0x06004400);
-    LZ77UnCompVram((const u32*)sUnk_82A9508, (void*)0x06006800);
+    LZ77UnCompVram((const u32*)sUnk_82A88E0, (void*)GBA_HW(0x06004400));
+    LZ77UnCompVram((const u32*)sUnk_82A9508, (void*)GBA_HW(0x06006800));
     LZ77UnCompVram((const u32*)sUnk_82AA7B4, OBJ_VRAM0);
 
     fillValue = 0x03FF03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000800;
     dma[2];
 
-    DecodeCutsceneTileRuns(sUnk_82AA07C, (u16*)0x06008000);
-    DecodeCutsceneTileRuns(sUnk_829D212, (u16*)0x06008800);
-    DecodeCutsceneTileRuns(sUnk_829D270, (u16*)0x06009000);
-    DecodeCutsceneTileRuns(sUnk_82AA2B0, (u16*)0x06009800);
+    DecodeCutsceneTileRuns(sUnk_82AA07C, (u16*)GBA_HW(0x06008000));
+    DecodeCutsceneTileRuns(sUnk_829D212, (u16*)GBA_HW(0x06008800));
+    DecodeCutsceneTileRuns(sUnk_829D270, (u16*)GBA_HW(0x06009000));
+    DecodeCutsceneTileRuns(sUnk_82AA2B0, (u16*)GBA_HW(0x06009800));
 
     REG_BG0CNT = 0x1000;
     REG_BG1CNT = 0x1101;
@@ -4780,7 +4780,7 @@ void func_8008B20(u32 frame)
                 u16 oldX = gCutsceneAnimationFinished;
                 if (gCutsceneAnimationFinished > -120) {
                     if ((frame & 7) == 7) {
-                        volatile u16* scrollRegister = (volatile u16*)0x04000016;
+                        volatile u16* scrollRegister = (volatile u16*)GBA_HW(0x04000016);
                         gCutsceneAnimationFinished = oldX - 1;
                         *scrollRegister = oldX;
                     }
@@ -4789,7 +4789,7 @@ void func_8008B20(u32 frame)
                     gUnk_3002C60++;
                 }
             }
-            *(volatile u16*)0x04000014 = (frame & 3) - 1;
+            *(volatile u16*)GBA_HW(0x04000014) = (frame & 3) - 1;
             SelectEndingCutsceneOamSequence00(frame, &mainOam);
             break;
 
@@ -4877,7 +4877,7 @@ void func_8008B20(u32 frame)
                 gUnk_3002C68++;
             }
 
-            *(volatile u16*)0x0400001E = frame;
+            *(volatile u16*)GBA_HW(0x0400001E) = frame;
             gUnk_3002C64++;
             if (sequenceResult == 1 && IncreaseCutsceneBlendCoefficient(7)) {
                 gSubGameMode++;
@@ -5020,7 +5020,7 @@ void InitializeEndingBackgroundSetup(void)
         fillValue = 0x03FF03FF;
         dma = (vu32*)REG_ADDR_DMA3;
         dma[0] = (u32)&fillValue;
-        primaryTilemap = (u16*)0x06008000;
+        primaryTilemap = (u16*)GBA_HW(0x06008000);
         dma[1] = (u32)primaryTilemap;
         dma[2] = 0x85000A00;
         dma[2];
@@ -5032,30 +5032,30 @@ void InitializeEndingBackgroundSetup(void)
         dma[2];
 
         dma[0] = (u32)sUnk_82CAEE6;
-        dma[1] = 0x05000020;
+        dma[1] = GBA_HW(0x05000020);
         dma[2] = control;
         dma[2];
 
         if (tier == 0) {
-            LZ77UnCompVram(sUnk_82CAF08, (void*)0x06004000);
+            LZ77UnCompVram(sUnk_82CAF08, (void*)GBA_HW(0x06004000));
             DecodeCutsceneTileRuns(sUnk_82CBD78, primaryTilemap);
             LZ77UnCompVram(sUnk_82D1060, (void*)VRAM);
-            DecodeCutsceneTileRuns(sUnk_82D239C, (u16*)0x06009000);
+            DecodeCutsceneTileRuns(sUnk_82D239C, (u16*)GBA_HW(0x06009000));
         } else if (tier == 1) {
-            LZ77UnCompVram(sUnk_82CBE44, (void*)0x06004000);
+            LZ77UnCompVram(sUnk_82CBE44, (void*)GBA_HW(0x06004000));
             DecodeCutsceneTileRuns(sUnk_82CD390, primaryTilemap);
             LZ77UnCompVram(sUnk_82D1060, (void*)VRAM);
-            DecodeCutsceneTileRuns(sUnk_82D239C, (u16*)0x06009000);
+            DecodeCutsceneTileRuns(sUnk_82D239C, (u16*)GBA_HW(0x06009000));
         } else if (tier == 2) {
-            LZ77UnCompVram(sUnk_82CD4B4, (void*)0x06004000);
+            LZ77UnCompVram(sUnk_82CD4B4, (void*)GBA_HW(0x06004000));
             DecodeCutsceneTileRuns(sUnk_82CE598, primaryTilemap);
             LZ77UnCompVram(sUnk_82CFB44, (void*)VRAM);
-            DecodeCutsceneTileRuns(sUnk_82D0F64, (u16*)0x06009000);
+            DecodeCutsceneTileRuns(sUnk_82D0F64, (u16*)GBA_HW(0x06009000));
         } else {
-            LZ77UnCompVram(sUnk_82CE704, (void*)0x06004000);
+            LZ77UnCompVram(sUnk_82CE704, (void*)GBA_HW(0x06004000));
             DecodeCutsceneTileRuns(sUnk_82CFA14, primaryTilemap);
             LZ77UnCompVram(sUnk_82CFB44, (void*)VRAM);
-            DecodeCutsceneTileRuns(sUnk_82D0F64, (u16*)0x06009000);
+            DecodeCutsceneTileRuns(sUnk_82D0F64, (u16*)GBA_HW(0x06009000));
         }
     }
 
@@ -5064,16 +5064,16 @@ void InitializeEndingBackgroundSetup(void)
 
         dma = (vu32*)REG_ADDR_DMA3;
         dma[0] = (u32)sUnk_82C9FCC;
-        dma[1] = 0x050001C0;
+        dma[1] = GBA_HW(0x050001C0);
         dma[2] = 0x80000020;
         dma[2];
 
-        LZ77UnCompVram(sUnk_82CA00C, (void*)0x06007000);
-        DecodeCutsceneTileRuns(sUnk_82CAD88, (u16*)0x06009800);
-        LZ77UnCompVram(sUnk_82CAC74, (void*)0x0600A000);
+        LZ77UnCompVram(sUnk_82CA00C, (void*)GBA_HW(0x06007000));
+        DecodeCutsceneTileRuns(sUnk_82CAD88, (u16*)GBA_HW(0x06009800));
+        LZ77UnCompVram(sUnk_82CAC74, (void*)GBA_HW(0x0600A000));
 
         dma[0] = (u32)sUnk_82D248E;
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -5198,7 +5198,7 @@ void UpdateEndingScrollCutscene(s32 frame)
     CalculateCutsceneScrollPath02((s16)gUnk_3002C84, frame, &gCutsceneAnimationFinished, &gUnk_3002C9A);
     CalculateCutsceneScrollPath01((s16)gUnk_3002C84, frame, &gUnk_3002C9C, &gUnk_3002C9E);
 
-    scroll = (vu16*)0x04000010;
+    scroll = (vu16*)GBA_HW(0x04000010);
     *scroll = gCutsceneAnimationFinished;
     scroll++;
     *scroll = gUnk_3002C9A;
@@ -5351,35 +5351,35 @@ void InitializeEndingCutscene(void)
     dma[2];
 
     dma[0] = (u32)sUnk_82AA5B2;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000100;
     dma[2];
 
-    LZ77UnCompVram((const u32*)sUnk_829B2C0, (void*)0x06000000);
-    LZ77UnCompVram((const u32*)sUnk_82A88E0, (void*)0x06004400);
-    LZ77UnCompVram((const u32*)sUnk_82A9508, (void*)0x06006800);
-    LZ77UnCompVram((const u32*)sUnk_82AA7B4, (void*)0x06010000);
+    LZ77UnCompVram((const u32*)sUnk_829B2C0, (void*)GBA_HW(0x06000000));
+    LZ77UnCompVram((const u32*)sUnk_82A88E0, (void*)GBA_HW(0x06004400));
+    LZ77UnCompVram((const u32*)sUnk_82A9508, (void*)GBA_HW(0x06006800));
+    LZ77UnCompVram((const u32*)sUnk_82AA7B4, (void*)GBA_HW(0x06010000));
 
     fillValue = 0x43404340;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000400;
     dma[2];
-    DecodeCutsceneTileRuns(sUnk_82AA202, (u16*)0x06008000);
+    DecodeCutsceneTileRuns(sUnk_82AA202, (u16*)GBA_HW(0x06008000));
 
     fillValue = 0x03FF03FF;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06009000;
+    dma[1] = GBA_HW(0x06009000);
     dma[2] = 0x85000200;
     dma[2];
-    DecodeCutsceneTileRuns(sUnk_82AA07C, (u16*)0x06009000);
-    DecodeCutsceneTileRuns(sUnk_829D270, (u16*)0x06009800);
+    DecodeCutsceneTileRuns(sUnk_82AA07C, (u16*)GBA_HW(0x06009000));
+    DecodeCutsceneTileRuns(sUnk_829D270, (u16*)GBA_HW(0x06009800));
 
     REG_BG0CNT = 0x9000;
     REG_BG1CNT = 0x1201;
     REG_BG2CNT = 0x1302;
 
-    scrollRegister = (vu16*)0x04000010;
+    scrollRegister = (vu16*)GBA_HW(0x04000010);
     *scrollRegister = 0;
     scrollRegister++;
     *scrollRegister = 0;
@@ -5502,9 +5502,9 @@ void func_800A43C(s32 inputFrame)
             if (DecreaseCutsceneBlendCoefficient(7) != 0) {
                 gUnk_3002C64++;
                 if (gUnk_3002C64 == 121) {
-                    *(vu16*)0x04000052 = (gUnk_3002C5C << 8) | gUnk_3002C5A;
-                    *(vu16*)0x04000050 = 0x1641;
-                    *(vu16*)0x04000000 = 0x1700;
+                    *(vu16*)GBA_HW(0x04000052) = (gUnk_3002C5C << 8) | gUnk_3002C5A;
+                    *(vu16*)GBA_HW(0x04000050) = 0x1641;
+                    *(vu16*)GBA_HW(0x04000000) = 0x1700;
                     gUnk_3002C60++;
                 }
             }
@@ -5521,7 +5521,7 @@ void func_800A43C(s32 inputFrame)
                 if ((u16)gUnk_3002C5C > 10) {
                     gUnk_3002C5C--;
                 }
-                *(vu16*)0x04000052 = (gUnk_3002C5C << 8) | gUnk_3002C5A;
+                *(vu16*)GBA_HW(0x04000052) = (gUnk_3002C5C << 8) | gUnk_3002C5A;
                 if ((u16)gUnk_3002C5A == 2) {
                     m4aSongNumStartOrChange(151);
                 }
@@ -5590,7 +5590,7 @@ void func_800A43C(s32 inputFrame)
                 if ((u16)gUnk_3002C5C <= 15) {
                     gUnk_3002C5C++;
                 }
-                *(vu16*)0x04000052 = (gUnk_3002C5C << 8) | *coeffAPtr;
+                *(vu16*)GBA_HW(0x04000052) = (gUnk_3002C5C << 8) | *coeffAPtr;
                 if (*coeffAPtr == 0) {
                     gUnk_3002C64 = 0;
                     gUnk_3002C60++;
@@ -5693,7 +5693,7 @@ void func_800A43C(s32 inputFrame)
             gUnk_3002C9C -= 2;
             if (gCutscenePrimaryObjectX < -64) {
                 InitCutsceneDarkenBlend(22);
-                *(vu16*)0x04000000 = 0x1600;
+                *(vu16*)GBA_HW(0x04000000) = 0x1600;
                 gUnk_3002C64 = 0;
                 gUnk_3002C60++;
             }
@@ -6067,7 +6067,7 @@ void InitializeTitleScreenLogoCutscene(void)
     fillValue = 0x03FF03FF;
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)&fillValue;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x85000600;
     dma[2];
 
@@ -6083,17 +6083,17 @@ void InitializeTitleScreenLogoCutscene(void)
 
     LZ77UnCompVram((const u32*)sUnk_82D9D18, (void*)VRAM);
     LZ77UnCompVram((const u32*)sUnk_82D8390, OBJ_VRAM0);
-    DecodeCutsceneTileRuns(sUnk_82DC454, (u16*)0x06009000);
+    DecodeCutsceneTileRuns(sUnk_82DC454, (u16*)GBA_HW(0x06009000));
 
     if (gClearMessage == 0) {
-        DecodeCutsceneTileRuns(sUnk_82DC66E, (u16*)0x06008800);
+        DecodeCutsceneTileRuns(sUnk_82DC66E, (u16*)GBA_HW(0x06008800));
         variantValue = gUnk_3002C78;
         tileRuns = sUnk_82DC902;
         if (variantValue != 0) {
             tileRuns = sUnk_82DCBA4;
         }
     } else if (gClearMessage == 1) {
-        DecodeCutsceneTileRuns(sUnk_82DC878, (u16*)0x06008800);
+        DecodeCutsceneTileRuns(sUnk_82DC878, (u16*)GBA_HW(0x06008800));
         variantValue = gUnk_3002C78;
         tileRuns = sUnk_82DCE4A;
         if (variantValue != 0) {
@@ -6106,7 +6106,7 @@ void InitializeTitleScreenLogoCutscene(void)
         if (variantValue != 0) {
             tileRuns = sUnk_82DC7EA;
         }
-        DecodeCutsceneTileRuns(tileRuns, (u16*)0x06008800);
+        DecodeCutsceneTileRuns(tileRuns, (u16*)GBA_HW(0x06008800));
         variantValue = *variant;
         tileRuns = sUnk_82DCD16;
         if (variantValue != 0) {
@@ -6114,7 +6114,7 @@ void InitializeTitleScreenLogoCutscene(void)
         }
     }
 
-    DecodeCutsceneTileRuns(tileRuns, (u16*)0x06008000);
+    DecodeCutsceneTileRuns(tileRuns, (u16*)GBA_HW(0x06008000));
     REG_BG0CNT = 0x1000;
     REG_BG1CNT = 0x1101;
     REG_BG2CNT = 0x1202;
@@ -7118,17 +7118,17 @@ void CutsceneLoadObjPalette(u32 paletteFrame)
         u32 offset;
         u32 control;
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         offset = paletteFrame << 5;
 
         dma[0] = (u32)(sUnk_829AE3E + offset);
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         control = 0x80000010;
         dma[2] = control;
         dma[2];
 
         dma[0] = (u32)(sUnk_829B03E + offset);
-        dma[1] = 0x05000220;
+        dma[1] = GBA_HW(0x05000220);
         dma[2] = control;
         dma[2];
     }
@@ -7240,22 +7240,22 @@ void CutsceneLoadBgObjPalette(u32 paletteFrame)
     s32 offset;
 
     if (paletteFrame <= 7) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         offset = (paletteFrame * 15) * 2;
 
         dma[0] = (u32)(&sUnk_829FA86 + offset);
-        dma[1] = 0x05000002;
+        dma[1] = GBA_HW(0x05000002);
         dma[2] = 0x8000000F;
         dma[2];
 
         dma[0] = (u32)(&sUnk_829FB76 + offset);
-        dma[1] = 0x05000202;
+        dma[1] = GBA_HW(0x05000202);
         dma[2] = 0x8000000F;
         dma[2];
 
         offset = (paletteFrame * 7) * 4;
         dma[0] = (u32)(&sUnk_829FC66 + offset);
-        dma[1] = 0x05000222;
+        dma[1] = GBA_HW(0x05000222);
         dma[2] = 0x8000000E;
         dma[2];
     }
@@ -7508,18 +7508,18 @@ void CutsceneWarioLoadObjTiles(void)
     u32 control;
 
     if (gWarioData.objData1Size != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(gWarioData.pObjData1);
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         control = (gWarioData.objData1Size >> 1) | 0x80000000;
         dma[2] = control;
         (void)dma[2];
     }
 
     if (gWarioData.objData2Size != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(gWarioData.pObjData2);
-        dma[1] = 0x06010400;
+        dma[1] = GBA_HW(0x06010400);
         control = (gWarioData.objData2Size >> 1) | 0x80000000;
         dma[2] = control;
         (void)dma[2];
@@ -7530,10 +7530,10 @@ void CutsceneWarioLoadObjPalette(void)
 {
     vu32* dma;
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
 
     dma[0] = (u32)sWarioDefaultObjPalette;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000010;
     (void)dma[2];
 }

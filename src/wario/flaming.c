@@ -394,7 +394,7 @@ void SetFlamingWarioPose(u8 pose)
             struct WarioData *copy;
 
             config = &sFlamingWarioPoseProperties[0][0];
-            target = (struct WarioData *)0x03001898;
+            target = (struct WarioData *)GBA_HW(0x03001898);
             currentPose = target->pose;
             tableOffset = currentPose;
             tableOffset <<= 3;
@@ -424,7 +424,7 @@ void SetFlamingWarioPose(u8 pose)
             struct WarioData *copy;
 
             config = &sFlamingWarioPoseProperties[0][0];
-            target = (struct WarioData *)0x03001898;
+            target = (struct WarioData *)GBA_HW(0x03001898);
             currentPose = target->pose;
             tableOffset = currentPose;
             tableOffset <<= 3;
@@ -512,7 +512,7 @@ void UpdateFlamingWarioMotion(void)
 
     collision = &gWarioCollisionData;
     config = &sFlamingWarioPoseProperties[0][0];
-    wario = (struct WarioData *)0x03001898;
+    wario = (struct WarioData *)GBA_HW(0x03001898);
 
     {
         u32 poseOffset;
@@ -602,7 +602,7 @@ void ProcessFlamingWarioCollision(void)
 
     collision = &gWarioCollisionData;
     config = &sFlamingWarioPoseProperties[0][0];
-    wario = (struct WarioData *)0x03001898;
+    wario = (struct WarioData *)GBA_HW(0x03001898);
 
     {
         u32 poseOffset;
@@ -738,15 +738,15 @@ void LoadFlamingWarioGraphics(int variant)
         break;
     case 7:
     case 8:
-        if (((struct WarioData *)0x03001898)->unk_0C <= 99) {
+        if (((struct WarioData *)GBA_HW(0x03001898))->unk_0C <= 99) {
             palette = sFlamingWarioRedPalette;
-        } else if (((struct WarioData *)0x03001898)->unk_0C <= 119) {
+        } else if (((struct WarioData *)GBA_HW(0x03001898))->unk_0C <= 119) {
             palette = sFlamingWarioEngulfedPalette1;
-        } else if (((struct WarioData *)0x03001898)->unk_0C <= 139) {
+        } else if (((struct WarioData *)GBA_HW(0x03001898))->unk_0C <= 139) {
             palette = sFlamingWarioEngulfedPalette2;
         } else {
             palette = sFlamingWarioEngulfedPalette3;
-            if (((struct WarioData *)0x03001898)->unk_0C <= 159) {
+            if (((struct WarioData *)GBA_HW(0x03001898))->unk_0C <= 159) {
                 palette -= 0x40;
             }
         }
@@ -804,7 +804,7 @@ void UpdateFlamingWarioHitbox(void)
     u8 direction;
 
     config = &sFlamingWarioPoseProperties[0][0];
-    wario = (struct WarioData *)0x03001898;
+    wario = (struct WarioData *)GBA_HW(0x03001898);
 
     {
         u32 poseOffset;

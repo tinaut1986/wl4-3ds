@@ -194,7 +194,7 @@ void AnimateRouletteResultTiles(void);
     register u32 step PIN("r2"); \
     register int count PIN("r5"); \
     register u32 value PIN("r0"); \
-    dma = (volatile u32 *)0x040000D4; \
+    dma = (volatile u32 *)GBA_HW(0x040000D4); \
     controlLoad = 0x80000080; \
     control = controlLoad; \
     dst = (u8 *)(destination); \

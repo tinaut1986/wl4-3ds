@@ -521,9 +521,9 @@ void CuckooCondorEnterArena(void)
         other->animationTimer = zero;
         {
             u32 dma;
-            dma = 0x040000D4;
+            dma = GBA_HW(0x040000D4);
             *(vu32 *)dma = (u32)sCuckooCondorBattleGfx;
-            *(vu32 *)(dma + 4) = 0x06013000;
+            *(vu32 *)(dma + 4) = GBA_HW(0x06013000);
             *(vu32 *)(dma + 8) = 0x80000800;
             value = *(vu32 *)(dma + 8);
         }

@@ -6,6 +6,7 @@
 #include "port/audio.h"
 #include "port/frame.h"
 #include "port/gba_memory.h"
+#include "port/host_address.h"
 #include "port/os.h"
 #include "port/x86_access.h"
 
@@ -216,7 +217,7 @@ static uintptr_t DmaAddress(uint32_t address)
 {
     if (address - GBA_IO_BASE < PORT_IO_SIZE)
         return (uintptr_t)sIo + (address - GBA_IO_BASE);
-    return address;
+    return PortHostAddress(address);
 }
 
 // Whether DMA can reach an address: RAM, the registers and, for reading, the ROM. The port's
@@ -344,11 +345,13 @@ static void DmaEnable(int n)
     // DMA cannot read the BIOS or below RAM, and DMA 0 cannot read the cartridge: as mGBA does,
     // such a source becomes 0, which DmaTransfer() takes as open bus. The port's game stack,
     // which stands in for the GBA's in IWRAM, is below RAM but readable.
-    d->src = Read32(base) & 0x0FFFFFFE;
+    // The game may have written a GBA address or a host one (on the 3DS, a pointer into the
+    // GBA block); the channel works with GBA addresses.
+    d->src = PortGuestAddress(Read32(base)) & 0x0FFFFFFE;
     if ((d->src < GBA_EWRAM_BASE && !(d->src >= PORT_GAME_STACK_LIMIT && d->src < PORT_GAME_STACK_TOP))
         || (n == 0 && d->src - GBA_ROM_BASE < 0x06000000u))
         d->src = 0;
-    d->dst = Read32(base + 4) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
+    d->dst = PortGuestAddress(Read32(base + 4)) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
     d->count = DmaCount(n);
     d->active = 1;
     // Sound FIFO transfers are the sound hardware's: it asks for 4 words as it plays.
@@ -373,7 +376,7 @@ static void DmaRunTimed(int timing)
         if (d->control & DMA_REPEAT) {
             d->count = DmaCount(n);
             if (DMA_DEST_MODE(d->control) == 3)
-                d->dst = Read32(REG_DMA0SAD + n * DMA_STRIDE + 4) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
+                d->dst = PortGuestAddress(Read32(REG_DMA0SAD + n * DMA_STRIDE + 4)) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
         } else {
             DmaDisable(n);
         }

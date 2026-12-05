@@ -68,7 +68,7 @@ void InitializeStageEntrySceneGraphics(void)
     u32 graphicsDmaControl;
     u32 graphicsDestinationBase;
     register u32 graphicsStep PIN("r1");
-    graphicsDestinationBase = 0x06005E80;
+    graphicsDestinationBase = GBA_HW(0x06005E80);
     InitializeVideoMemory();
     gStageEntryHorizontalScroll = sStageEntryNormalPassageScrollOffsets[gStageEntryStageVariant];
     if ((gCurrentPassage == PASSAGE_ENTRY) || (gCurrentPassage == PASSAGE_GOLDEN)) {
@@ -115,7 +115,7 @@ void InitializeStageEntrySceneGraphics(void)
     gStageEntryPaletteCycleOffset = 0;
     gStageEntryImpactEffectState[0] = 0;
     gStageEntryImpactEffectState[1] = 0;
-    initialDma = (vu32*)0x040000D4;
+    initialDma = (vu32*)GBA_HW(0x040000D4);
     gStageEntryImpactEffectActive = 0;
     gStageEntryKeyzerFlightFinished = 0;
     horizontalScroll = (u16*)&gStageEntryHorizontalScroll;
@@ -183,16 +183,16 @@ void InitializeStageEntrySceneGraphics(void)
             vu32* dma1;
             dma1 = initialDma;
             dma1[0] = (u32)GP(passageGraphics[gCurrentPassage]);
-            dma1[1] = 0x06000000;
+            dma1[1] = GBA_HW(0x06000000);
             dma1[2] = 0x80002E00;
             dma1[2];
             while ((dma1[2] & 0x80000000) != 0) {
             }
         }
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)(sStageEntryPassageOverlayGraphics + (gCurrentPassage * 0x1400));
         ASM_BARRIER_VOLATILE(: : "r"(sequenceStore));
-        dma[1] = 0x06005C00;
+        dma[1] = GBA_HW(0x06005C00);
         dma[2] = 0x80000A00;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -201,10 +201,10 @@ void InitializeStageEntrySceneGraphics(void)
         {
             vu32* dma3;
             u32 dma3Scratch;
-            dma3 = (vu32*)0x040000D4;
+            dma3 = (vu32*)GBA_HW(0x040000D4);
             dma3Scratch = (u32)sStageEntryCommonBgTiles;
             dma3[0] = dma3Scratch;
-            dma3[1] = 0x06007000;
+            dma3[1] = GBA_HW(0x06007000);
             dma3[2] = 0x80000400;
             dma3[2];
             dma3Scratch = 0x80000000;
@@ -213,10 +213,10 @@ void InitializeStageEntrySceneGraphics(void)
 
             {
                 vu32* dma4;
-                dma4 = (vu32*)0x040000D4;
+                dma4 = (vu32*)GBA_HW(0x040000D4);
                 dma4[0] = (u32)GP(sStageEntryPassagePalettes[gCurrentPassage]);
                 ASM_BARRIER_VOLATILE(: : "r"(dma3Scratch));
-                dma4[1] = 0x05000000;
+                dma4[1] = GBA_HW(0x05000000);
                 dma4[2] = 0x80000100;
                 dma4[2];
                 while ((dma4[2] & 0x80000000) != 0) {
@@ -236,7 +236,7 @@ void InitializeStageEntrySceneGraphics(void)
         u32 graphicsControl;
         register u32 graphicsBusyMask PIN("r2");
         graphicsIndexBound = 0;
-        graphicsDma = (vu32*)0x040000D4;
+        graphicsDma = (vu32*)GBA_HW(0x040000D4);
         {
             register u8* graphicsPassage PIN("r0");
             u32 graphicsPassageValue;
@@ -253,7 +253,7 @@ void InitializeStageEntrySceneGraphics(void)
         }
         {
             register u32 graphicsDestinationLoad PIN("r6");
-            graphicsDestinationLoad = 0x06005E80;
+            graphicsDestinationLoad = GBA_HW(0x06005E80);
             ASM_BARRIER_VOLATILE(: "=r"(graphicsDestination) : "0"(graphicsDestinationLoad));
         }
         graphicsControl = 0x80000050;
@@ -277,12 +277,12 @@ copyNormalStageGraphics: {
 #ifdef PORTABLE
     normalSelectedStage = &gStageEntrySelectedStage;  // r4 holds selectedStage on the GBA
 #endif
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)GP(sStageEntryStagePalettes[gCurrentPassage][(*normalSelectedStage) - 1]);
     {
         u32 normalOffset;
         normalOffset = (*normalSelectedStage) << 5;
-        graphicsStep = 0x05000120;
+        graphicsStep = GBA_HW(0x05000120);
         ASM_BARRIER_VOLATILE(: "+r"(graphicsStep));
         normalOffset += graphicsStep;
         dma[1] = normalOffset;
@@ -296,11 +296,11 @@ copyNormalStageGraphics: {
 afterStageGraphics:
     dma = (vu32*)&gCollectedKeyzer;
     if (*((u8*)dma) == 1) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         {
             register u8* keyzerStagePtr PIN("r4");
             dma[0] = (u32)GP(sStageEntryStagePalettes[gCurrentPassage][*(keyzerStagePtr = &gCurrentStageNumber)]);
-            dma[1] = 0x05000140 + ((*keyzerStagePtr) << 5);
+            dma[1] = GBA_HW(0x05000140) + ((*keyzerStagePtr) << 5);
             ASM_BARRIER_VOLATILE(: : "r"(keyzerStagePtr));
         }
         dma[2] = 0x80000010;
@@ -312,9 +312,9 @@ afterStageGraphics:
     graphicsDmaControl = 0x80000000;
     {
         vu32* dmaLarge;
-        dmaLarge = (vu32*)0x040000D4;
+        dmaLarge = (vu32*)GBA_HW(0x040000D4);
         dmaLarge[0] = (u32)sStageEntryObjectTiles;
-        dmaLarge[1] = 0x06010000;
+        dmaLarge[1] = GBA_HW(0x06010000);
         dmaLarge[2] = 0x80004000;
         dmaLarge[2];
         while ((dmaLarge[2] & graphicsDmaControl) != 0) {
@@ -322,9 +322,9 @@ afterStageGraphics:
     }
     {
         vu32* dmaPalette;
-        dmaPalette = (vu32*)0x040000D4;
+        dmaPalette = (vu32*)GBA_HW(0x040000D4);
         dmaPalette[0] = (u32)sStageEntryObjectPalette;
-        dmaPalette[1] = 0x05000200;
+        dmaPalette[1] = GBA_HW(0x05000200);
         dmaPalette[2] = 0x80000100;
         dmaPalette[2];
         while ((dmaPalette[2] & 0x80000000) != 0) {
@@ -332,37 +332,37 @@ afterStageGraphics:
     }
     scroll = GetStageEntryWrappedScrollValue(horizontalScroll);
     if (scroll <= 255) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(sStageEntryBg0TilemapChunkTable[(gCurrentPassage * 7) + (*stageVariant)]);
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
         }
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(sStageEntryBg1TilemapChunkTable[(gCurrentPassage * 7) + (*stageVariant)]);
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         dma[2];
     } else {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(sStageEntryBg0TilemapChunkTable[(gCurrentPassage * 7) + (*stageVariant)]);
-        dma[1] = 0x0600C800;
+        dma[1] = GBA_HW(0x0600C800);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
         }
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(sStageEntryBg1TilemapChunkTable[(gCurrentPassage * 7) + (*stageVariant)]);
-        dma[1] = 0x0600D800;
+        dma[1] = GBA_HW(0x0600D800);
         dma[2] = 0x80000400;
         dma[2];
     }
     LoadStageEntryTilemapChunks();
-    *((vu16*)0x04000008) = 0x5802;
-    *((vu16*)0x0400000A) = 0x5A01;
+    *((vu16*)GBA_HW(0x04000008)) = 0x5802;
+    *((vu16*)GBA_HW(0x0400000A)) = 0x5A01;
     gStageEntryIdleAnimationVariant = 0;
     gStageEntryShowCollectionSparkle = 0;
     gStageEntryBlinkVisible = 0;
@@ -371,16 +371,16 @@ afterStageGraphics:
     gStageEntryExitRequested = 0;
     gStageEntryMainSpriteFalling = 0;
     InitMinigameScoreDisplay();
-    *((vu16*)0x04000012) = 8;
-    *((vu16*)(resetStart = 0x04000010)) = GetStageEntryWrappedScrollValue((u16*)&gStageEntryHorizontalScroll);
-    *((vu16*)0x04000016) = 8;
-    *((vu16*)0x04000014) = GetStageEntryWrappedScrollValue((u16*)&gStageEntryHorizontalScroll);
-    *((vu16*)0x04000054) = 0;
-    *((vu16*)0x04000000) = 0x1300;
-    *((vu16*)0x04000000) |= 0x2000;
-    *((vu16*)0x04000048) = 0x3F;
-    *((vu16*)0x0400004A) = 0;
-    *((vu16*)0x04000050) = 0;
+    *((vu16*)GBA_HW(0x04000012)) = 8;
+    *((vu16*)(resetStart = GBA_HW(0x04000010))) = GetStageEntryWrappedScrollValue((u16*)&gStageEntryHorizontalScroll);
+    *((vu16*)GBA_HW(0x04000016)) = 8;
+    *((vu16*)GBA_HW(0x04000014)) = GetStageEntryWrappedScrollValue((u16*)&gStageEntryHorizontalScroll);
+    *((vu16*)GBA_HW(0x04000054)) = 0;
+    *((vu16*)GBA_HW(0x04000000)) = 0x1300;
+    *((vu16*)GBA_HW(0x04000000)) |= 0x2000;
+    *((vu16*)GBA_HW(0x04000048)) = 0x3F;
+    *((vu16*)GBA_HW(0x0400004A)) = 0;
+    *((vu16*)GBA_HW(0x04000050)) = 0;
 }
 
 void InitializeStageEntryState(void)
@@ -525,35 +525,35 @@ void LoadStageEntryTilemapChunks(void)
     if (gStageEntryHorizontalScroll % 512 <= 255) {
         vu32* dma;
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         table = GBA_AS(table, sStageEntryBg0TilemapChunkTable);
         stage = &gCurrentStageNumber;
         passage = &gCurrentPassage;
         dma[0] = (u32)GP(table[*passage * 7 + *stage]);
-        dma[1] = 0x0600C800;
+        dma[1] = GBA_HW(0x0600C800);
         control = 0x80000400;
         dma[2] = control;
         dma[2];
         table = sStageEntryBg1TilemapChunkTable;
         dma[0] = (u32)GP(table[*passage * 7 + *stage]);
-        dma[1] = 0x0600D800;
+        dma[1] = GBA_HW(0x0600D800);
         dma[2] = control;
         dma[2];
     } else {
         vu32* dma;
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         table = GBA_AS(table, sStageEntryBg0TilemapChunkTable);
         stage = &gCurrentStageNumber;
         passage = &gCurrentPassage;
         dma[0] = (u32)GP(table[*passage * 7 + *stage]);
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         control = 0x80000400;
         dma[2] = control;
         dma[2];
         table = sStageEntryBg1TilemapChunkTable;
         dma[0] = (u32)GP(table[*passage * 7 + *stage]);
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = control;
         dma[2];
     }
@@ -1167,10 +1167,10 @@ s32 UpdateStageEntryWithKeyzerSequence(void)
                 gStageEntryKeyzerPaletteStep = paletteStepLimit;
                 BackupPalettesForColorFade();
             }
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             dma[0] = (u32)(GP(sStageEntryStagePalettes[gCurrentPassage][gCurrentStageNumber]) +
                            (gStageEntryKeyzerPaletteStep << 5));
-            dma[1] = 0x05000140 + (gCurrentStageNumber << 5);
+            dma[1] = GBA_HW(0x05000140) + (gCurrentStageNumber << 5);
             dma[2] = 0x80000010;
             dma[2];
             gStageEntrySequenceTimer++;
@@ -1270,9 +1270,9 @@ void CycleStageEntryPalette(void)
 
     if ((gMainTimer & 7) == 0) {
         gStageEntryPaletteCycleOffset = (gStageEntryPaletteCycleOffset + 1) & 31;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)(sStageEntryPaletteCycleTable + (gStageEntryPaletteCycleOffset << 5));
-        dma[1] = 0x05000300;
+        dma[1] = GBA_HW(0x05000300);
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -2267,17 +2267,17 @@ void UpdateStageEntryDisplayRegisters(void)
 
     shake = UpdateStageEntryHorizontalShake();
 
-    windowRegister = (vu16*)0x04000040;
+    windowRegister = (vu16*)GBA_HW(0x04000040);
     *windowRegister = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
     windowRegister += 2;
     *windowRegister = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
 
-    backgroundRegister = (vu16*)0x04000012;
+    backgroundRegister = (vu16*)GBA_HW(0x04000012);
     verticalOffset = shake;
     verticalOffset += 8;
     *backgroundRegister = verticalOffset;
 
-    *(vu16*)0x04000010 = GetStageEntryWrappedScroll();
-    *(vu16*)0x04000016 = verticalOffset;
-    *(vu16*)0x04000014 = GetStageEntryWrappedScroll();
+    *(vu16*)GBA_HW(0x04000010) = GetStageEntryWrappedScroll();
+    *(vu16*)GBA_HW(0x04000016) = verticalOffset;
+    *(vu16*)GBA_HW(0x04000014) = GetStageEntryWrappedScroll();
 }

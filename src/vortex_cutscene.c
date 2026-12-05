@@ -74,7 +74,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sUnk_867D8DC;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000020;
     status = dma[2];
     status = dma[2];
@@ -87,7 +87,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sStageEjectionObjPalette;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000100;
     status = dma[2];
     status = dma[2];
@@ -100,7 +100,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sUnk_867DC9C;
-    dma[1] = 0x06000000;
+    dma[1] = GBA_HW(0x06000000);
     dma[2] = 0x80002000;
     status = dma[2];
     status = dma[2];
@@ -113,7 +113,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sStageEjectionObjTiles;
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80002000;
     status = dma[2];
     status = dma[2];
@@ -126,7 +126,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sUnk_8681C9C;
-    dma[1] = 0x0600E000;
+    dma[1] = GBA_HW(0x0600E000);
     dma[2] = 0x80000400;
     dma[2];
 
@@ -200,9 +200,9 @@ void InitializeVortexCutsceneFromPassage(void)
         volatile u32* dma;
         u32 status;
         u32 mask;
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868A01C;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         status = dma[2];
         status = dma[2];
@@ -212,17 +212,17 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        transfer = (volatile u32*)(0x4000000 + 0xd4);
+        transfer = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         transfer[0] = (u32)sUnk_868981C;
-        transfer[1] = 0x0600D000;
+        transfer[1] = GBA_HW(0x0600D000);
         control = 0x80000400;
     } else {
         volatile u32* dma;
         u32 status;
         u32 mask;
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868901C;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         status = dma[2];
         status = dma[2];
@@ -232,9 +232,9 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868981C;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         status = dma[2];
         status = dma[2];
@@ -244,9 +244,9 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        transfer = (volatile u32*)(0x4000000 + 0xd4);
+        transfer = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         transfer[0] = (u32)(&sStageEjectionPassageExtraPalettes[(gCurrentPassage - 1) << 5]);
-        transfer[1] = 0x050003C0;
+        transfer[1] = GBA_HW(0x050003C0);
         control = 0x80000010;
     }
     {
@@ -255,7 +255,7 @@ void InitializeVortexCutsceneFromPassage(void)
         u32 mask;
         transfer[2] = control;
         status = transfer[2];
-        waitDma = (volatile u32*)(0x4000000 + 0xd4);
+        waitDma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         status = waitDma[2];
         mask = 0x80000000;
         if (((s32)status) < 0) {
@@ -270,9 +270,9 @@ void InitializeVortexCutsceneFromPassage(void)
         volatile u32* dma;
         u32 status;
         u32 mask;
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)(&sStageEjectionPassagePalettes[gCurrentPassage << 5]);
-        dma[1] = 0x050003A0;
+        dma[1] = GBA_HW(0x050003A0);
         dma[2] = 0x80000010;
         status = dma[2];
         status = dma[2];
@@ -282,9 +282,9 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868669C;
-        dma[1] = 0x05000080;
+        dma[1] = GBA_HW(0x05000080);
         dma[2] = 0x800000C0;
         status = dma[2];
         status = dma[2];
@@ -294,14 +294,14 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868681C;
-        dma[1] = 0x06008000;
+        dma[1] = GBA_HW(0x06008000);
         dma[2] = 0x80001400;
         dma[2];
     }
-    *((vu16*)(0x4000000 + 0x8)) = 0x1808;
-    *((vu16*)(0x4000000 + 0xa)) = 0x1A09;
+    *((vu16*)(GBA_HW(0x4000000) + 0x8)) = 0x1808;
+    *((vu16*)(GBA_HW(0x4000000) + 0xa)) = 0x1A09;
     {
         register u16 firstZero PIN("r1");
         u16 spriteZero;
@@ -531,7 +531,7 @@ void UpdateVortexCutscenePaletteCycle(void)
         }
         dma = (vu32*)REG_ADDR_DMA3;
         dma[0] = (u32)(sUnk_867D8DC + (gUnk_3003D6A << 6));
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000020;
         dma[2];
     }
@@ -546,7 +546,7 @@ void ApplyVortexCutsceneAffineRegisters(void)
     u16* ySource;
     s32 upperMask;
     do {
-        destination = (volatile u16*)0x04000020;
+        destination = (volatile u16*)GBA_HW(0x04000020);
         /* agbcc otherwise reuses the later mask pseudo-register for the first halfword copy.
          * This zero-byte boundary only splits that lifetime and emits no instruction. */
         AGBCC_SPLIT_REGISTER_LIFETIME(upperMask);

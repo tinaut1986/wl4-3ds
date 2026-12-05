@@ -103,7 +103,7 @@ u32 PauseScreenSubroutine(void)
         case 6:
             UploadColorFadePalettes();
             if (UpdatePaletteFadeStep(1, 1)) {
-                *(vu16*)0x0400004A = 63;
+                *(vu16*)GBA_HW(0x0400004A) = 63;
                 gUnk_3000000 = 0;
                 if (gPauseScreenState.confirmedSelection == 0) {
                     m4aMPlayContinue(GP(gMPlayTable[3].info));
@@ -151,14 +151,14 @@ void PauseScreenVBlank(void)
     struct DmaRegisters* dma;
 
     m4aSoundVSync();
-    dma = (struct DmaRegisters*)0x040000D4;
+    dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
     dma->src = (u32)gOamBuffer;
-    dma->dst = 0x07000000;
+    dma->dst = GBA_HW(0x07000000);
     dma->cnt = 0x84000100;
     dma->cnt;
 
-    *(vu16*)0x04000044 = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
-    *(vu16*)0x04000040 = 0xF0;
+    *(vu16*)GBA_HW(0x04000044) = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
+    *(vu16*)GBA_HW(0x04000040) = 0xF0;
 
     switch (gLanguage) {
         case 0:
@@ -171,9 +171,9 @@ void PauseScreenVBlank(void)
 }
 
 #define PAUSE_DMA_TRANSFER(src_, dst_, cnt_) do { \
-    ((struct DmaRegisters *)0x040000D4)->src = (u32)(src_); \
-    ((struct DmaRegisters *)0x040000D4)->dst = (u32)(dst_); \
-    ((struct DmaRegisters *)0x040000D4)->cnt = (cnt_); \
+    ((struct DmaRegisters *)GBA_HW(0x040000D4))->src = (u32)(src_); \
+    ((struct DmaRegisters *)GBA_HW(0x040000D4))->dst = (u32)(dst_); \
+    ((struct DmaRegisters *)GBA_HW(0x040000D4))->cnt = (cnt_); \
     dmaStatus = dma->cnt; \
     dmaStatus = dma->cnt; \
     dmaMask = 0x80000000; \
@@ -200,7 +200,7 @@ void PauseScreenVBlank(void)
 
 #define PAUSE_DMA_TRANSFER_R1(src_, dst_, cnt_) do { \
     register struct DmaRegisters *localDma; \
-    localDma = (struct DmaRegisters *)0x040000D4; \
+    localDma = (struct DmaRegisters *)GBA_HW(0x040000D4); \
     localDma->src = (u32)(src_); \
     localDma->dst = (u32)(dst_); \
     localDma->cnt = (cnt_); \
@@ -235,11 +235,11 @@ void InitializePauseScreen(void)
     const u8* languagePtr;
     struct DmaRegisters* languageDma;
 
-    *(vu16*)0x04000200 ^= 1;
-    *(vu16*)0x04000208 = 0;
-    *(vu16*)0x04000004 &= 0xFFEF;
-    *(vu16*)0x04000200 &= 0xFFFD;
-    *(vu16*)0x04000208 = 1;
+    *(vu16*)GBA_HW(0x04000200) ^= 1;
+    *(vu16*)GBA_HW(0x04000208) = 0;
+    *(vu16*)GBA_HW(0x04000004) &= 0xFFEF;
+    *(vu16*)GBA_HW(0x04000200) &= 0xFFFD;
+    *(vu16*)GBA_HW(0x04000208) = 1;
 
     if (gCurrentPassage == 0 || gCurrentPassage == 5) {
         sideAddress = &gUnk_3003C4A;
@@ -250,10 +250,10 @@ void InitializePauseScreen(void)
     }
     pauseSidePtr = sideAddress;
 
-    dma = (struct DmaRegisters*)0x040000D4;
+    dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
     do {
-        dma->src = (u32)((const void*)0x02020600);
-        dma->dst = (u32)((void*)0x05000200);
+        dma->src = (u32)((const void*)GBA_HW(0x02020600));
+        dma->dst = (u32)((void*)GBA_HW(0x05000200));
         dma->cnt = 0x80000100;
         dmaStatus = dma->cnt;
         dmaStatus = dma->cnt;
@@ -269,16 +269,16 @@ void InitializePauseScreen(void)
             } while (dmaStatus != 0);
         }
     } while (0);
-    PAUSE_DMA_TRANSFER_R1((const void*)0x02020600, (void*)0x05000000, 0x80000100);
-    PAUSE_DMA_TRANSFER_R1(early7038, (void*)0x05000000, 0x80000100);
-    PAUSE_DMA_TRANSFER_R1(early7038Plus, (void*)0x05000300, 0x80000080);
-    PAUSE_DMA_TRANSFER_R1(early4038, (void*)0x06000000, 0x80001800);
+    PAUSE_DMA_TRANSFER_R1((const void*)GBA_HW(0x02020600), (void*)GBA_HW(0x05000000), 0x80000100);
+    PAUSE_DMA_TRANSFER_R1(early7038, (void*)GBA_HW(0x05000000), 0x80000100);
+    PAUSE_DMA_TRANSFER_R1(early7038Plus, (void*)GBA_HW(0x05000300), 0x80000080);
+    PAUSE_DMA_TRANSFER_R1(early4038, (void*)GBA_HW(0x06000000), 0x80001800);
     {
         register struct DmaRegisters* d7238Dma PIN("r1");
-        d7238Dma = (struct DmaRegisters*)0x040000D4;
+        d7238Dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         dmaStatus = (u32)sUnk_86D7238;
         d7238Dma->src = dmaStatus;
-        d7238Dma->dst = (u32)((void*)0x06012400);
+        d7238Dma->dst = (u32)((void*)GBA_HW(0x06012400));
         d7238Dma->cnt = 0x80002E00;
         dmaStatus = d7238Dma->cnt;
         dmaStatus = d7238Dma->cnt;
@@ -291,20 +291,20 @@ void InitializePauseScreen(void)
     }
 
     if (*languagePtr == 0) {
-        languageDma = (struct DmaRegisters*)0x040000D4;
+        languageDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         languageTiles = sUnk_86DCE38;
     } else {
-        languageDma = (struct DmaRegisters*)0x040000D4;
+        languageDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         languageTiles = sUnk_86E29F8;
     }
     languageDma->src = (u32)languageTiles;
-    languageDma->dst = 0x0600C000;
+    languageDma->dst = GBA_HW(0x0600C000);
     languageDma->cnt = 0x80000400;
     dmaStatus = languageDma->cnt;
     {
         struct DmaRegisters* languageWaitDma;
         register u32 languageWaitMask PIN("r1");
-        languageWaitDma = (struct DmaRegisters*)0x040000D4;
+        languageWaitDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         dmaStatus = languageWaitDma->cnt;
         languageWaitMask = 0x80000000;
         if ((s32)dmaStatus < 0) {
@@ -316,10 +316,10 @@ void InitializePauseScreen(void)
 
     {
         struct DmaRegisters* tilesDma;
-        tilesDma = (struct DmaRegisters*)0x040000D4;
+        tilesDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         dmaMask = (u32)tilesBase;
         tilesDma->src = dmaMask;
-        tilesDma->dst = (u32)((void*)0x0600D000);
+        tilesDma->dst = (u32)((void*)GBA_HW(0x0600D000));
         tilesDma->cnt = 0x80000400;
         dmaStatus = tilesDma->cnt;
         dmaStatus = tilesDma->cnt;
@@ -335,21 +335,21 @@ void InitializePauseScreen(void)
         register u8* sideCheck1 PIN("r4");
         sideCheck1 = pauseSidePtr;
         if ((*sideCheck1) != 0) {
-            sideDma = (struct DmaRegisters*)0x040000D4;
+            sideDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
             sideTiles = sUnk_86DD638 + 0x800;
         } else {
-            sideDma = (struct DmaRegisters*)0x040000D4;
+            sideDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
             sideTiles = sUnk_86DE638;
         }
     }
     sideDma->src = (u32)sideTiles;
-    sideDma->dst = 0x0600E000;
+    sideDma->dst = GBA_HW(0x0600E000);
     sideDma->cnt = 0x80000400;
     dmaStatus = sideDma->cnt;
     {
         struct DmaRegisters* sideWaitDma;
         register u32 sideWaitMask PIN("r1");
-        sideWaitDma = (struct DmaRegisters*)0x040000D4;
+        sideWaitDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         dmaStatus = sideWaitDma->cnt;
         sideWaitMask = 0x80000000;
         if ((s32)dmaStatus < 0) {
@@ -364,9 +364,9 @@ void InitializePauseScreen(void)
         sideCheck2 = pauseSidePtr;
         if ((*sideCheck2) == 0) {
             struct DmaRegisters* optionalDma;
-            optionalDma = (struct DmaRegisters*)0x040000D4;
+            optionalDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
             optionalDma->src = (u32)(sUnk_86DF0F8 + ((gCurrentPassage - 1) << 6));
-            optionalDma->dst = 0x05000200;
+            optionalDma->dst = GBA_HW(0x05000200);
             optionalDma->cnt = 0x80000020;
             optionalDma->cnt;
         }
@@ -374,20 +374,20 @@ void InitializePauseScreen(void)
 
     PAUSE_DMA_TRANSFER_R1(
         (dmaStatus = (gCurrentPassage << 6), pausePaletteBase = sUnk_86DEEF8, dmaStatus + (u32)pausePaletteBase),
-        (void*)0x05000240,
+        (void*)GBA_HW(0x05000240),
         0x80000020
     );
     ASM_BARRIER_VOLATILE(: "+r"(pausePaletteBase));
 
-    ((struct DmaRegisters*)0x040000D4)->src = (u32)(sUnk_86DEE38 + (gCurrentPassage << 5));
-    ((struct DmaRegisters*)0x040000D4)->dst = 0x05000160;
-    ((struct DmaRegisters*)0x040000D4)->cnt = 0x80000010;
-    ((struct DmaRegisters*)0x040000D4)->cnt;
+    ((struct DmaRegisters*)GBA_HW(0x040000D4))->src = (u32)(sUnk_86DEE38 + (gCurrentPassage << 5));
+    ((struct DmaRegisters*)GBA_HW(0x040000D4))->dst = GBA_HW(0x05000160);
+    ((struct DmaRegisters*)GBA_HW(0x040000D4))->cnt = 0x80000010;
+    ((struct DmaRegisters*)GBA_HW(0x040000D4))->cnt;
 
-    *(vu16*)0x05000000 = 0;
-    *(vu16*)0x04000008 = 0x1800;
-    *(vu16*)0x0400000A = 0x1A01;
-    *(vu16*)0x0400000C = 0x1C02;
+    *(vu16*)GBA_HW(0x05000000) = 0;
+    *(vu16*)GBA_HW(0x04000008) = 0x1800;
+    *(vu16*)GBA_HW(0x0400000A) = 0x1A01;
+    *(vu16*)GBA_HW(0x0400000C) = 0x1C02;
     {
         int soundTmp;
         register u16 soundValue PIN("r0");
@@ -515,7 +515,7 @@ void InitializePauseScreen(void)
             struct DmaRegisters* waitDma;
             register u32 waitMask PIN("r1");
             u32 waitStatus;
-            waitDma = (struct DmaRegisters*)0x040000D4;
+            waitDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
             waitStatus = waitDma->cnt;
             waitMask = 0x80000000;
             if ((s32)waitStatus < 0) {
@@ -529,24 +529,24 @@ void InitializePauseScreen(void)
     gStageEntryWindowTop = 160;
     gStageEntryWindowBottom = 160;
 
-    *(vu16*)0x04000012 = 0;
-    *(vu16*)0x04000010 = 0;
-    *(vu16*)0x04000016 = 0;
-    *(vu16*)0x04000014 = 0;
-    *(vu16*)0x0400001A = 0;
-    *(vu16*)0x04000018 = 0;
-    *(vu16*)0x04000000 = 0x1700;
-    *(vu16*)0x04000000 |= 0x2000;
-    *(vu16*)0x04000048 = 0x3F;
-    *(vu16*)0x0400004A = 0;
-    *(vu16*)0x04000050 = 0;
+    *(vu16*)GBA_HW(0x04000012) = 0;
+    *(vu16*)GBA_HW(0x04000010) = 0;
+    *(vu16*)GBA_HW(0x04000016) = 0;
+    *(vu16*)GBA_HW(0x04000014) = 0;
+    *(vu16*)GBA_HW(0x0400001A) = 0;
+    *(vu16*)GBA_HW(0x04000018) = 0;
+    *(vu16*)GBA_HW(0x04000000) = 0x1700;
+    *(vu16*)GBA_HW(0x04000000) |= 0x2000;
+    *(vu16*)GBA_HW(0x04000048) = 0x3F;
+    *(vu16*)GBA_HW(0x0400004A) = 0;
+    *(vu16*)GBA_HW(0x04000050) = 0;
 
     MPlayStop(GP(gMPlayTable[3].info));
     MPlayStop(GP(gMPlayTable[4].info));
     MPlayStop(GP(gMPlayTable[5].info));
     MPlayStop(GP(gMPlayTable[6].info));
 
-    *(vu16*)0x04000200 |= 1;
+    *(vu16*)GBA_HW(0x04000200) |= 1;
 }
 
 #undef PAUSE_DMA_TRANSFER_DMA
@@ -584,9 +584,9 @@ u32 UpdatePauseScreenSelection(void)
         case 1:
             buttons = gButtonsPressed;
             if (buttons & 1) {
-                dma = (struct DmaRegisters*)0x040000D4;
+                dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
                 dma->src = (u32)sUnk_86DF1F8;
-                dma->dst = 0x06014800;
+                dma->dst = GBA_HW(0x06014800);
                 dma->cnt = 0x80001C00;
                 dma->cnt;
                 gUnk_3000000 = 7;
@@ -611,9 +611,9 @@ u32 UpdatePauseScreenSelection(void)
         case 2:
             buttons = gButtonsPressed;
             if (buttons & 1) {
-                dma = (struct DmaRegisters*)0x040000D4;
+                dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
                 dma->src = (u32)sUnk_86D9638;
-                dma->dst = 0x06014800;
+                dma->dst = GBA_HW(0x06014800);
                 dma->cnt = 0x80001C00;
                 dma->cnt;
                 gUnk_3000000 = 7;

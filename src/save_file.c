@@ -175,7 +175,7 @@ void BuildTitleScreenSaveHeader(void)
     u32 value;
     s32 index;
 
-    data = (u8*)0x02038008;
+    data = (u8*)GBA_HW(0x02038008);
     *data = 48;
     data++;
     *data = 49;
@@ -193,7 +193,7 @@ void BuildTitleScreenSaveHeader(void)
         data++;
     }
 
-    checksumPtr = (u32*)0x02038000;
+    checksumPtr = (u32*)GBA_HW(0x02038000);
     value = 0;
     *checksumPtr++ = value;
     value--;
@@ -210,9 +210,9 @@ void BuildTitleScreenSaveHeader(void)
         index--;
     }
 
-    ((u32*)0x02038000)[0] = checksum;
+    ((u32*)GBA_HW(0x02038000))[0] = checksum;
     checksum = ~checksum;
-    ((u32*)0x02038000)[1] = checksum;
+    ((u32*)GBA_HW(0x02038000))[1] = checksum;
     func_8000E54();
     gUnk_300001D = 1;
 }
@@ -242,9 +242,9 @@ void ValidateAndRepairSaveHeaderCopies(void)
         zeroPtr = &zero;
         clear = 0;
         *zeroPtr = clear;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)zeroPtr;
-        save0 = (u32*)0x02038000;
+        save0 = (u32*)GBA_HW(0x02038000);
         dma[1] = (u32)save0;
         control = 0x81000020;
         dma[2] = control;
@@ -254,7 +254,7 @@ void ValidateAndRepairSaveHeaderCopies(void)
             zeroPtr = &zero;
             *zeroPtr = clear;
             dma[0] = (u32)zeroPtr;
-            dma[1] = 0x02038900;
+            dma[1] = GBA_HW(0x02038900);
             dma[2] = control;
             (void)dma[2];
 
@@ -262,11 +262,11 @@ void ValidateAndRepairSaveHeaderCopies(void)
                 zeroPtr = &zero;
                 *zeroPtr = clear;
                 dma[0] = (u32)zeroPtr;
-                dma[1] = 0x02038040;
+                dma[1] = GBA_HW(0x02038040);
                 dma[2] = control;
                 (void)dma[2];
             } else {
-                dma[0] = 0x02038040;
+                dma[0] = GBA_HW(0x02038040);
                 dma[1] = (u32)save0;
                 dma[2] = 0x80000020;
                 (void)dma[2];
@@ -276,7 +276,7 @@ void ValidateAndRepairSaveHeaderCopies(void)
         } else {
             u32 copyControl;
 
-            dma[0] = 0x02038900;
+            dma[0] = GBA_HW(0x02038900);
             dma[1] = (u32)save0;
             copyControl = 0x80000020;
             dma[2] = copyControl;
@@ -286,7 +286,7 @@ void ValidateAndRepairSaveHeaderCopies(void)
 
             if (secondValid != 0) {
                 dma[0] = (u32)save0;
-                dma[1] = 0x02038040;
+                dma[1] = GBA_HW(0x02038040);
                 dma[2] = copyControl;
                 (void)dma[2];
                 func_8000E94();
@@ -296,10 +296,10 @@ void ValidateAndRepairSaveHeaderCopies(void)
         u32* source;
         u32 copyControl;
 
-        dma = (vu32*)0x040000D4;
-        source = (u32*)0x02038000;
+        dma = (vu32*)GBA_HW(0x040000D4);
+        source = (u32*)GBA_HW(0x02038000);
         dma[0] = (u32)source;
-        dma[1] = 0x02038040;
+        dma[1] = GBA_HW(0x02038040);
         copyControl = 0x80000020;
         dma[2] = copyControl;
         (void)dma[2];
@@ -307,7 +307,7 @@ void ValidateAndRepairSaveHeaderCopies(void)
 
         if (thirdValid != 0) {
             dma[0] = (u32)source;
-            dma[1] = 0x02038900;
+            dma[1] = GBA_HW(0x02038900);
             dma[2] = copyControl;
             (void)dma[2];
             func_8000EAC();
@@ -319,7 +319,7 @@ void ValidateAndRepairSaveHeaderCopies(void)
         u8* destination;
         u32 value;
 
-        source = (u8*)0x0203800A;
+        source = (u8*)GBA_HW(0x0203800A);
         destination = &gTitleScreenStyle;
         value = *source;
         value = (0 - value) >> 31;
@@ -345,9 +345,9 @@ u32 ValidateSaveHeaderBlock(u8 saveType)
     s32 i;
 
     result = 0;
-    save = (u32*)0x02038900;
+    save = (u32*)GBA_HW(0x02038900);
     if (saveType != 2) {
-        save = (u32*)0x02038000;
+        save = (u32*)GBA_HW(0x02038000);
         if (saveType == 1) {
             save = (u32*)((u8*)save + 64);
         }
@@ -412,9 +412,9 @@ void InitializeTemporarySaveBuffer(void)
     gHasTemporarySave = gStageRoomTableIndex | 0x80;
     gSaveFlag = 2;
 
-    data = (u32*)0x02039000;
+    data = (u32*)GBA_HW(0x02039000);
     CopySaveFileBlock16((u8*)data, sTemporarySaveHeaderSignature1);
-    CopySaveFileBlock16((u8*)0x02039A80, sTemporarySaveHeaderSignature2);
+    CopySaveFileBlock16((u8*)GBA_HW(0x02039A80), sTemporarySaveHeaderSignature2);
 
     checksum = data + 4;
     *checksum++ = 0;
@@ -458,7 +458,7 @@ void SerializeGameStateToTemporarySave(void)
     u16* new_var2;
     register u8* warioData PIN("r8");
     u8* source7;
-    destination = (u8*)0x02039018;
+    destination = (u8*)GBA_HW(0x02039018);
     *(destination++) = gStageRoomTableIndex;
     *(destination++) = gCurrentPassage;
     *(destination++) = gCurrentStageNumber;
@@ -896,7 +896,7 @@ void RestoreGameStateFromTemporarySave(void)
     register u8* padding PIN("r2");
     s32 i;
 
-    source = (u8*)0x02039018;
+    source = (u8*)GBA_HW(0x02039018);
     gStageRoomTableIndex = *source++;
     gCurrentPassage = *source++;
     gCurrentStageNumber = *source++;
@@ -1264,9 +1264,9 @@ void BuildMainSaveWorkingBuffer(void)
     u32 sum;
     s32 i;
 
-    data = (u32*)0x02038100;
+    data = (u32*)GBA_HW(0x02038100);
     CopySaveFileBlock16((u8*)data, sMainSaveHeaderSignature1);
-    CopySaveFileBlock16((u8*)0x02038260, sMainSaveHeaderSignature2);
+    CopySaveFileBlock16((u8*)GBA_HW(0x02038260), sMainSaveHeaderSignature2);
 
     checksum = data + 4;
     ASM_BARRIER_VOLATILE(: "+r"(checksum));
@@ -1293,7 +1293,7 @@ void BuildMainSaveWorkingBuffer(void)
     *checksum++ = sum;
     sum = ~sum;
     *checksum = sum;
-    *(u8*)0x020382E0 = 0;
+    *(u8*)GBA_HW(0x020382E0) = 0;
     func_8000EEC();
 }
 
@@ -1308,7 +1308,7 @@ void SerializeGlobalSaveDataToWorkingBuffer(void)
     register u32 zero PIN("r4");
     u32 work;
 
-    destination = (u8*)0x02038118;
+    destination = (u8*)GBA_HW(0x02038118);
     *destination++ = gDifficulty;
     *destination++ = gCurrentPassage;
     *destination++ = gCurrentStageNumber;
@@ -1434,7 +1434,7 @@ void RestoreGlobalSaveDataFromWorkingBuffer(void)
     u8* unknown;
     register u32 mask PIN("r2");
 
-    source = (u8*)0x02038118;
+    source = (u8*)GBA_HW(0x02038118);
     gDifficulty = *source++;
     gCurrentPassage = *source++;
     gCurrentStageNumber = *source++;
@@ -1579,18 +1579,18 @@ void RunBackupSramSelfTest(void)
 
     failed = 0;
     gUnk_3000014 = failed;
-    result = SramWriteChecked(sBackupSramTestSignature, (u8*)0x0E000980, 16);
+    result = SramWriteChecked(sBackupSramTestSignature, (u8*)GBA_HW(0x0E000980), 16);
     temp = -result;
     temp |= result;
     failed = temp >> 31;
-    sram = (u8*)0x0E000980;
+    sram = (u8*)GBA_HW(0x0E000980);
     SramWriteUnchecked(sram, buffer, 16);
     index = 0;
     while (index <= 15) {
         buffer[index]++;
         index++;
     }
-    if (SramWriteChecked(buffer, (u8*)0x0E000980, 16) != 0) {
+    if (SramWriteChecked(buffer, (u8*)GBA_HW(0x0E000980), 16) != 0) {
         failed |= 2;
     }
     gUnk_3000014 = (((-failed) | failed) >> 31);
@@ -1600,7 +1600,7 @@ void DmaLoadSelectedSaveFileBlocks(void)
 {
     vu32* dma;
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)GP(sPrimarySaveHeaderBuffers[gSelectedSaveFile]);
     dma[1] = (u32)GP(sSecondarySaveHeaderBuffers[gSelectedSaveFile]);
     dma[2] = 0x80000100;
@@ -1741,7 +1741,7 @@ u32 ClassifyAndRepairSaveSlotCopy(u8 selectedFile)
         register vu32* dma PIN("r2");
         u32* table;
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         table = (u32*)sPrimarySaveHeaderBuffers;
         offset = selected << 2;
         dma[0] = *(u32*)(offset + (u32)table);
@@ -1897,7 +1897,7 @@ u32 ValidateAndClearSaveSlotCopy(u8 copy, u8 selectedFile)
         u32 control;
 
         zero = 0;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         zeroPtr = &zero;
         dma[0] = (u32)zeroPtr;
         dma[1] = (u32)save;
@@ -2005,7 +2005,7 @@ u32 ValidateMainSaveSlot(u8 selectedFile, u32 statusValue)
             u32 control;
 
             zero = 0;
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             zeroPtr = &zero;
             dma[0] = (u32)zeroPtr;
             dma[1] = (u32)save;
@@ -2047,7 +2047,7 @@ void FlushSaveFileAndMaybeRestoreTempSave(void)
     vu32* dma;
 
     if (gSelectedSaveFile == 1) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(sPrimarySaveHeaderBuffers[1]);
         dma[1] = (u32)GP(sPrimarySaveHeaderBuffers[0]);
         dma[2] = 0x80000200;
@@ -2072,7 +2072,7 @@ void FlushSaveFileAndRefreshSaveData(void)
     vu32* dma;
 
     if (gSelectedSaveFile == 1) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)GP(sPrimarySaveHeaderBuffers[1]);
         dma[1] = (u32)GP(sPrimarySaveHeaderBuffers[0]);
         dma[2] = 0x80000200;
@@ -2096,7 +2096,7 @@ void BuildSelectedSaveValidationHeader(void)
         u8* table;
         u32 selected;
 
-        data = (u8*)0x02038080;
+        data = (u8*)GBA_HW(0x02038080);
         *data = 1;
         data++;
         (*data)++;
@@ -2148,7 +2148,7 @@ void BuildSelectedSaveValidationHeader(void)
         u16 sum;
 
         sum = 0;
-        sumPtr = (u16*)0x02038080;
+        sumPtr = (u16*)GBA_HW(0x02038080);
         i = 3;
         do {
             sum += *sumPtr++;
@@ -2158,7 +2158,7 @@ void BuildSelectedSaveValidationHeader(void)
             i--;
         } while (i >= 0);
 
-        sumPtr = (u16*)0x02038082;
+        sumPtr = (u16*)GBA_HW(0x02038082);
         *sumPtr = sum;
         sumPtr[1] = ~sum;
     }
@@ -2172,14 +2172,14 @@ u32 ValidateSelectedSaveHeader(void)
     s32 i;
     u16 value;
 
-    data = (u8*)0x02038080;
+    data = (u8*)GBA_HW(0x02038080);
     if (*data != 0) {
         u16* sumPtr;
 
         ASM_BARRIER_VOLATILE(: "+r"(data));
 
         value = 0;
-        sumPtr = (u16*)0x02038080;
+        sumPtr = (u16*)GBA_HW(0x02038080);
         i = 3;
         do {
             value += *sumPtr++;
@@ -2192,13 +2192,13 @@ u32 ValidateSelectedSaveHeader(void)
         {
             register u16* storedPtr PIN("r1");
 
-            storedPtr = (u16*)0x02038082;
+            storedPtr = (u16*)GBA_HW(0x02038082);
             if (*storedPtr == value) {
                 u8 selected;
                 register u8* expected PIN("r1");
                 u32 offset;
 
-                data = (u8*)0x02038086;
+                data = (u8*)GBA_HW(0x02038086);
                 selected = *data;
                 data++;
                 value = 0;
@@ -2260,13 +2260,13 @@ void BuildTemporaryStageSelectionSave(void)
             gCurrentStageNumber = 6;
         }
 
-        data = (u8*)0x020382E0;
+        data = (u8*)GBA_HW(0x020382E0);
         *data++ = 1;
         *data++ = gCurrentPassage;
         *data++ = gCurrentStageNumber;
         (*data)++;
 
-        out = (u8*)0x020382F0;
+        out = (u8*)GBA_HW(0x020382F0);
         i = 0;
         while (i <= 7) {
             *out = sPassageNameValidationStrings[i + (gCurrentPassage * 8)];
@@ -2281,7 +2281,7 @@ void BuildTemporaryStageSelectionSave(void)
             out++;
         }
 
-        checksumPtr = (u32*)0x020382E4;
+        checksumPtr = (u32*)GBA_HW(0x020382E4);
         value = 0;
         *checksumPtr++ = value;
         value--;
@@ -2289,7 +2289,7 @@ void BuildTemporaryStageSelectionSave(void)
         *checksumPtr = 0x3164724E;
 
         sum = 0;
-        data = (u8*)0x020382E0;
+        data = (u8*)GBA_HW(0x020382E0);
         checksumPtr = (u32*)data;
         i = 1;
         while (i >= 0) {
@@ -2300,7 +2300,7 @@ void BuildTemporaryStageSelectionSave(void)
             i--;
         }
 
-        checksumPtr = (u32*)0x020382E4;
+        checksumPtr = (u32*)GBA_HW(0x020382E4);
         *checksumPtr++ = sum;
         *checksumPtr = ~sum;
         func_8000F3C();
@@ -2407,8 +2407,8 @@ void RestoreTempSaveStageSelection(void)
     u8 passage;
     u8 stage;
 
-    if (*(u8*)0x020382E0 != 0) {
-        data = (u8*)0x020382E1;
+    if (*(u8*)GBA_HW(0x020382E0) != 0) {
+        data = (u8*)GBA_HW(0x020382E1);
         passage = data[0];
         stage = data[1];
         gCurrentPassage = passage;
@@ -2427,23 +2427,23 @@ const u8 sUsTitleSaveVersionString[20] = "AGBWarioLand-USver00";
 const u8 sJpTitleSaveVersionString[20] = "WARIOLANDNIPPONVer00";
 
 u8* const sPrimarySaveHeaderBuffers[2] = {
-    (u8*)0x02038100,
-    (u8*)0x02038500,
+    (u8*)GBA_HW(0x02038100),
+    (u8*)GBA_HW(0x02038500),
 };
 
 u8* const sSecondarySaveHeaderBuffers[2] = {
-    (u8*)0x02038300,
-    (u8*)0x02038700,
+    (u8*)GBA_HW(0x02038300),
+    (u8*)GBA_HW(0x02038700),
 };
 
 u8* const sMainSaveDataBuffers[2] = {
-    (u8*)0x02039000,
-    (u8*)0x0203C800,
+    (u8*)GBA_HW(0x02039000),
+    (u8*)GBA_HW(0x0203C800),
 };
 
 u8* const sStageSelectionSaveBuffers[2] = {
-    (u8*)0x020382E0,
-    (u8*)0x020386E0,
+    (u8*)GBA_HW(0x020382E0),
+    (u8*)GBA_HW(0x020386E0),
 };
 
 const u8 sSaveSlotValidationSignatures[18] =

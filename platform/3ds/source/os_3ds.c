@@ -1,0 +1,419 @@
+// The operating-system services of port/include/port/os.h, on the 3DS.
+//
+// The GBA's I/O registers: the game reaches them at WL4_3DS_IO_HOST (include/gba/gba_hw.h), a
+// page this port leaves unmapped. Every access there faults; the exception handler decodes the
+// ARM load or store (arm_access.c), runs it against the host view of the registers between the
+// callbacks port/src/gba_io.c registered, and resumes the game after the instruction. That is
+// what the PC port does with page protection, so gba_io.c works unchanged.
+//
+// The same handler catches GBA addresses the game reaches without translation (a u32 read from
+// ROM data and used as a pointer, say): the access goes to the address's place in the GBA
+// block, and the first few are logged with the instruction, so they can be fixed at the source.
+
+#include <3ds.h>
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "arm_access.h"
+#include "gba/gba_hw.h"
+#include "os_3ds.h"
+#include "port/gba_io.h"
+#include "port/os.h"
+#include "port/x86_access.h"
+
+#define IO_GUEST_BASE 0x04000000u
+
+static uint8_t sIoHost[0x1000] __attribute__((aligned(32)));
+static PortTrapCallback sBefore, sAfter;
+static PortFaultCallback sFaultCallback;
+
+static unsigned long sTraps, sRedirects;
+static uint32_t sRedirectLog[8][2];  // pc, address of the first untranslated accesses
+static unsigned int sRedirectLogged;
+
+// The handler runs on its own stack, with the exception data the kernel writes there.
+static uint8_t sHandlerStack[0x10000] __attribute__((aligned(8)));
+
+// Implemented in os_3ds_asm.s.
+void Os3dsExceptionEntry(ERRF_ExceptionInfo *excep, CpuRegisters *regs);
+
+// --- Accesses ---------------------------------------------------------------------------------
+
+enum Target {
+    TARGET_NONE,
+    TARGET_IO,         // the trapped register page
+    TARGET_REDIRECT,   // a GBA address in a region the port moved
+};
+
+static enum Target Classify(uint32_t address, uint32_t *host)
+{
+    if (address - WL4_3DS_IO_HOST < 0x1000u) {
+        *host = address - WL4_3DS_IO_HOST;
+        return TARGET_IO;
+    }
+    if (address - IO_GUEST_BASE < 0x01000000u) {
+        *host = address & 0xFFFu;
+        return TARGET_IO;
+    }
+    if (GbaHostAddress(address) != address) {
+        *host = GbaHostAddress(address);
+        return TARGET_REDIRECT;
+    }
+    return TARGET_NONE;
+}
+
+static uint32_t Load(uint8_t *p, unsigned int size, int signExtend)
+{
+    uint32_t v;
+
+    if (size == 1)
+        v = *p, v = signExtend ? (uint32_t)(int32_t)(int8_t)v : v;
+    else if (size == 2)
+        v = (uint32_t)p[0] | (uint32_t)p[1] << 8, v = signExtend ? (uint32_t)(int32_t)(int16_t)v : v;
+    else
+        v = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+    return v;
+}
+
+static void Store(uint8_t *p, unsigned int size, uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    if (size >= 2)
+        p[1] = (uint8_t)(v >> 8);
+    if (size == 4) {
+        p[2] = (uint8_t)(v >> 16);
+        p[3] = (uint8_t)(v >> 24);
+    }
+}
+
+// Where an access to `address` of `size` bytes goes: a pointer, or NULL to drop it (the
+// unused part of the I/O page reads as 0 and ignores writes).
+static uint8_t *Place(enum Target target, uint32_t address, unsigned int size)
+{
+    uint32_t host;
+
+    if (Classify(address, &host) != target)
+        return NULL;
+    if (target == TARGET_IO)
+        return host + size <= PORT_IO_SIZE ? sIoHost + host : NULL;
+    return (uint8_t *)host;
+}
+
+static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, enum Target target)
+{
+    struct ArmAccessRegs r;
+    uint32_t loaded[16];
+    unsigned int i;
+    int any = 0;
+
+    memcpy(r.r, regs->r, sizeof(regs->r));
+    r.r[13] = regs->sp;
+    r.r[14] = regs->lr;
+    r.r[15] = pc;
+
+    if (target == TARGET_IO) {
+        sTraps++;
+        if (sBefore)
+            sBefore(IO_GUEST_BASE + (a->units[0].address & 0x3FFu), a->units[0].isWrite, pc);
+    }
+    for (i = 0; i < a->count; i++) {
+        const struct ArmAccessUnit *u = &a->units[i];
+        uint8_t *p = Place(target, u->address, u->size);
+        if (p == NULL) {
+            // A unit outside the page that faulted: a multiple transfer that crosses into
+            // ordinary memory, which the instruction reaches directly.
+            uint32_t host;
+            if (Classify(u->address, &host) == TARGET_NONE)
+                p = (uint8_t *)u->address;
+        }
+        if (u->isWrite) {
+            uint32_t v = u->reg == 15 ? pc + 8 : r.r[u->reg];
+            if (p)
+                Store(p, u->size, v);
+        } else {
+            loaded[i] = p ? Load(p, u->size, u->signExtend) : 0;
+        }
+        any = 1;
+    }
+    if (target == TARGET_IO && sAfter)
+        sAfter(IO_GUEST_BASE + (a->units[0].address & 0x3FFu), a->units[0].isWrite, pc);
+
+    if (a->writeback) {
+        if (a->baseReg == 13)
+            regs->sp = a->writebackValue;
+        else if (a->baseReg == 14)
+            regs->lr = a->writebackValue;
+        else if (a->baseReg < 13)
+            regs->r[a->baseReg] = a->writebackValue;
+    }
+    regs->pc = pc + 4;
+    for (i = 0; i < a->count; i++) {
+        const struct ArmAccessUnit *u = &a->units[i];
+        if (u->isWrite)
+            continue;
+        if (u->reg < 13)
+            regs->r[u->reg] = loaded[i];
+        else if (u->reg == 13)
+            regs->sp = loaded[i];
+        else if (u->reg == 14)
+            regs->lr = loaded[i];
+        else
+            regs->pc = loaded[i];  // bit 0 selects Thumb; Os3dsResume interworks
+    }
+    return any;
+}
+
+// --- The handler ------------------------------------------------------------------------------
+
+static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs) __attribute__((noreturn));
+
+// Which instruction faulted: the kernel's saved pc points at it or 8 bytes past it, depending on
+// the path the exception took. The one whose decoded access hits the faulting address is it.
+static int FindFaulting(CpuRegisters *regs, uint32_t far, uint32_t *pcOut, struct ArmAccess *a)
+{
+    static const uint32_t kBack[] = { 0, 8, 4 };
+    unsigned int k, i;
+
+    if (regs->cpsr & 0x20)
+        return -1;  // Thumb: game code is built as ARM
+    for (k = 0; k < sizeof(kBack) / sizeof(kBack[0]); k++) {
+        uint32_t pc = regs->pc - kBack[k];
+        struct ArmAccessRegs r;
+        memcpy(r.r, regs->r, sizeof(regs->r));
+        r.r[13] = regs->sp;
+        r.r[14] = regs->lr;
+        r.r[15] = pc;
+        if (ArmAccessDecode(*(const uint32_t *)pc, &r, a))
+            continue;
+        for (i = 0; i < a->count; i++)
+            if ((far & ~0xFFFu) == (a->units[i].address & ~0xFFFu)) {
+                *pcOut = pc;
+                return 0;
+            }
+    }
+    return -1;
+}
+
+static int ConditionPassed(uint32_t insn, uint32_t cpsr)
+{
+    int n = (cpsr >> 31) & 1, z = (cpsr >> 30) & 1, c = (cpsr >> 29) & 1, v = (cpsr >> 28) & 1;
+
+    switch (insn >> 28) {
+    case 0x0: return z;
+    case 0x1: return !z;
+    case 0x2: return c;
+    case 0x3: return !c;
+    case 0x4: return n;
+    case 0x5: return !n;
+    case 0x6: return v;
+    case 0x7: return !v;
+    case 0x8: return c && !z;
+    case 0x9: return !c || z;
+    case 0xA: return n == v;
+    case 0xB: return n != v;
+    case 0xC: return !z && n == v;
+    case 0xD: return z || n != v;
+    default: return 1;
+    }
+}
+
+// Called by Os3dsExceptionEntry with the VFP registers saved. Returns to resume `regs`.
+void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
+{
+    struct ArmAccess access;
+    uint32_t pc, host;
+    enum Target target;
+
+    if (excep->type != ERRF_EXCEPTION_DATA_ABORT)
+        Fatal(excep, regs);
+    target = Classify(excep->far, &host);
+    if (target == TARGET_NONE || FindFaulting(regs, excep->far, &pc, &access))
+        Fatal(excep, regs);
+    if (!ConditionPassed(*(const uint32_t *)pc, regs->cpsr)) {
+        regs->pc = pc + 4;  // cannot fault, but be safe
+        return;
+    }
+    if (target == TARGET_REDIRECT) {
+        if (sRedirectLogged < 8) {
+            sRedirectLog[sRedirectLogged][0] = pc;
+            sRedirectLog[sRedirectLogged][1] = excep->far;
+            sRedirectLogged++;
+        }
+        sRedirects++;
+    }
+    Emulate(regs, pc, &access, target);
+}
+
+// --- Fatal faults -----------------------------------------------------------------------------
+
+static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
+{
+    static const char *const kTypes[] = { "prefetch abort", "data abort", "undefined instruction", "VFP" };
+    char text[1024];
+    int n = 0, i;
+
+    n += snprintf(text + n, sizeof(text) - n, "Wario Land 4 3DS crashed: %s\n",
+                  excep->type < 4 ? kTypes[excep->type] : "exception");
+    n += snprintf(text + n, sizeof(text) - n, "pc %08lX (exe+%lX) lr %08lX sp %08lX\nfar %08lX fsr %08lX cpsr %08lX\n",
+                  (unsigned long)regs->pc, (unsigned long)PortOsExecutableOffset(regs->pc), (unsigned long)regs->lr,
+                  (unsigned long)regs->sp, (unsigned long)excep->far, (unsigned long)excep->fsr,
+                  (unsigned long)regs->cpsr);
+    for (i = 0; i < 13; i++)
+        n += snprintf(text + n, sizeof(text) - n, "r%-2d %08lX%s", i, (unsigned long)regs->r[i], i % 4 == 3 ? "\n" : "  ");
+    n += snprintf(text + n, sizeof(text) - n, "\nI/O traps %lu, untranslated accesses %lu\n", sTraps, sRedirects);
+    Os3dsCrashReport(text);
+    if (sFaultCallback)
+        sFaultCallback(PORT_FAULT_READ, excep->far, regs->pc, regs->sp);
+    for (;;)
+        svcSleepThread(1000000000LL);
+}
+
+// --- os.h ---------------------------------------------------------------------------------------
+
+int PortOsMapTrappedRegion(uintptr_t address, size_t reserve, size_t size, uint8_t **hostView,
+                           PortTrapCallback before, PortTrapCallback after)
+{
+    (void)address;
+    (void)reserve;
+    (void)size;
+    sBefore = before;
+    sAfter = after;
+    *hostView = sIoHost;
+    return 0;
+}
+
+void Os3dsInstallExceptionHandler(void)
+{
+    threadOnException((ExceptionHandler)Os3dsExceptionEntry, sHandlerStack + sizeof(sHandlerStack),
+                      WRITE_DATA_TO_HANDLER_STACK);
+}
+
+void PortOsInstallFaultHandler(PortFaultCallback callback)
+{
+    sFaultCallback = callback;
+}
+
+void PortOsRedirectFaults(PortRedirectCallback redirect)
+{
+    (void)redirect;
+}
+
+int PortOsReserveFixed(uintptr_t address, size_t size)
+{
+    (void)address;
+    (void)size;
+    return 0;
+}
+
+int PortOsProtect(uintptr_t address, size_t size, enum PortProtection protection)
+{
+    (void)address;
+    (void)size;
+    (void)protection;
+    return 0;
+}
+
+void PortOsDescribeAddress(uintptr_t address, char *buffer, size_t size)
+{
+    snprintf(buffer, size, "0x%08lX", (unsigned long)address);
+}
+
+void PortOsWriteError(const char *message)
+{
+    Os3dsLog("%s", message);
+}
+
+void PortOsShowErrors(int show)
+{
+    (void)show;
+}
+
+uintptr_t PortOsExecutableOffset(uintptr_t pc)
+{
+    // Applications are loaded at 0x00100000; the map file gives the function.
+    return pc >= 0x00100000u && pc < 0x04000000u ? pc - 0x00100000u : 0;
+}
+
+long PortOsReadFile(const char *path, void *buffer, size_t size, int *missing)
+{
+    FILE *f = fopen(path, "rb");
+    size_t n;
+
+    *missing = 0;
+    if (f == NULL) {
+        *missing = 1;
+        return -1;
+    }
+    n = fread(buffer, 1, size, f);
+    fclose(f);
+    return (long)n;
+}
+
+int PortOsWriteFileAtomic(const char *path, const void *data, size_t size, char *error, size_t errorSize)
+{
+    char temporary[512];
+    FILE *f;
+
+    snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    f = fopen(temporary, "wb");
+    if (f == NULL) {
+        snprintf(error, errorSize, "cannot create %s", temporary);
+        return -1;
+    }
+    if (fwrite(data, 1, size, f) != size || fflush(f) != 0) {
+        fclose(f);
+        remove(temporary);
+        snprintf(error, errorSize, "cannot write %s", temporary);
+        return -1;
+    }
+    fclose(f);
+    // The SD card's rename does not replace an existing file.
+    remove(path);
+    if (rename(temporary, path) != 0) {
+        snprintf(error, errorSize, "cannot rename %s", temporary);
+        return -1;
+    }
+    return 0;
+}
+
+unsigned long Os3dsTrapCount(void)
+{
+    return sTraps;
+}
+
+unsigned long Os3dsRedirectCount(void)
+{
+    return sRedirects;
+}
+
+unsigned int Os3dsRedirectLog(uint32_t (*out)[2], unsigned int max)
+{
+    unsigned int i;
+
+    for (i = 0; i < sRedirectLogged && i < max; i++) {
+        out[i][0] = sRedirectLog[i][0];
+        out[i][1] = sRedirectLog[i][1];
+    }
+    return i;
+}
+
+// port/include/port/x86_access.h, for ARM: how many bytes the load or store at `code` moves.
+// port/src/gba_io.c asks it for the trapped instruction (the pc its callbacks received), to tell
+// which sound register bytes a store wrote.
+unsigned int PortX86AccessSize(const uint8_t *code)
+{
+    struct ArmAccessRegs regs;
+    struct ArmAccess a;
+    unsigned int i, size = 0;
+
+    memset(&regs, 0, sizeof(regs));
+    regs.r[15] = (uint32_t)(uintptr_t)code;
+    if (ArmAccessDecode(*(const uint32_t *)code, &regs, &a))
+        return 0;
+    for (i = 0; i < a.count; i++)
+        size += a.units[i].size;
+    return size;
+}

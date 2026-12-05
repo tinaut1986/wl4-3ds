@@ -108,16 +108,16 @@ u32 UpdateStageResults(void)
             REG_DISPCNT = 0x701;
             gStageEntrySequenceStep++;
             if (gLanguage == 0) {
-                dma = (volatile u32*)0x040000D4;
+                dma = (volatile u32*)GBA_HW(0x040000D4);
                 dma[0] = (u32)sStageResultsLanguage0Tilemap;
-                dma[1] = 0x0600C000;
+                dma[1] = GBA_HW(0x0600C000);
                 dma[2] = 0x80000400;
                 (void)dma[2];
             }
             if (gLanguage == 1) {
-                dma = (volatile u32*)0x040000D4;
+                dma = (volatile u32*)GBA_HW(0x040000D4);
                 dma[0] = (u32)sStageResultsLanguage1Tilemap;
-                dma[1] = 0x0600C000;
+                dma[1] = GBA_HW(0x0600C000);
                 dma[2] = 0x80000400;
                 (void)dma[2];
             }

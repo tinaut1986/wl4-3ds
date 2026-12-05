@@ -6,9 +6,9 @@ void ResetRouletteRound(void)
     volatile u32 *dma;
     u16 remainder;
 
-    dma = (volatile u32 *)0x040000D4;
+    dma = (volatile u32 *)GBA_HW(0x040000D4);
     dma[0] = (u32)sRouletteTopResultTiles;
-    dma[1] = 0x06013000;
+    dma[1] = GBA_HW(0x06013000);
     dma[2] = 0x80002000;
     dma[2];
 

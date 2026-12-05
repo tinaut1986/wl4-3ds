@@ -170,20 +170,20 @@ void InitializeItemShop(void)
     u16* timerPtr;
     u8* messagePtr;
     struct ColorFading* fadePtr;
-    *((vu16*)0x04000200) ^= 1;
+    *((vu16*)GBA_HW(0x04000200)) ^= 1;
     InitializeVideoMemory();
-    interruptMasterEnable = (vu16*)0x04000208;
+    interruptMasterEnable = (vu16*)GBA_HW(0x04000208);
     *interruptMasterEnable = 0;
     new_var3 = (u32)(sUnk_8731858 + 0x800);
-    displayStatus = (vu16*)0x04000004;
+    displayStatus = (vu16*)GBA_HW(0x04000004);
     *displayStatus &= 0xFFEF;
-    *((vu16*)0x04000200) &= 0xFFFD;
+    *((vu16*)GBA_HW(0x04000200)) &= 0xFFFD;
     *interruptMasterEnable = 1;
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8735258;
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -191,22 +191,22 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8732858;
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
         }
     }
-    *((vu16*)0x05000000) = 0;
+    *((vu16*)GBA_HW(0x05000000)) = 0;
     gfx0 = sUnk_8732A58;
     gfx1 = sUnk_8735458;
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)gfx0;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80001400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -214,9 +214,9 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)gfx1;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80002000;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -225,9 +225,9 @@ void InitializeItemShop(void)
     new_var2 = 0x1800;
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)((sUnk_8735458 + 0x29C0) + (gDifficulty << 10));
-        dma[1] = 0x06011140;
+        dma[1] = GBA_HW(0x06011140);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -235,9 +235,9 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)(sUnk_8738A18 + (gDifficulty << 10));
-        dma[1] = 0x06012540;
+        dma[1] = GBA_HW(0x06012540);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -245,9 +245,9 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8730858;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -259,9 +259,9 @@ void InitializeItemShop(void)
     ASM_BARRIER(: : "X"(0));
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8731058;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -269,9 +269,9 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8731858;
-        dma[1] = 0x0600E000;
+        dma[1] = GBA_HW(0x0600E000);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -280,9 +280,9 @@ void InitializeItemShop(void)
     {
         register vu32* dma PIN("r1");
         vu16* backgroundControl;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = new_var3;
-        dma[1] = 0x0600F000;
+        dma[1] = GBA_HW(0x0600F000);
         dma[2] = 0x80000400;
         dma[2];
         backgroundControl = (vu16*)(((u32)dma) - 0xCC);
@@ -353,28 +353,28 @@ void InitializeItemShop(void)
     fadePtr->uploadFlags = 3;
     fadePtr->type = 2;
     FillColorFadePalettes();
-    *((vu16*)0x04000054) = 0;
+    *((vu16*)GBA_HW(0x04000054)) = 0;
     gUnk_3000C37 = 0;
     m4aSongNumStart(0x2AA);
-    *((vu16*)0x04000000) = 0x1F00;
+    *((vu16*)GBA_HW(0x04000000)) = 0x1F00;
     gStageEntryWindowLeft = 120;
     gStageEntryWindowRight = 120;
     gStageEntryWindowTop = 0;
     gStageEntryWindowBottom = 160;
-    *((vu16*)0x04000000) |= 0x2000;
-    *((vu16*)0x04000048) = 0x3F;
-    *((vu16*)0x0400004A) = 0;
-    *((vu16*)0x04000050) = 0x1844;
-    *((vu16*)0x04000052) = 0x040C;
-    *((vu16*)0x04000012) = 0;
-    *((vu16*)0x04000010) = 0;
-    *((vu16*)0x04000016) = 0;
-    *((vu16*)0x04000014) = 0;
-    *((vu16*)0x0400001A) = 0;
-    *((vu16*)0x04000018) = 0;
-    *((vu16*)0x0400001E) = 0;
-    *((vu16*)0x0400001C) = 0;
-    *((vu16*)0x04000200) |= 1;
+    *((vu16*)GBA_HW(0x04000000)) |= 0x2000;
+    *((vu16*)GBA_HW(0x04000048)) = 0x3F;
+    *((vu16*)GBA_HW(0x0400004A)) = 0;
+    *((vu16*)GBA_HW(0x04000050)) = 0x1844;
+    *((vu16*)GBA_HW(0x04000052)) = 0x040C;
+    *((vu16*)GBA_HW(0x04000012)) = 0;
+    *((vu16*)GBA_HW(0x04000010)) = 0;
+    *((vu16*)GBA_HW(0x04000016)) = 0;
+    *((vu16*)GBA_HW(0x04000014)) = 0;
+    *((vu16*)GBA_HW(0x0400001A)) = 0;
+    *((vu16*)GBA_HW(0x04000018)) = 0;
+    *((vu16*)GBA_HW(0x0400001E)) = 0;
+    *((vu16*)GBA_HW(0x0400001C)) = 0;
+    *((vu16*)GBA_HW(0x04000200)) |= 1;
 }
 
 void SetItemShopVBlankCallback(void)
@@ -390,13 +390,13 @@ void ItemShopVBlank(void)
     u32 index;
 
     m4aSoundVSync();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
 
-    window = (vu16*)0x04000040;
+    window = (vu16*)GBA_HW(0x04000040);
     window[0] = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
     window += 2;
     window[0] = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
@@ -684,7 +684,7 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
         register s32 limit PIN("r4") = count << 1;
 
         if (index < limit) {
-            vu32* dma = (vu32*)0x040000D4;
+            vu32* dma = (vu32*)GBA_HW(0x040000D4);
             const u8* blank = sUnk_873D438;
 
             do {
@@ -694,7 +694,7 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
 
                 dma[0] = (u32)blank;
                 value = index << 5;
-                busy = 0x06000000;
+                busy = GBA_HW(0x06000000);
                 value += busy;
                 value = (destinationBase) - (-(value));
                 dma[1] = value;
@@ -722,8 +722,8 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
             s32 index = 0;
 
             if (index < (s32)count) {
-                vu32* dma = (vu32*)0x040000D4;
-                register u32 tempR4 PIN("r4") = 0x06000000;
+                vu32* dma = (vu32*)GBA_HW(0x040000D4);
+                register u32 tempR4 PIN("r4") = GBA_HW(0x06000000);
                 register u32 vramBase PIN("sl") = tempR4;
                 register u32 tempR5 PIN("r5") = 0x80000010;
                 register u32 control PIN("r9") = tempR5;
@@ -841,7 +841,7 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
             address += (u32)textPtr;
             address--;
             character = *(const u8*)address;
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             sourceOffset = character << 5;
             sourceHigh = character >> 5;
             sourceHigh <<= 10;
@@ -868,7 +868,7 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
                 } while (status != 0);
             }
 
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             sourceOffset = character << 5;
             sourceHigh = character >> 5;
             sourceHigh <<= 10;

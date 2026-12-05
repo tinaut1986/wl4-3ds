@@ -268,7 +268,7 @@ void LoadFrozenWarioGraphics(int index)
     UpdateWarioPositionHistory();
     table = sFrozenGraphicsTable;
     value <<= 2;
-    wario = (struct WarioData*)0x03001898;
+    wario = (struct WarioData*)GBA_HW(0x03001898);
     value += wario->pose << 3;
     value += (u32)table;
     frame = GP(*(GBA_PTR(const struct FrozenGraphicsFrame*) *)value);
