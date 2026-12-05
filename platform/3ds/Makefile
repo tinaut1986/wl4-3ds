@@ -23,6 +23,7 @@ CTRULIB   := $(DEVKITPRO)/libctru
 PORTLIBS  := $(DEVKITPRO)/portlibs/3ds
 CC        := $(DEVKITARM)/bin/arm-none-eabi-gcc
 LD        := $(DEVKITARM)/bin/arm-none-eabi-gcc
+READELF   := $(DEVKITARM)/bin/arm-none-eabi-readelf
 PICASSO   := $(DEVKITPRO)/tools/bin/picasso
 PYTHON    ?= python3
 
@@ -170,6 +171,9 @@ $(TARGET).elf: $(OBJS)
 	@echo "LD  $(notdir $@)"
 	@printf '%s\n' $(OBJS) > $(BUILD)/objects.rsp
 	@$(LD) $(LDFLAGS) @$(BUILD)/objects.rsp $(LIBS) -o $@
+	@# The image must end below 0x02000000: GBA addresses start there, and the translation
+	@# tells them from host ones by range (include/gba/gba_hw.h).
+	@$(READELF) -lW $@ | $(PYTHON) -c "import sys; e = max(int(f[2], 16) + int(f[5], 16) for f in (l.split() for l in sys.stdin) if f and f[0] == 'LOAD'); print('    image ends at 0x%08X' % e); sys.exit(e > 0x02000000)"
 
 $(BUILD)/wl4-3ds.smdh: $(CURDIR)/assets/icon-48.png
 	@$(BANNERTOOL) makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i $< -o $@
