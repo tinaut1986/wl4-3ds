@@ -6,11 +6,29 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 - **Branches:** work goes to `staging` (internal, never published); `release/v0.1.0` takes it when
   the owner says so; `master` = stable. See CLAUDE.md, "Git and GitHub".
-- **Priority:** first console test of `staging` (boot, I/O trap, picture, sound, FTP) →
-  fix what it shows → P3.4 on the console → P3.5 → P3.2 → P5.2 → P6.
-- **Waiting for the owner:** the first console test: the CIA from the last green
-  `Build 3DS` run of `feat/gpu-renderer` (Actions → the run → artifacts). What to look at:
-  `platform/3ds/README.md`, "What the bottom screen shows". Also: decide D6 (GPL).
+- **Priority (2026-12-05, owner):** 60 fps on the Old 3DS with 3D on, as MZM, Super Metroid
+  and Mania do. Order: the boot crash in `m4aSoundInit` (below) -> measure in a level on the New
+  3DS, then on the 2DS -> game logic on its own thread on core 1 (MZM's pattern) -> PSG/PCM on
+  DSP voices if still short (Minish Cap's) -> P3.5 -> P3.2 -> P5.2 -> P6.
+- **Console work so far (`feat/bottom-screen`, 31 commits over `staging`, tested on the New 3DS
+  XL):** I/O traps patched into user-mode stubs (8192-stub pool, a handler stack per nesting
+  level); SITE STATE reports ms/s for game, video, GPU wait, audio and profile slots; sound at
+  32768 Hz with no division per sample (title screen at 60 fps with ~450 ms/s free at 268 MHz;
+  `no-speedup.flag` in the data folder turns the New 3DS speedup off); crash reports
+  (`crash.txt`, `debug/crash-io.txt` with the last 64 I/O accesses and a ROM check), SITE
+  RESTART also from the crash screen, SITE TOUCH.
+- **Open on the console:**
+  - Intermittent boot crash: data abort at `strb r3, [r4, #11]` in `m4aSoundInit` with `r6`
+    (the loop end) corrupt, so the loop reads past the player table. Suspect: the trap handler
+    emulated the wrong one of two neighbouring I/O instructions (fixed in .44: the exact
+    faulting address is matched before the page). Check with SITE RESTART loops and the
+    `fault pc+0/-8/-4` counters of SITE STATE.
+  - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
+    the output sample (no clipping found on the PC).
+  - The DEBUG tab drops the game to ~40 fps (text drawn as many rectangles): .43+ draws the
+    font from a texture atlas, unchecked.
+- **Waiting for the owner:** start the game by hand once (the console sits in the .42 crash
+  screen, which cannot restart itself); .45 is installed. Decide D6 (GPL).
 
 | Branch | Content | State |
 |---|---|---|
