@@ -14,6 +14,8 @@
 void UiFrameTick(void);
 uint32_t UiFrame(void);
 
+// Before drawing a screen with the kit, after C2D_Prepare (the font texture's binding).
+void UiKitBeginDraw(void);
 void UiText(float x, float y, float scale, const char *text, uint32_t color);
 void UiTextCentered(float cx, float y, float scale, const char *text, uint32_t color);
 void UiTextClipped(float x, float y, float scale, const char *text, uint32_t color, float clipY0, float clipY1);

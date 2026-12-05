@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "arm_access.h"
 #include "bottom_game_3ds.h"
@@ -43,7 +44,6 @@ static unsigned int sRedirectLogged;
 // stack that overwrote the outer trap's registers, and it resumed with another's r4, r6...
 #define HANDLER_LEVELS 4
 static uint8_t sHandlerStack[HANDLER_LEVELS][0x8000] __attribute__((aligned(8)));
-static unsigned int sHandlerDepth;
 
 // Implemented in os_3ds_asm.s.
 void Os3dsExceptionEntry(ERRF_ExceptionInfo *excep, CpuRegisters *regs);
@@ -112,6 +112,15 @@ static uint8_t *Place(enum Target target, uint32_t address, unsigned int size)
     return (uint8_t *)host;
 }
 
+// The last I/O accesses, for the crash report (debug/crash-io.txt).
+#define IO_HISTORY 64
+static struct {
+    uint32_t pc, lr, address, value;
+    uint8_t write, target, count, level;
+} sIoHistory[IO_HISTORY];
+static unsigned int sIoHistoryNext;
+static unsigned int sHandlerDepth;
+
 static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, enum Target target)
 {
     struct ArmAccessRegs r;
@@ -153,6 +162,18 @@ static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, e
             loaded[i] = p ? Load(p, u->size, u->signExtend) : 0;
         }
         any = 1;
+    }
+    {
+        unsigned int h = sIoHistoryNext++ % IO_HISTORY;
+        const struct ArmAccessUnit *u = &a->units[0];
+        sIoHistory[h].pc = pc;
+        sIoHistory[h].lr = regs->lr;
+        sIoHistory[h].address = u->address;
+        sIoHistory[h].value = u->isWrite ? (u->reg == 15 ? pc + 8 : r.r[u->reg]) : (a->count ? loaded[0] : 0);
+        sIoHistory[h].write = (uint8_t)u->isWrite;
+        sIoHistory[h].target = (uint8_t)target;
+        sIoHistory[h].count = (uint8_t)a->count;
+        sIoHistory[h].level = (uint8_t)sHandlerDepth;
     }
     if (target == TARGET_IO && sAfter)
         sAfter(ioGuest, a->units[0].isWrite, pc);
@@ -471,6 +492,60 @@ void Os3dsPatchStats(unsigned long *kernelTraps, unsigned long *patched, unsigne
 
 // --- Fatal faults -----------------------------------------------------------------------------
 
+// Set by main_3ds.c: called every 0.1 s after a crash; exits the process (starting the game
+// again) when SITE RESTART asks for it, otherwise returns false.
+static bool (*sCrashRestart)(void);
+
+void Os3dsSetCrashRestart(bool (*restart)(void))
+{
+    sCrashRestart = restart;
+}
+
+// debug/crash-io.txt: the last I/O accesses, and where the ROM in memory no longer matches
+// rom.gba (the game must never write there).
+static void WriteCrashDetails(void)
+{
+    static uint8_t chunk[0x10000];
+    FILE *out, *rom;
+    unsigned int i, differences = 0;
+
+    mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+    out = fopen(WL4_3DS_DATA_DIR "debug/crash-io.txt", "w");
+    if (out == NULL)
+        return;
+    fprintf(out, "last I/O accesses, oldest first (level: 0 patched, 1+ kernel trap nesting)\n");
+    for (i = 0; i < IO_HISTORY; i++) {
+        unsigned int h = (sIoHistoryNext + i) % IO_HISTORY;
+        if (sIoHistory[h].pc == 0)
+            continue;
+        fprintf(out, "pc exe+%06lX lr %08lX %s %08lX = %08lX units %u target %u level %u\n",
+                (unsigned long)PortOsExecutableOffset(sIoHistory[h].pc), (unsigned long)sIoHistory[h].lr,
+                sIoHistory[h].write ? "W" : "R", (unsigned long)sIoHistory[h].address,
+                (unsigned long)sIoHistory[h].value, sIoHistory[h].count, sIoHistory[h].target, sIoHistory[h].level);
+    }
+    rom = fopen(WL4_3DS_DATA_DIR "rom.gba", "rb");
+    if (rom != NULL) {
+        uint32_t offset = 0;
+        size_t got;
+        while (differences < 32 && (got = fread(chunk, 1, sizeof(chunk), rom)) > 0) {
+            const uint8_t *mem = (const uint8_t *)(uintptr_t)(0x08000000u + offset);
+            size_t j;
+            for (j = 0; j < got && differences < 32; j++)
+                if (mem[j] != chunk[j]) {
+                    fprintf(out, "ROM differs at %08lX: memory %02X file %02X\n", (unsigned long)(0x08000000u + offset + j),
+                            mem[j], chunk[j]);
+                    differences++;
+                    while (j + 1 < got && mem[j + 1] != chunk[j + 1])
+                        j++;  // one line a run
+                }
+            offset += (uint32_t)got;
+        }
+        fclose(rom);
+        fprintf(out, "ROM compared: %s\n", differences ? "differs" : "matches the file");
+    }
+    fclose(out);
+}
+
 static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
 {
     static const char *const kTypes[] = { "prefetch abort", "data abort", "undefined instruction", "VFP" };
@@ -506,8 +581,14 @@ static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
             n += snprintf(text + n, sizeof(text) - n, "\n");
     }
     Os3dsCrashReport(text);
+    WriteCrashDetails();
     if (sFaultCallback)
         sFaultCallback(PORT_FAULT_READ, excep->far, regs->pc, regs->sp);
+    for (;;) {
+        svcSleepThread(100000000LL);
+        if (sCrashRestart && sCrashRestart())
+            break;  // not reached: it exits
+    }
     for (;;)
         svcSleepThread(1000000000LL);
 }

@@ -366,6 +366,13 @@ static void CmdSite(Session *s, char *arg)
     for (char *c = sub; *c; c++)
         if (*c >= 'a' && *c <= 'z')
             *c = (char)(*c - 32);
+    if (!strcmp(sub, "RESTART")) {
+        // Start the game again (also from its crash screen: os_3ds.c's Fatal watches for it).
+        sRelaunchAt = osGetTime() + 1000;
+        sPhase = FTP_PHASE_RESTARTING;
+        Reply(s, "200 The game restarts in 1 s.");
+        return;
+    }
     if (!strcmp(sub, "INSTALL")) {
         char error[96];
 

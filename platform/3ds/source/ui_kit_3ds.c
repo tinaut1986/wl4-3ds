@@ -218,44 +218,52 @@ static const uint8_t* GetUtf8GlyphCode(const char** textPtr, int* codeOut) {
  * character code), then one textured quad a character. Drawing each glyph's pixel runs as
  * rectangles cost about ten quads a character, and a full DEBUG tab redrawn every frame (a tap
  * flashing) took the game down to 40 fps on the Old 3DS clock. */
-#define ATLAS_W 256
-#define ATLAS_H 64
+#define ATLAS_W 128
+#define ATLAS_H 128
 static C3D_Tex sAtlasTex;
 static C2D_Image sAtlas;
 static Tex3DS_SubTexture sAtlasWhole = { ATLAS_W, ATLAS_H, 0.0f, 1.0f, 1.0f, 0.0f };
 static int sAtlasState; /* 0 not built, 1 ready, -1 failed (draw rectangles) */
 
-/* Offset of texel (x, y) (y from the top of the image) in a tiled PICA texture, in texels: 8x8
- * tiles in Morton order, rows stored bottom up. */
-static unsigned TexelOffset(unsigned x, unsigned y) {
-    unsigned row = ATLAS_H - 1 - y;
-    unsigned tile = (row >> 3) * (ATLAS_W >> 3) + (x >> 3);
-    unsigned lx = x & 7, ly = row & 7;
-    unsigned morton = (lx & 1) | ((ly & 1) << 1) | ((lx & 2) << 1) | ((ly & 2) << 2) | ((lx & 4) << 2) | ((ly & 4) << 3);
-    return tile * 64 + morton;
-}
-
 static bool BuildAtlas(void) {
     if (sAtlasState != 0) return sAtlasState > 0;
     sAtlasState = -1;
     if (!C3D_TexInit(&sAtlasTex, ATLAS_W, ATLAS_H, GPU_RGBA8)) return false;
-    uint32_t* texels = (uint32_t*)sAtlasTex.data;
+    /* Drawn top down in a linear buffer, then tiled (and flipped, as textures are stored) by the
+     * GPU's transfer engine. */
+    uint32_t* texels = (uint32_t*)linearAlloc(ATLAS_W * ATLAS_H * 4);
+    if (!texels) {
+        C3D_TexDelete(&sAtlasTex);
+        return false;
+    }
     memset(texels, 0, ATLAS_W * ATLAS_H * 4);
     for (int code = 1; code < 256; ++code) {
         const uint8_t* glyph = GetGlyph((char)code);
         if (!glyph) continue;
-        unsigned cx = (unsigned)(code & 31) * 8, cy = (unsigned)(code >> 5) * 8;
+        unsigned cx = (unsigned)(code & 15) * 8, cy = (unsigned)(code >> 4) * 8;
         for (unsigned row = 0; row < 7; ++row)
             for (unsigned col = 0; col < 5; ++col)
                 if (glyph[row] & (1u << (4 - col)))
-                    texels[TexelOffset(cx + col, cy + row)] = 0xFFFFFFFFu;
+                    texels[(cy + row) * ATLAS_W + cx + col] = 0xFFFFFFFFu;
     }
-    C3D_TexFlush(&sAtlasTex);
+    GSPGPU_FlushDataCache(texels, ATLAS_W * ATLAS_H * 4);
+    C3D_SyncDisplayTransfer(texels, GX_BUFFER_DIM(ATLAS_W, ATLAS_H), (u32*)sAtlasTex.data, GX_BUFFER_DIM(ATLAS_W, ATLAS_H),
+                            GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(1) | GX_TRANSFER_RAW_COPY(0)
+                                | GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGBA8)
+                                | GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO));
+    linearFree(texels);
     C3D_TexSetFilter(&sAtlasTex, GPU_NEAREST, GPU_NEAREST);
     sAtlas.tex = &sAtlasTex;
     sAtlas.subtex = &sAtlasWhole;
     sAtlasState = 1;
     return true;
+}
+
+void UiKitBeginDraw(void) {
+    /* citro2d skips binding a texture it bound last, but the top screen's renderer binds its own
+     * in between: bind the atlas again so the GPU does not sample the renderer's texture. */
+    if (BuildAtlas())
+        C3D_TexBind(0, &sAtlasTex);
 }
 
 /* Rows of a glyph drawn as rectangles: the fallback. */
@@ -288,7 +296,7 @@ static void DrawGlyph(float x, float y, float scale, int code, const uint8_t* gl
     while (r0 < 7 && (y + (float)r0 * scale < clipY0 || y + (float)(r0 + 1) * scale > clipY1)) ++r0;
     while (r1 > r0 && (y + (float)(r1 - 1) * scale < clipY0 || y + (float)r1 * scale > clipY1)) --r1;
     if (r0 >= r1) return;
-    unsigned cx = (unsigned)(code & 31) * 8, cy = (unsigned)(code >> 5) * 8;
+    unsigned cx = (unsigned)(code & 15) * 8, cy = (unsigned)(code >> 4) * 8;
     Tex3DS_SubTexture sub = {
         5, (u16)(r1 - r0),
         (float)cx / ATLAS_W, 1.0f - (float)(cy + r0) / ATLAS_H,

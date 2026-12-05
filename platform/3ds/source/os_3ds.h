@@ -31,4 +31,8 @@ void Os3dsLogQuiet(const char *format, ...) __attribute__((format(printf, 1, 2))
 // Writes crash.txt in the data folder and shows the text. Safe in the exception handler.
 void Os3dsCrashReport(const char *text);
 
+// After a crash, the crash screen calls restart every 0.1 s; it exits the process to start the
+// game again when the FTP server asks for it (SITE RESTART), else returns false.
+void Os3dsSetCrashRestart(bool (*restart)(void));
+
 #endif  // WL4_3DS_OS_3DS_H

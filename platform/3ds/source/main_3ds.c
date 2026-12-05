@@ -298,6 +298,22 @@ static void Watchdog(void *arg)
     }
 }
 
+#ifdef WL4_3DS_FTP
+// The crash screen's way out (Os3dsSetCrashRestart): the teardown main() does, then the restart.
+static bool CrashRestart(void)
+{
+    if (!FtpServer_RelaunchDue())
+        return false;
+    Os3dsLog("Restarting after the crash");
+    FtpServer_Stop();
+    aptSetChainloaderToSelf();
+    if (sLog != NULL)
+        fclose(sLog);
+    Audio3dsExit();
+    exit(0);
+}
+#endif
+
 int main(void)
 {
     char romPath[256];
@@ -311,6 +327,9 @@ int main(void)
     Thread watchdog;
 
     Os3dsInstallExceptionHandler();
+#ifdef WL4_3DS_FTP
+    Os3dsSetCrashRestart(CrashRestart);
+#endif
     // New 3DS: 804 MHz and the L2 cache (no effect on the original models). no-speedup.flag in the
     // data folder leaves it off, to measure an Old 3DS's speed on a New 3DS.
     {
