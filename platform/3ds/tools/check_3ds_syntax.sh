@@ -18,7 +18,7 @@ fi
 cd "$root"
 n=$sdk/newlib/newlib/libc
 fail=0
-for c in platform/3ds/source/*.c port/src/audio.c port/src/bios.c port/src/frame.c port/src/game_thread.c \
+for c in platform/3ds/source/*.c platform/3ds/source/gpu/*.c port/src/audio.c port/src/bios.c port/src/frame.c port/src/game_thread.c \
          port/src/gba_functions.c port/src/gba_io.c port/src/gba_runtime.c port/src/md5.c port/src/rom.c \
          port/src/rom_validate.c port/src/save.c; do
     # devkitARM's GCC makes int32_t long, as clang's ARM target does not: say so, to catch the
@@ -28,7 +28,7 @@ for c in platform/3ds/source/*.c port/src/audio.c port/src/bios.c port/src/frame
         -D__3DS__ -DARM11 -DPORTABLE -DWL4_3DS -DVERSION_US -DWL4_3DS_VERSION='"check"' -DWL4_3DS_CHANNEL='"dev"' \
         -isystem platform/3ds/tools/syntax_sysroot_3ds -isystem "$n/include" -isystem "$n/machine/arm" -I "$sdk/libctru/libctru/include" \
         -I "$sdk/citro3d/include" -I "$sdk/citro2d/include" \
-        -Iinclude -Iport/include -Iport/third_party/minicoro -Iplatform/3ds/source "$c" 2>&1 |
+        -Iinclude -Iport/include -Iport/third_party/minicoro -Iplatform/3ds/source -Iplatform/3ds/source/gpu "$c" 2>&1 |
         grep -E "error|warning" && fail=1
 done
 [ $fail -eq 0 ] && echo "3DS syntax check: OK"

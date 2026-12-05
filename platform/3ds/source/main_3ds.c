@@ -26,6 +26,7 @@
 #include "port/rom.h"
 #include "port/save.h"
 #include "ppu_lines_3ds.h"
+#include "video_3ds.h"
 
 #define REG_KEYINPUT 0x130
 #define KEYS_ALL 0x3FF
@@ -197,7 +198,9 @@ int main(void)
         gfxExit();
         return 1;
     }
-    Os3dsLog("Running. START+SELECT+L+R quits.");
+    if (!Video3dsInit())
+        Os3dsLog("No GPU renderer: the top screen stays black");
+    Os3dsLog("Running. START+SELECT+L+R quits; SELECT+L changes the picture size.");
 
     started = last = osGetTime();
     while (running && aptMainLoop()) {
@@ -207,11 +210,14 @@ int main(void)
         hidScanInput();
         if ((hidKeysHeld() & (KEY_START | KEY_SELECT | KEY_L | KEY_R)) == (KEY_START | KEY_SELECT | KEY_L | KEY_R))
             break;
+        if ((hidKeysHeld() & KEY_SELECT) && (hidKeysDown() & KEY_L))
+            Video3dsSetStyle(Video3dsStyle() == VIDEO3DS_SCALED ? VIDEO3DS_PIXEL_PERFECT : VIDEO3DS_SCALED);
         PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys() & KEYS_ALL));
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
         }
+        Video3dsRenderFrame();
         PortSaveFrame();
         while (PortAudioTake(discard, sizeof(discard) / sizeof(discard[0]) / 2) != 0)
             ;  // audio comes with P4
@@ -229,22 +235,27 @@ int main(void)
             for (i = 0; i < n; i++)
                 printf(" pc exe+%06lX addr %08lX      \n", (unsigned long)(log[i][0] - 0x00100000u),
                        (unsigned long)log[i][1]);
-            printf("DISPCNT line 0: %04X    \n",
-                   (unsigned)(PpuLines3dsIo()[0][0] | PpuLines3dsIo()[0][1] << 8));
+            {
+                struct PpuLines3dsFrame lines;
+                struct Video3dsStats video;
+                PpuLines3dsLast(&lines);
+                Video3dsGetStats(&video);
+                printf("DISPCNT %04X%s          \n", (unsigned)lines.dispcnt[0], lines.uniform ? "" : " (per line)");
+                printf("GPU drawn %lu failed %lu busy %lu  \n", video.drawn, video.failed, video.dropped);
+                printf("unsupported %lu                \n", video.buildUnsupported);
+            }
             printf("uptime %llus\n", (unsigned long long)((now - started) / 1000));
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
             last = now;
         }
-        gfxFlushBuffers();
-        gfxSwapBuffers();
-        gspWaitForVBlank();
     }
 
     if (PortSaveClose())
         Os3dsLog("The last save could not be written");
     if (sLog != NULL)
         fclose(sLog);
+    Video3dsExit();
     gfxExit();
     return 0;
 }
