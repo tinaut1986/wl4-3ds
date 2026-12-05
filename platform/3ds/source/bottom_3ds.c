@@ -608,6 +608,11 @@ void Bottom3dsDraw(void)
     // Painter's order: C2D_Prepare turns the depth test on, and the kit draws a button's frame
     // deeper than the text on it, which then hid every button's label.
     C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+    // The top screen's renderer leaves its own blending and alpha test; the font's texture needs
+    // ordinary alpha blending, and its clear texels dropped.
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
+                   GPU_ONE_MINUS_SRC_ALPHA);
+    C3D_AlphaTest(true, GPU_GREATER, 0);
     DrawBar(&sShown);
     switch (sShown.tab) {
     case TAB_STATUS:
