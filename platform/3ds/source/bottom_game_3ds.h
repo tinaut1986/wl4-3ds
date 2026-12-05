@@ -3,19 +3,32 @@
 
 #include <stdint.h>
 
-// What the bottom screen's LEVEL tab reads from the game (bottom_game_3ds.c). A separate file
-// because the game's headers and libctru's define u32 and friends differently.
+// What the bottom screen reads from the game (bottom_game_3ds.c). A separate file because the
+// game's headers and libctru's define u32 and friends differently.
 
-enum { BOTTOM_GAME_STAGES = 5, BOTTOM_GAME_BOSS = 4 };
+enum {
+    BOTTOM_GAME_PASSAGES = 6,  // 0 Entry, 1 Emerald, 2 Ruby, 3 Topaz, 4 Sapphire, 5 Golden
+    BOTTOM_GAME_STAGES = 5,    // 0-3 the levels, 4 the boss
+    BOTTOM_GAME_BOSS = 4,
+    BOTTOM_GAME_MAX_HEARTS = 8,
+};
+
+// Bits of a collection entry and of `pieces`.
+enum { BG_NW = 1, BG_NE = 2, BG_SW = 4, BG_SE = 8, BG_CD = 16, BG_KEYZER = 32 };
 
 struct BottomGame {
     uint8_t inLevel;  // in a level or its pause screen
-    uint8_t passage;  // 0 Entry, 1 Emerald, 2 Ruby, 3 Topaz, 4 Sapphire, 5 Golden
-    uint8_t stage;    // 0-3 the levels, 4 the boss
-    uint8_t pieces;   // this attempt's jewel pieces: bit 0 NW, 1 NE, 2 SW, 3 SE
-    uint8_t cd, keyzer, hearts;
-    int32_t coins;
-    uint8_t collection[BOTTOM_GAME_STAGES];  // the passage's stages: the same bits, 4 CD, 5 Keyzer
+    uint8_t paused;
+    uint8_t passage, stage;
+    uint8_t pieces;   // this attempt's jewel pieces (BG_NW..BG_SE)
+    uint8_t cd, keyzer;
+    uint8_t hearts;   // 0-8
+    uint8_t gauge;    // the small hearts towards the next one, 0-8
+    uint8_t timer;    // 0 none, 1 the escape timer runs, 2 time is up (coins drain)
+    uint8_t timerMin, timerSec;
+    uint8_t difficulty;  // 0 Normal, 1 Hard, 2 S-Hard
+    int32_t coins, totalScore;
+    uint8_t collection[BOTTOM_GAME_PASSAGES][BOTTOM_GAME_STAGES];
     int16_t mainMode, subMode;
 };
 

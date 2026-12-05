@@ -1,0 +1,512 @@
+// The bottom screen's drawing kit (ui_kit_3ds.h): the 5x7 pixel font, buttons, the tab icons and
+// the clock/Wi-Fi/battery widget. Taken from Metroid: Zero Mission 3DS (tinaut1986/mzm,
+// port/ui/port_bottom_ui.c at 46f28165) so the ports look alike; drawn with citro2d.
+
+#include "ui_kit_3ds.h"
+
+#include <3ds.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#define Draw2D_Color32(r, g, b, a) C2D_Color32((r), (g), (b), (a))
+#define Draw2D_Rect(x, y, d, w, h, c) C2D_DrawRectSolid((x), (y), (d), (w), (h), (c))
+#define Draw2D_Triangle(x0, y0, c0, x1, y1, c1, x2, y2, c2, d) C2D_DrawTriangle(x0, y0, c0, x1, y1, c1, x2, y2, c2, d)
+
+static uint32_t sUiFrame;
+static bool sBatteryKnown;
+static uint8_t sBattLevel = 5;
+static bool sBattCharging;
+
+void UiFrameTick(void)
+{
+    sUiFrame++;
+}
+
+uint32_t UiFrame(void)
+{
+    return sUiFrame;
+}
+
+// ptm:u for the battery (Metroid's port_ui_platform_3ds.c), retried until the service is up.
+static void PollBattery(void)
+{
+    static bool sPtmuReady;
+    u8 level = 5, charge = 0;
+
+    if (!sPtmuReady && R_SUCCEEDED(ptmuInit()))
+        sPtmuReady = true;
+    if (!sPtmuReady)
+        return;
+    if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level)))
+        sBattLevel = level > 5 ? 5 : level;
+    if (R_SUCCEEDED(PTMU_GetBatteryChargeState(&charge)))
+        sBattCharging = charge != 0;
+    sBatteryKnown = true;
+}
+
+static int PortUi_WifiStrength(void)
+{
+    return (int)osGetWifiStrength();
+}
+
+static bool PortUi_LocalTime(time_t t, struct tm *out)
+{
+    return localtime_r(&t, out) != NULL;
+}
+
+static const uint8_t* GetGlyph(char c) {
+    static const uint8_t digits[10][7] = {
+        { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E }, /* 0 */
+        { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E }, /* 1 */
+        { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F }, /* 2 */
+        { 0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E }, /* 3 */
+        { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 }, /* 4 */
+        { 0x1F, 0x10, 0x10, 0x1E, 0x01, 0x01, 0x1E }, /* 5 */
+        { 0x0E, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x0E }, /* 6 */
+        { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 }, /* 7 */
+        { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E }, /* 8 */
+        { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E }, /* 9 */
+    };
+    static const uint8_t letters[26][7] = {
+        { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }, /* A */
+        { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E }, /* B */
+        { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E }, /* C */
+        { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C }, /* D */
+        { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F }, /* E */
+        { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 }, /* F */
+        { 0x0E, 0x11, 0x10, 0x13, 0x11, 0x11, 0x0F }, /* G */
+        { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }, /* H */
+        { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E }, /* I */
+        { 0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C }, /* J */
+        { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 }, /* K */
+        { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F }, /* L */
+        { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 }, /* M */
+        { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 }, /* N */
+        { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }, /* O */
+        { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 }, /* P */
+        { 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D }, /* Q */
+        { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 }, /* R */
+        { 0x0E, 0x11, 0x10, 0x0E, 0x01, 0x11, 0x0E }, /* S */
+        { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 }, /* T */
+        { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }, /* U */
+        { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 }, /* V */
+        { 0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A }, /* W */
+        { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 }, /* X */
+        { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 }, /* Y */
+        { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F }, /* Z */
+    };
+    static const uint8_t colon[7]   = { 0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00 };
+    static const uint8_t dot[7]     = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C };
+    static const uint8_t dash[7]    = { 0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00 };
+    static const uint8_t slash[7]   = { 0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10 };
+    static const uint8_t percent[7] = { 0x13, 0x13, 0x02, 0x04, 0x08, 0x19, 0x19 };
+    static const uint8_t lbracket[7]= { 0x0E, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0E };
+    static const uint8_t rbracket[7]= { 0x0E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0E };
+    static const uint8_t checkmark[7]={ 0x00, 0x01, 0x01, 0x02, 0x12, 0x0C, 0x00 }; /* ✓ / * */
+    static const uint8_t plus[7]    = { 0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00 };
+    static const uint8_t equal[7]   = { 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x00, 0x00 };
+    static const uint8_t exclam[7]  = { 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04 };
+    static const uint8_t question[7]= { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04 };
+    static const uint8_t gt[7]      = { 0x10, 0x08, 0x04, 0x02, 0x04, 0x08, 0x10 };
+    static const uint8_t lt[7]      = { 0x01, 0x02, 0x04, 0x08, 0x04, 0x02, 0x01 };
+
+    static const uint8_t n_tilde[7] = { 0x1A, 0x00, 0x11, 0x19, 0x15, 0x13, 0x11 }; /* Ñ */
+    static const uint8_t c_cedil[7] = { 0x0E, 0x11, 0x10, 0x10, 0x11, 0x0E, 0x04 }; /* Ç */
+    static const uint8_t a_acute[7] = { 0x02, 0x04, 0x0E, 0x11, 0x1F, 0x11, 0x11 }; /* Á */
+    static const uint8_t e_acute[7] = { 0x02, 0x04, 0x1F, 0x10, 0x1E, 0x10, 0x1F }; /* É */
+    static const uint8_t i_acute[7] = { 0x02, 0x04, 0x0E, 0x04, 0x04, 0x04, 0x0E }; /* Í */
+    static const uint8_t o_acute[7] = { 0x02, 0x04, 0x0E, 0x11, 0x11, 0x11, 0x0E }; /* Ó */
+    static const uint8_t u_acute[7] = { 0x02, 0x04, 0x11, 0x11, 0x11, 0x11, 0x0E }; /* Ú */
+    static const uint8_t a_umlaut[7]= { 0x0A, 0x00, 0x0E, 0x11, 0x1F, 0x11, 0x11 }; /* Ä */
+    static const uint8_t o_umlaut[7]= { 0x0A, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E }; /* Ö */
+    static const uint8_t u_umlaut[7]= { 0x0A, 0x00, 0x11, 0x11, 0x11, 0x11, 0x0E }; /* Ü */
+    static const uint8_t eszett[7]  = { 0x1E, 0x11, 0x1E, 0x11, 0x11, 0x11, 0x1C }; /* ß */
+    /* Portuguese: the tilde is drawn like the one on Ñ, the circumflex as a
+     * small caret over the letter. */
+    static const uint8_t a_tilde[7] = { 0x1A, 0x00, 0x0E, 0x11, 0x1F, 0x11, 0x11 }; /* Ã */
+    static const uint8_t o_tilde[7] = { 0x1A, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E }; /* Õ */
+    static const uint8_t a_circ[7]  = { 0x04, 0x0A, 0x00, 0x0E, 0x11, 0x1F, 0x11 }; /* Â */
+    static const uint8_t e_circ[7]  = { 0x04, 0x0A, 0x00, 0x1F, 0x1C, 0x10, 0x1F }; /* Ê */
+    static const uint8_t o_circ[7]  = { 0x04, 0x0A, 0x00, 0x0E, 0x11, 0x11, 0x0E }; /* Ô */
+
+    if (c >= '0' && c <= '9') return digits[c - '0'];
+    if (c >= 'A' && c <= 'Z') return letters[c - 'A'];
+    if (c >= 'a' && c <= 'z') return letters[c - 'a'];
+    if (c == ':') return colon;
+    if (c == '.') return dot;
+    if (c == '-') return dash;
+    if (c == '/') return slash;
+    if (c == '%') return percent;
+    if (c == '[') return lbracket;
+    if (c == ']') return rbracket;
+    if (c == '(') return lbracket;
+    if (c == ')') return rbracket;
+    if (c == '*' || c == 'v' || c == '#') return checkmark;
+    if (c == '+') return plus;
+    if (c == '=') return equal;
+    if (c == '!') return exclam;
+    if (c == '?') return question;
+    if (c == '>') return gt;
+    if (c == '<') return lt;
+
+    /* Single-byte ISO-8859-1 or normalized codepoints */
+    switch ((uint8_t)c) {
+        case 0xD1: case 0xF1: return n_tilde; /* Ñ, ñ */
+        case 0xC7: case 0xE7: return c_cedil; /* Ç, ç */
+        case 0xC1: case 0xE1: case 0xC0: case 0xE0: return a_acute; /* Á, á, À, à */
+        case 0xC9: case 0xE9: case 0xC8: case 0xE8: return e_acute; /* É, é, È, è */
+        case 0xC3: case 0xE3: return a_tilde; /* Ã, ã */
+        case 0xD5: case 0xF5: return o_tilde; /* Õ, õ */
+        case 0xC2: case 0xE2: return a_circ; /* Â, â */
+        case 0xCA: case 0xEA: return e_circ; /* Ê, ê */
+        case 0xD4: case 0xF4: return o_circ; /* Ô, ô */
+        case 0xCD: case 0xED: case 0xCC: case 0xEC: return i_acute; /* Í, í, Ì, ì */
+        case 0xD3: case 0xF3: case 0xD2: case 0xF2: return o_acute; /* Ó, ó, Ò, ò */
+        case 0xDA: case 0xFA: case 0xD9: case 0xF9: return u_acute; /* Ú, ú, Ù, ù */
+        case 0xC4: case 0xE4: return a_umlaut; /* Ä, ä */
+        case 0xD6: case 0xF6: return o_umlaut; /* Ö, ö */
+        case 0xDC: case 0xFC: return u_umlaut; /* Ü, ü */
+        case 0xDF: return eszett; /* ß */
+        default: break;
+    }
+    return NULL;
+}
+
+static const uint8_t* GetUtf8Glyph(const char** textPtr) {
+    const uint8_t* s = (const uint8_t*)*textPtr;
+    if (!*s) return NULL;
+    if (s[0] < 0x80) {
+        (*textPtr)++;
+        return GetGlyph((char)s[0]);
+    }
+    /* 2-byte UTF-8 */
+    if ((s[0] & 0xE0) == 0xC0 && s[1]) {
+        uint16_t code = (uint16_t)(((s[0] & 0x1F) << 6) | (s[1] & 0x3F));
+        *textPtr += 2;
+        if (code >= 0x00A0 && code <= 0x00FF) {
+            return GetGlyph((char)code);
+        }
+        return NULL;
+    }
+    /* 3-byte UTF-8 (e.g. CJK / Katakana / Hiragana) */
+    if ((s[0] & 0xF0) == 0xE0 && s[1] && s[2]) {
+        *textPtr += 3;
+        return NULL;
+    }
+    /* 4-byte UTF-8 */
+    if ((s[0] & 0xF8) == 0xF0 && s[1] && s[2] && s[3]) {
+        *textPtr += 4;
+        return NULL;
+    }
+    (*textPtr)++;
+    return NULL;
+}
+
+void UiTextClipped(float x, float y, float scale, const char* text, uint32_t color, float clipY0, float clipY1) {
+    x = (float)(int)(x + (x >= 0.0f ? 0.5f : -0.5f));
+    y = (float)(int)(y + (y >= 0.0f ? 0.5f : -0.5f));
+    if (y + 7.0f * scale <= clipY0 || y >= clipY1) return;
+    float charW = 6.0f * scale;
+    while (*text) {
+        const uint8_t* glyph = GetUtf8Glyph(&text);
+        if (!glyph) {
+            x += charW;
+            continue;
+        }
+        for (int row = 0; row < 7; ++row) {
+            float py = y + (float)row * scale;
+            if (py < clipY0 || py + scale > clipY1) continue;
+            uint8_t rowVal = glyph[row];
+            for (int col = 0; col < 5;) {
+                if ((rowVal & (1u << (4 - col))) == 0) {
+                    ++col;
+                    continue;
+                }
+                int end = col + 1;
+                while (end < 5 && (rowVal & (1u << (4 - end))) != 0) ++end;
+                Draw2D_Rect(x + (float)col * scale, py, 0.85f,
+                                  (float)(end - col) * scale, scale, color);
+                col = end;
+            }
+        }
+        x += charW;
+    }
+}
+
+void UiTextMaxWClipped(float x, float y, float scale, const char* text, uint32_t color, float clipY0, float clipY1, float maxW) {
+    x = (float)(int)(x + (x >= 0.0f ? 0.5f : -0.5f));
+    y = (float)(int)(y + (y >= 0.0f ? 0.5f : -0.5f));
+    if (y + 7.0f * scale <= clipY0 || y >= clipY1) return;
+    float charW = 6.0f * scale;
+    float startX = x;
+    while (*text) {
+        if (x + charW > startX + maxW) break;
+        const uint8_t* glyph = GetUtf8Glyph(&text);
+        if (!glyph) {
+            x += charW;
+            continue;
+        }
+        for (int row = 0; row < 7; ++row) {
+            float py = y + (float)row * scale;
+            if (py < clipY0 || py + scale > clipY1) continue;
+            uint8_t rowVal = glyph[row];
+            for (int col = 0; col < 5;) {
+                if ((rowVal & (1u << (4 - col))) == 0) {
+                    ++col;
+                    continue;
+                }
+                int end = col + 1;
+                while (end < 5 && (rowVal & (1u << (4 - end))) != 0) ++end;
+                Draw2D_Rect(x + (float)col * scale, py, 0.85f,
+                                  (float)(end - col) * scale, scale, color);
+                col = end;
+            }
+        }
+        x += charW;
+    }
+}
+
+
+void UiTextWrapped(float x, float y, float scale, const char* text, float maxWidth, float lineHeight, uint32_t color, float clipY0, float clipY1) {
+    if (!text || !*text) return;
+    float charW = 6.0f * scale;
+    int maxCharsPerLine = (int)(maxWidth / charW);
+    if (maxCharsPerLine < 10) maxCharsPerLine = 10;
+
+    char lineBuf[128];
+    int lineBufLen = 0;
+    float curY = y;
+    const char* ptr = text;
+
+    while (*ptr) {
+        const char* wordStart = ptr;
+        while (*ptr && *ptr != ' ') ++ptr;
+        int wordLen = (int)(ptr - wordStart);
+
+        if (lineBufLen == 0) {
+            if (wordLen < (int)sizeof(lineBuf) - 1) {
+                memcpy(lineBuf, wordStart, wordLen);
+                lineBufLen = wordLen;
+                lineBuf[lineBufLen] = '\0';
+            }
+        } else if (lineBufLen + 1 + wordLen <= maxCharsPerLine && lineBufLen + 1 + wordLen < (int)sizeof(lineBuf) - 1) {
+            lineBuf[lineBufLen++] = ' ';
+            memcpy(lineBuf + lineBufLen, wordStart, wordLen);
+            lineBufLen += wordLen;
+            lineBuf[lineBufLen] = '\0';
+        } else {
+            /* flush current line */
+            UiTextClipped(x, curY, scale, lineBuf, color, clipY0, clipY1);
+            curY += lineHeight;
+            memcpy(lineBuf, wordStart, wordLen);
+            lineBufLen = wordLen;
+            lineBuf[lineBufLen] = '\0';
+        }
+        while (*ptr == ' ') ++ptr;
+    }
+    if (lineBufLen > 0) {
+        UiTextClipped(x, curY, scale, lineBuf, color, clipY0, clipY1);
+    }
+}
+
+void UiText(float x, float y, float scale, const char* text, uint32_t color) {
+    UiTextClipped(x, y, scale, text, color, -1000.0f, 1000.0f);
+}
+
+int UiTextLength(const char* text) {
+    if (!text) return 0;
+    int count = 0;
+    while (*text) {
+        GetUtf8Glyph(&text);
+        ++count;
+    }
+    return count;
+}
+
+void UiTextCentered(float cx, float y, float scale, const char* text, uint32_t color) {
+    float length = (float)UiTextLength(text) * 6.0f * scale;
+    UiText(cx - (length / 2.0f), y, scale, text, color);
+}
+
+void UiTextCenteredClipped(float cx, float y, float scale, const char* text, uint32_t color, float clipY0, float clipY1) {
+    float length = (float)UiTextLength(text) * 6.0f * scale;
+    UiTextClipped(cx - (length / 2.0f), y, scale, text, color, clipY0, clipY1);
+}
+
+/* --- Shared button chrome ------------------------------------------------
+ * One look for every tappable box on the bottom screen: a 1px border, a
+ * filled body, a 1px top bevel, and a short press flash keyed on where the
+ * last stylus tap landed (UiNoteTap, called from the touch
+ * handler). UiButtonBox draws just the frame and returns whether it is
+ * flashing, so a multi-line caller can nudge its own text; UiButton also
+ * centres a single label on both axes and shrinks it to fit the width. */
+static int sTapFxX = -10000, sTapFxY = 0;
+static uint32_t sTapFxFrame = 0;
+#define BTN_FX_FRAMES 12u
+
+void UiNoteTap(int x, int y) {
+    sTapFxX = x; sTapFxY = y; sTapFxFrame = sUiFrame;
+}
+
+/* True for a few frames after a tap that landed inside this rect. */
+bool UiTapFlash(float x, float y, float w, float h) {
+    return (uint32_t)(sUiFrame - sTapFxFrame) < BTN_FX_FRAMES &&
+           (float)sTapFxX >= x && (float)sTapFxX < x + w &&
+           (float)sTapFxY >= y && (float)sTapFxY < y + h;
+}
+
+bool UiButtonBox(float x, float y, float w, float h,
+                          uint32_t bodyCol, uint32_t borderCol) {
+    bool pressed = UiTapFlash(x, y, w, h);
+    uint32_t body = bodyCol, border = borderCol, bevel;
+    if (pressed) {
+        body   = Draw2D_Color32(90, 150, 220, 255);
+        border = Draw2D_Color32(210, 235, 255, 255);
+        bevel  = border;
+    } else {
+        bevel = Draw2D_Color32(90, 130, 180, 255);
+    }
+    Draw2D_Rect(x, y, 0.90f, w, h, border);
+    Draw2D_Rect(x + 1.0f, y + 1.0f, 0.91f, w - 2.0f, h - 2.0f, body);
+    Draw2D_Rect(x + 1.0f, y + 1.0f, 0.92f, w - 2.0f, 1.0f, bevel);
+    return pressed;
+}
+
+void UiButton(float x, float y, float w, float h, const char* label,
+                       uint32_t textCol, uint32_t bodyCol, uint32_t borderCol) {
+    bool pressed = UiButtonBox(x, y, w, h, bodyCol, borderCol);
+    if (!label || !*label) return;
+    float scale = 1.0f;
+    float tw = (float)UiTextLength(label) * 6.0f;
+    float avail = w - 4.0f;
+    if (tw > avail && tw > 0.0f) {
+        scale = avail / tw;
+        if (scale < 0.5f) scale = 0.5f;
+    }
+    float ty = y + (h - 7.0f * scale) * 0.5f + (pressed ? 1.0f : 0.0f);
+    UiTextCentered(x + w * 0.5f, ty, scale, label, textCol);
+}
+
+
+
+/* One 14x14-ish glyph, all whole pixels, centred at (cx,cy).
+ * 0 map (room grid), 1 status (stat bars), 2 debug (bug), 3 options (sliders),
+ * 4 save states (floppy), 5 achievements (trophy). */
+void UiTabIcon(int icon, float cx, float cy, uint32_t col, uint32_t bg) {
+    const float x = floorf(cx), y = floorf(cy);
+    (void)bg;
+    #define R(dx, dy, w, h) Draw2D_Rect(x + (dx), y + (dy), 0.6f, (w), (h), col)
+    switch (icon) {
+    case 0: /* room grid (floor-plan ring: 3x3 cells, hollow centre) */
+        R(-7.0f, -7.0f, 4.0f, 4.0f); R(-2.0f, -7.0f, 4.0f, 4.0f); R(3.0f, -7.0f, 4.0f, 4.0f);
+        R(-7.0f, -2.0f, 4.0f, 4.0f);                              R(3.0f, -2.0f, 4.0f, 4.0f);
+        R(-7.0f,  3.0f, 4.0f, 4.0f); R(-2.0f,  3.0f, 4.0f, 4.0f); R(3.0f,  3.0f, 4.0f, 4.0f);
+        break;
+    case 1: /* stat bars -- 3px wide, 1px gaps, evenly spaced */
+        R(-6.0f,  1.0f, 3.0f, 4.0f);
+        R(-2.0f, -4.0f, 3.0f, 9.0f);
+        R( 2.0f, -1.0f, 3.0f, 6.0f);
+        break;
+    case 2: /* bug: head + antennae, body with a dorsal line, three legs a side
+             * (whole glyph sits 1px low so it reads centred in the tab) */
+        R(-1.0f, -7.0f, 1.0f, 2.0f); R( 1.0f, -7.0f, 1.0f, 2.0f);
+        R(-2.0f, -5.0f, 4.0f, 2.0f);
+        R(-3.0f, -3.0f, 3.0f, 8.0f); R( 1.0f, -3.0f, 3.0f, 8.0f);
+        R(-2.0f, -4.0f, 4.0f, 1.0f); R(-2.0f,  5.0f, 4.0f, 1.0f);
+        R(-6.0f, -2.0f, 3.0f, 1.0f); R(-6.0f, 1.0f, 3.0f, 1.0f); R(-6.0f, 4.0f, 3.0f, 1.0f);
+        R( 3.0f, -2.0f, 3.0f, 1.0f); R( 3.0f, 1.0f, 3.0f, 1.0f); R( 3.0f, 4.0f, 3.0f, 1.0f);
+        break;
+    case 4: /* save state: floppy disk */
+        R(-6.0f, -6.0f, 12.0f, 1.0f);   /* body: top edge */
+        R(-6.0f,  5.0f, 12.0f, 1.0f);   /* body: bottom edge */
+        R(-6.0f, -6.0f, 1.0f, 12.0f);   /* body: left edge */
+        R( 5.0f, -5.0f, 1.0f, 11.0f);   /* body: right edge (clipped corner) */
+        R( 3.0f, -6.0f, 3.0f, 3.0f);    /* clipped top-right corner */
+        R(-3.0f, -6.0f, 5.0f, 4.0f);    /* metal shutter */
+        R(-4.0f,  1.0f, 8.0f, 4.0f);    /* label area */
+        break;
+    case 5: /* achievements: trophy cup, handles, stem, base */
+        R(-4.0f, -6.0f, 8.0f, 5.0f);
+        R(-3.0f, -1.0f, 6.0f, 2.0f);
+        R(-6.0f, -5.0f, 2.0f, 3.0f);
+        R( 4.0f, -5.0f, 2.0f, 3.0f);
+        R(-1.0f,  1.0f, 2.0f, 3.0f);
+        R(-4.0f,  4.0f, 8.0f, 2.0f);
+        break;
+    default: /* sliders (nudged 1px low to read centred in the tab) */
+        R(-6.0f, -4.0f, 12.0f, 1.0f);
+        R(-6.0f,  0.0f, 12.0f, 1.0f);
+        R(-6.0f,  4.0f, 12.0f, 1.0f);
+        R(-2.0f, -5.0f, 3.0f, 3.0f);
+        R( 2.0f, -1.0f, 3.0f, 3.0f);
+        R(-5.0f,  3.0f, 3.0f, 3.0f);
+        break;
+    }
+    #undef R
+}
+
+/* Clock (HH:MM), wifi bars and a battery gauge, right-aligned in the bar. */
+void UiSystemStatus(void) {
+    static uint32_t sPolled;
+    static bool sPolledOnce;
+    /* Drawn only when something changes, so poll by elapsed frames. */
+    if (!sPolledOnce || (uint32_t)(sUiFrame - sPolled) >= 120u) {
+        sPolledOnce = true;
+        sPolled = sUiFrame;
+        PollBattery();
+    }
+    const uint32_t frameCol = Draw2D_Color32(120, 132, 158, 255);
+    const uint32_t dimCol   = Draw2D_Color32(58, 66, 84, 255);
+    const uint32_t textCol  = Draw2D_Color32(210, 220, 235, 255);
+    const float cy = 13.0f;
+
+    /* Battery, at the far right. 15x8 shell + a 2x4 nub. */
+    float bx = 299.0f, by = cy - 4.0f;
+    Draw2D_Rect(bx, by, 0.6f, 15.0f, 1.0f, frameCol);
+    Draw2D_Rect(bx, by + 7.0f, 0.6f, 15.0f, 1.0f, frameCol);
+    Draw2D_Rect(bx, by, 0.6f, 1.0f, 8.0f, frameCol);
+    Draw2D_Rect(bx + 14.0f, by, 0.6f, 1.0f, 8.0f, frameCol);
+    Draw2D_Rect(bx + 15.0f, by + 2.0f, 0.6f, 2.0f, 4.0f, frameCol);
+    if (sBatteryKnown) {
+        int lvl = sBattLevel; if (lvl > 5) lvl = 5;
+        /* Interior is cols bx+1..bx+13 / rows by+1..by+6; inset the fill 1px on
+         * every side (max width 11, so a full gauge still shows a right margin). */
+        float fillW = (float)lvl * (11.0f / 5.0f);
+        uint32_t fc = sBattCharging      ? Draw2D_Color32(90, 210, 120, 255)
+                    : lvl <= 1           ? Draw2D_Color32(230, 80, 60, 255)
+                    : lvl == 2           ? Draw2D_Color32(235, 190, 70, 255)
+                                         : Draw2D_Color32(110, 205, 130, 255);
+        if (fillW > 0.0f) Draw2D_Rect(bx + 2.0f, by + 2.0f, 0.61f, fillW, 4.0f, fc);
+        if (sBattCharging) {
+            /* small bolt, dark so it reads on the light-green charging fill */
+            const uint32_t boltCol = Draw2D_Color32(15, 60, 30, 255);
+            Draw2D_Triangle(bx + 8.0f, by + 1.0f, boltCol, bx + 5.0f, by + 5.0f, boltCol,
+                             bx + 8.0f, by + 5.0f, boltCol, 0.63f);
+            Draw2D_Triangle(bx + 7.0f, by + 3.0f, boltCol, bx + 10.0f, by + 3.0f, boltCol,
+                             bx + 7.0f, by + 6.0f, boltCol, 0.63f);
+        }
+    } else {
+        Draw2D_Rect(bx + 5.0f, by + 3.0f, 0.61f, 4.0f, 2.0f, dimCol);
+    }
+
+    /* Wifi: three rising bars, lit up to the current strength (0..3). */
+    int wifi = PortUi_WifiStrength();          /* 0..3 */
+    float wx = bx - 16.0f;
+    for (int i = 0; i < 3; ++i) {
+        float h = 3.0f + (float)i * 2.0f;
+        /* Bottom-aligned to the battery shell's lower edge (by + 8 == cy + 4)
+         * so the whole cluster shares one baseline. */
+        Draw2D_Rect(wx + (float)i * 4.0f, cy + 4.0f - h, 0.6f, 2.0f, h,
+                          (i < wifi) ? frameCol : dimCol);
+    }
+
+    /* Clock, right edge just left of the wifi bars. */
+    time_t t = time(NULL);
+    struct tm lt;
+    char buf[8] = "--:--";
+    if (t != (time_t)-1 && PortUi_LocalTime(t, &lt))
+        snprintf(buf, sizeof(buf), "%02d:%02d", lt.tm_hour, lt.tm_min);
+    UiText(wx - 4.0f - 5.0f * 6.0f, cy - 3.0f, 1.0f, buf, textCol);
+}

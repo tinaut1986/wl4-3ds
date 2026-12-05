@@ -54,7 +54,7 @@ bool Video3dsInit(void)
 {
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE * 2))
         return false;
-    if (!C2D_Init(C2D_DEFAULT_MAX_OBJECTS))
+    if (!C2D_Init(4096 * 3))
         return false;
     C2D_Prepare();
     sTop = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);

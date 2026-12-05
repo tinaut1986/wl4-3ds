@@ -313,7 +313,7 @@ int main(void)
             Settings3dsSetFullView(!Settings3dsGet()->fullView);
             Os3dsLog("Full View %s", Settings3dsGet()->fullView ? "on" : "off");
         }
-        Bottom3dsInput(down, held);
+        Bottom3dsInput(down, &held);
         PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys(held) & KEYS_ALL));
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());

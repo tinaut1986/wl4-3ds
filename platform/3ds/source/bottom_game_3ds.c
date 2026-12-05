@@ -11,27 +11,36 @@
 
 static uint8_t Bits(const struct ItemCollection *c)
 {
-    return (uint8_t)(c->jewelPieceNW | c->jewelPieceNE << 1 | c->jewelPieceSW << 2 | c->jewelPieceSE << 3
-                     | c->cd << 4 | c->keyzer << 5);
+    return (uint8_t)((c->jewelPieceNW ? BG_NW : 0) | (c->jewelPieceNE ? BG_NE : 0) | (c->jewelPieceSW ? BG_SW : 0)
+                     | (c->jewelPieceSE ? BG_SE : 0) | (c->cd ? BG_CD : 0) | (c->keyzer ? BG_KEYZER : 0));
 }
 
 void BottomGameRead(struct BottomGame *out)
 {
-    unsigned i;
+    unsigned p, i;
 
     memset(out, 0, sizeof(*out));
     out->mainMode = gMainGameMode;
     out->subMode = gSubGameMode;
     out->inLevel = (gMainGameMode == GM_GAME_SCREEN || gMainGameMode == GM_PAUSE)
                    && gCurrentPassage < PASSAGE_SOUND_ROOM && gCurrentStageNumber <= STAGE_BOSS;
+    out->paused = gMainGameMode == GM_PAUSE;
     out->passage = gCurrentPassage < PASSAGE_SOUND_ROOM ? gCurrentPassage : 0;
     out->stage = gCurrentStageNumber <= STAGE_BOSS ? gCurrentStageNumber : 0;
-    out->pieces = (uint8_t)((gCollectedNWJewelPiece ? 1 : 0) | (gCollectedNEJewelPiece ? 2 : 0)
-                            | (gCollectedSWJewelPiece ? 4 : 0) | (gCollectedSEJewelPiece ? 8 : 0));
+    out->pieces = (uint8_t)((gCollectedNWJewelPiece ? BG_NW : 0) | (gCollectedNEJewelPiece ? BG_NE : 0)
+                            | (gCollectedSWJewelPiece ? BG_SW : 0) | (gCollectedSEJewelPiece ? BG_SE : 0));
     out->cd = gCollectedCD != 0;
     out->keyzer = gCollectedKeyzer != 0;
-    out->hearts = gHeartMeter.current;
+    out->hearts = gHeartMeter.current <= MAX_HEARTS ? gHeartMeter.current : MAX_HEARTS;
+    out->gauge = gHeartGauge.current <= 8 ? gHeartGauge.current : 8;
+    out->timer = gTimerState == 1 ? 1 : (gTimerState == 2 || gTimerState == 3) ? 2 : 0;
+    // The digits count down: [0] seconds, [1] tens of seconds, [2] minutes.
+    out->timerMin = (uint8_t)gStageTimerDigits[2];
+    out->timerSec = (uint8_t)(gStageTimerDigits[1] * 10 + gStageTimerDigits[0]);
+    out->difficulty = gDifficulty;
     out->coins = gStageScore;
-    for (i = 0; i < BOTTOM_GAME_STAGES; i++)
-        out->collection[i] = Bits(&gCurrentCollection[out->passage][i]);
+    out->totalScore = gTotalScore;
+    for (p = 0; p < BOTTOM_GAME_PASSAGES; p++)
+        for (i = 0; i < BOTTOM_GAME_STAGES; i++)
+            out->collection[p][i] = Bits(&gCurrentCollection[p][i]);
 }

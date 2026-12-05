@@ -5,20 +5,23 @@
 #include <stdint.h>
 
 // The bottom screen while the game runs (docs/PLAN.md P6.1), drawn by the GPU with citro2d in
-// the same frame as the top screen. Three tabs, chosen by touch:
-//   LEVEL    the level being played: its treasures (jewel pieces, CD, Keyzer), hearts and coins,
-//            and what the passage's other levels hold
+// the same frame as the top screen, in the look of the other ports (ui_kit_3ds.h). Four tabs in
+// an icon bar with the clock and battery, chosen by touch:
+//   STATUS   Wario: hearts, the heart gauge, coins, the escape timer; the level being played and
+//            the treasures found so far (jewel pieces, CD, Keyzer); score, difficulty, PAUSE
+//   MAP      the six passages as buttons; the chosen one's levels with what the save holds
 //   OPTIONS  Full View and the picture size, kept in settings.cfg (settings_3ds.h)
-//   DEBUG    what the text console showed: frames, fps, I/O traps, the renderer's and sound's
-//            counters, the FTP server, the last log lines
+//   DEBUG    fps, I/O traps, the renderer's and sound's counters, the FTP server, the last log
+//            lines, and a SCREENSHOT button
 // Before it starts (no ROM, a bad ROM) and on a crash, the text console has the screen.
 
 // After Video3dsInit: takes the bottom screen from the text console. False if it cannot (the
 // console then stays).
 bool Bottom3dsInit(void);
 bool Bottom3dsActive(void);
-// Main thread, once a frame: taps on the tabs and buttons.
-void Bottom3dsInput(uint32_t down, uint32_t held);
+// Main thread, once a frame: taps on the tabs and buttons. Adds the keys a button presses for
+// the game (PAUSE holds START for a few frames) to *held.
+void Bottom3dsInput(uint32_t down, uint32_t *held);
 // Main thread, once a second: the counters the DEBUG tab shows that main measures.
 void Bottom3dsSetRates(unsigned fps, unsigned long trapsPerFrame);
 // Main thread: a line of the log, for the DEBUG tab (Os3dsLog sends them here).
