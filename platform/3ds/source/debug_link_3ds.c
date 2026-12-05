@@ -44,7 +44,7 @@ static uintptr_t sPokeAddress;
 static uint8_t sPokeBytes[LINK_PEEK_MAX];
 static unsigned sPokeLength;
 static char sResult[LINK_RESULT_MAX];
-static volatile unsigned sFps;
+static volatile unsigned sFps, sGameMs, sVideoMs, sAudioMs;
 
 /* Injected buttons, written by the FTP thread, read by the main thread. */
 static volatile uint32_t sKeysMask;
@@ -174,9 +174,10 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
     if (!strcmp(verb, "STATE")) {
         const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
         const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
-        snprintf(reply, cap, "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u",
+        snprintf(reply, cap,
+                 "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u audio=%u",
                  PortFrameCount(), PortFrameSteps(), sFps, PortViewFullViewOption(), PortViewWidth(),
-                 PortViewHeight(), *main, *sub);
+                 PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sAudioMs);
         return true;
     }
     if (!strcmp(verb, "PEEK")) {
@@ -264,4 +265,11 @@ void DebugLink_Poll(uint32_t *held, uint32_t *down)
 void DebugLink_SetFps(unsigned fps)
 {
     sFps = fps;
+}
+
+void DebugLink_SetTimes(unsigned gameMs, unsigned videoMs, unsigned audioMs)
+{
+    sGameMs = gameMs;
+    sVideoMs = videoMs;
+    sAudioMs = audioMs;
 }

@@ -301,7 +301,7 @@ static void Watchdog(void *arg)
 int main(void)
 {
     char romPath[256];
-    u64 started, last;
+    u64 started, last, gameTicks, videoTicks, audioTicks;
     unsigned int lastFrames = 0;
     unsigned long lastTraps = 0;
     int running = 1;
@@ -311,6 +311,8 @@ int main(void)
     Thread watchdog;
 
     Os3dsInstallExceptionHandler();
+    // New 3DS: 804 MHz and the L2 cache (no effect on the original models).
+    osSetSpeedupEnable(true);
     gfxInitDefault();
     consoleInit(GFX_BOTTOM, &sConsole);
     sConsoleReady = 1;
@@ -384,8 +386,9 @@ int main(void)
     }
 
     started = last = osGetTime();
+    gameTicks = videoTicks = audioTicks = 0;
     while (running && aptMainLoop()) {
-        u64 now;
+        u64 now, t0, t1, t2, t3;
         u32 held, down;
 
         hidScanInput();
@@ -409,6 +412,7 @@ int main(void)
         Bottom3dsInput(down, &held);
         LogPath(ReadKeys(held));
         PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys(held) & KEYS_ALL));
+        t0 = svcGetSystemTick();
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
@@ -423,9 +427,15 @@ int main(void)
                 Os3dsLog("IWRAM trace written");
             }
         }
+        t1 = svcGetSystemTick();
         Video3dsRenderFrame();
+        t2 = svcGetSystemTick();
         Audio3dsFrame();
         PortSaveFrame();
+        t3 = svcGetSystemTick();
+        gameTicks += t1 - t0;
+        videoTicks += t2 - t1;
+        audioTicks += t3 - t2;
 
         now = osGetTime();
         if (now - last >= 1000) {
@@ -433,6 +443,10 @@ int main(void)
             unsigned long traps = Os3dsTrapCount() - lastTraps;
 #ifdef WL4_3DS_FTP
             DebugLink_SetFps(frames);
+            // Where each second went, in ms: game logic, video, audio and saves.
+            DebugLink_SetTimes((unsigned)(gameTicks / CPU_TICKS_PER_MSEC), (unsigned)(videoTicks / CPU_TICKS_PER_MSEC),
+                               (unsigned)(audioTicks / CPU_TICKS_PER_MSEC));
+            gameTicks = videoTicks = audioTicks = 0;
             // The console joins Wi-Fi a few seconds after an application starts: until the
             // server is up, try again every 3 seconds.
             if (!FtpServer_Running() && ++ftpRetry >= 3) {
