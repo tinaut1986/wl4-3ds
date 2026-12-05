@@ -47,8 +47,12 @@ static LightLock sLogLock = 1; // LightLock_Init's value
 static void LogToFile(const char *format, va_list args)
 {
     LightLock_Lock(&sLogLock);
-    if (sLog == NULL)
+    if (sLog == NULL) {
+        // The last run's log survives one start, for a run that froze the console.
+        remove(WL4_3DS_DATA_DIR "log-prev.txt");
+        rename(WL4_3DS_DATA_DIR "log.txt", WL4_3DS_DATA_DIR "log-prev.txt");
         sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
+    }
     if (sLog != NULL) {
         vfprintf(sLog, format, args);
         fputc('\n', sLog);
@@ -257,6 +261,43 @@ static void ConsoleStatus(unsigned int frames, unsigned long traps, unsigned lon
 
 #define TRACE_FRAMES 1800u
 
+// The watchdog: a thread above the main one (it preempts a game stuck in a loop on the same
+// core) that writes to log.txt where the game was when frames stop for 3 seconds. The HOME
+// menu stops frames too; the line is then harmless.
+static volatile bool sWatchdogRun = true;
+
+static void Watchdog(void *arg)
+{
+    unsigned lastFrames = 0, still = 0;
+    bool reported = false;
+
+    (void)arg;
+    while (sWatchdogRun) {
+        unsigned frames;
+
+        svcSleepThread(500000000LL);
+        frames = PortFrameCount();
+        if (frames != lastFrames) {
+            lastFrames = frames;
+            still = 0;
+            reported = false;
+            continue;
+        }
+        if (++still >= 6 && !reported && frames > 0) {
+            struct BottomGame game;
+            uint32_t pc, lr;
+
+            BottomGameRead(&game);
+            Os3dsLastTrap(&pc, &lr);
+            Os3dsLogQuiet("watchdog: no frame for 3 s at frame %u step %u, mode %d/%d room %u; "
+                          "last I/O at exe+%lX (lr exe+%lX)",
+                          frames, PortFrameSteps(), game.mainMode, game.subMode, game.room,
+                          (unsigned long)(pc - 0x00100000u), (unsigned long)(lr - 0x00100000u));
+            reported = true;
+        }
+    }
+}
+
 int main(void)
 {
     char romPath[256];
@@ -267,6 +308,7 @@ int main(void)
     int relaunch = 0;
     FILE *trace;
     unsigned ftpRetry = 0;
+    Thread watchdog;
 
     Os3dsInstallExceptionHandler();
     gfxInitDefault();
@@ -333,6 +375,12 @@ int main(void)
         mkdir(WL4_3DS_DATA_DIR "debug", 0777);
         trace = fopen(WL4_3DS_DATA_DIR "debug/iwram.bin", "wb");
         Os3dsLog("Tracing IWRAM for %u frames", (unsigned)TRACE_FRAMES);
+    }
+
+    {
+        s32 priority = 0x30;
+        svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+        watchdog = threadCreate(Watchdog, NULL, 16 * 1024, priority > 0x18 ? priority - 1 : 0x18, 0, false);
     }
 
     started = last = osGetTime();
@@ -406,6 +454,11 @@ int main(void)
         }
     }
 
+    sWatchdogRun = false;
+    if (watchdog) {
+        threadJoin(watchdog, U64_MAX);
+        threadFree(watchdog);
+    }
     if (PortSaveClose())
         Os3dsLog("The last save could not be written");
 #ifdef WL4_3DS_FTP

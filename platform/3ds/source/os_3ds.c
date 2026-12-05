@@ -227,6 +227,9 @@ static int ConditionPassed(uint32_t insn, uint32_t cpsr)
     }
 }
 
+// Where the game last touched the I/O registers (the watchdog reports it when the game hangs).
+static volatile uint32_t sLastTrapPc, sLastTrapLr;
+
 // Called by Os3dsExceptionEntry with the VFP registers saved. Returns to resume `regs`.
 void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
 {
@@ -251,6 +254,8 @@ void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
         }
         sRedirects++;
     }
+    sLastTrapPc = pc;
+    sLastTrapLr = regs->lr;
     Emulate(regs, pc, &access, target);
 }
 
@@ -402,6 +407,12 @@ int PortOsWriteFileAtomic(const char *path, const void *data, size_t size, char 
         return -1;
     }
     return 0;
+}
+
+void Os3dsLastTrap(uint32_t *pc, uint32_t *lr)
+{
+    *pc = sLastTrapPc;
+    *lr = sLastTrapLr;
 }
 
 unsigned long Os3dsTrapCount(void)
