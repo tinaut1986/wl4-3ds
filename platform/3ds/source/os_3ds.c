@@ -37,7 +37,13 @@ static uint32_t sRedirectLog[8][2];  // pc, address of the first untranslated ac
 static unsigned int sRedirectLogged;
 
 // The handler runs on its own stack, with the exception data the kernel writes there.
-static uint8_t sHandlerStack[0x10000] __attribute__((aligned(8)));
+// One handler stack per nesting level. Handling a trap can trap again: the I/O callbacks run
+// game code (PortIoAdvance calls the game's HBlank handler, which writes the registers), and the
+// kernel writes the new exception's registers at the top of the handler stack. On one shared
+// stack that overwrote the outer trap's registers, and it resumed with another's r4, r6...
+#define HANDLER_LEVELS 4
+static uint8_t sHandlerStack[HANDLER_LEVELS][0x8000] __attribute__((aligned(8)));
+static unsigned int sHandlerDepth;
 
 // Implemented in os_3ds_asm.s.
 void Os3dsExceptionEntry(ERRF_ExceptionInfo *excep, CpuRegisters *regs);
@@ -237,8 +243,29 @@ static int ConditionPassed(uint32_t insn, uint32_t cpsr)
 // Where the game last touched the I/O registers (the watchdog reports it when the game hangs).
 static volatile uint32_t sLastTrapPc, sLastTrapLr;
 
-// Called by Os3dsExceptionEntry with the VFP registers saved. Returns to resume `regs`.
+static void HandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs);
+
+static void SetHandlerStack(unsigned int level)
+{
+    u8 *tls = (u8 *)getThreadLocalStorage();
+
+    *(u32 *)(tls + 0x44) = (u32)(sHandlerStack[level] + sizeof(sHandlerStack[level]));
+}
+
+// Called by Os3dsExceptionEntry with the VFP registers saved, on sHandlerStack[sHandlerDepth].
+// Returns to resume `regs`. A trap while handling this one goes to the next level's stack.
 void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
+{
+    if (sHandlerDepth + 1 >= HANDLER_LEVELS)
+        Fatal(excep, regs);
+    sHandlerDepth++;
+    SetHandlerStack(sHandlerDepth);
+    HandleException(excep, regs);
+    sHandlerDepth--;
+    SetHandlerStack(sHandlerDepth);
+}
+
+static void HandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
 {
     struct ArmAccess access;
     uint32_t pc, host;
@@ -501,7 +528,7 @@ int PortOsMapTrappedRegion(uintptr_t address, size_t reserve, size_t size, uint8
 
 void Os3dsInstallExceptionHandler(void)
 {
-    threadOnException((ExceptionHandler)Os3dsExceptionEntry, sHandlerStack + sizeof(sHandlerStack),
+    threadOnException((ExceptionHandler)Os3dsExceptionEntry, sHandlerStack[0] + sizeof(sHandlerStack[0]),
                       WRITE_DATA_TO_HANDLER_STACK);
     PatchInit();
 }
@@ -632,7 +659,7 @@ unsigned int PortX86AccessSize(const uint8_t *code)
 
     memset(&regs, 0, sizeof(regs));
     regs.r[15] = (uint32_t)(uintptr_t)code;
-    if (ArmAccessDecode(*(const uint32_t *)code, &regs, &a))
+    if (ArmAccessDecode(Instruction(regs.r[15]), &regs, &a))  // a patched site holds a branch
         return 0;
     for (i = 0; i < a.count; i++)
         size += a.units[i].size;
