@@ -5,14 +5,17 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 ## Status
 
 - **Active release branch:** `release/v0.1.0`.
-- **Priority:** P0 (foundations, done) → P1 (memory model) → P2 (frontend skeleton boots to
-  the title screen on the console) → P3 (GPU renderer) → P4 (audio) → P5 (saves) → P6
-  (bottom screen and the ports' common tools).
-- **Waiting for the owner:** nothing on the console yet; the first CIA to try is P2's.
+- **Priority:** first console test of `feat/gpu-renderer` (boot, I/O trap, picture, sound) →
+  fix what it shows → P3.2 → P5.2 → P6.
+- **Waiting for the owner:** the first console test: the CIA from the last green
+  `Build 3DS` run of `feat/gpu-renderer` (Actions → the run → artifacts). What to look at:
+  `platform/3ds/README.md`, "What the bottom screen shows". Also: decide D6 (GPL).
 
 | Branch | Content | State |
 |---|---|---|
-| `release/v0.1.0` | P0, plus everything below as it is merged | working line |
+| `release/v0.1.0` | P0 | working line |
+| `feat/3ds-skeleton` | P1, P2 (memory model, I/O trap, frame loop, CI) | built by CI; not run on a console yet |
+| `feat/gpu-renderer` | P3.1, P4.1, P5.1 on top of `feat/3ds-skeleton` (stacked: it needs the skeleton) | built by CI; waits for the owner's first test |
 
 ## Decisions log
 
@@ -51,6 +54,28 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   (clang, Linux) and with a clang `--target=armv6k-none-eabihf` syntax pass over the game with
   `WL4_3DS` defined (32-bit pointers).
 
+- **D5 (2026-12-05) I/O registers by exception.** The PC port traps register accesses with page
+  protection and runs the hardware's side effects around them (DMA starts, IF acknowledgement,
+  scanline polling); game code reaches the registers through every kind of pointer, so that is
+  the only complete hook. The 3DS does the same with a user exception handler
+  (`threadOnException`): the register page is unmapped, the faulting ARM load/store is decoded
+  and emulated, and the game resumes. Game code is built as ARM so only ARM encodings need
+  decoding. Cost: one kernel round trip per register access; the bottom screen shows traps per
+  frame. If it is too slow, the hot sites (the per-frame register copies, the HBlank handlers)
+  become direct calls under `WL4_3DS`. The same handler redirects untranslated GBA addresses into
+  the block and logs them. **Not yet checked on hardware** that the kernel/Luma deliver data
+  aborts to the handler as expected; if not, the fallback is to make every `REG_`/DMA site a call.
+- **D6 (2026-12-05) License of the renderer (owner to confirm).** Minish Cap's renderer is
+  GPL-3.0-or-later (Project Picori). Using it makes the 3DS binary GPL-3.0-or-later; the
+  decompilation (MIT, lilDavid) allows that, and MZM and Minish Cap are GPL already. TsilaAllaoui's
+  additions to the decompilation carry no license at all, which is worth asking him about before
+  the first public release, whatever the renderer's license.
+- **D7 (2026-12-05) No 3DSX.** The game's data symbols are absolute (ROM at `0x08000000`, RAM in
+  the block), which the 3DSX's relocations cannot express. CIA only, as Minish Cap.
+- **Note on "no software fallback".** Minish Cap itself still draws a frame in software when its
+  GPU path cannot build it (atlas full, an unsupported case). Here such a frame keeps the last
+  picture and is counted (`failed` on the bottom screen); each one is a renderer bug to fix.
+
 ## Phases and tasks
 
 ### P0 Foundations
@@ -62,30 +87,31 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 ### P1 Memory model (D2)
 
-- [ ] **P1.1** `include/gba/gba_hw.h`: block layout, `GBA_HW()`, `GbaHostAddress()`.
+- [x] **P1.1** `include/gba/gba_hw.h`: block layout, `GBA_HW()`, `GbaHostAddress()`.
   Identity unless `WL4_3DS`. Accept: PC build unchanged; agbcc assembly unchanged.
-- [ ] **P1.2** Codemod: every constant GBA hardware/RAM address in `src/` and `include/` goes
+- [x] **P1.2** Codemod: every constant GBA hardware/RAM address in `src/` and `include/` goes
   through `GBA_HW()` (`tools/gba_hw_codemod.py`, re-runnable, idempotent). Accept: same as P1.1;
   the 32-bit ARM syntax pass reports no address constant left outside it.
-- [ ] **P1.3** `GP()`/`GP_SET()` and the DMA/BIOS paths translate with `GbaHostAddress()` on the
+- [x] **P1.3** `GP()`/`GP_SET()` and the DMA/BIOS paths translate with `GbaHostAddress()` on the
   3DS; `GbaPtrAddress_` works with 32-bit `uintptr_t`.
-- [ ] **P1.4** `gen_symbols.py --target 3ds` emits translated absolute symbols.
-- [ ] **P1.5** 3DS data-abort handler: logs PC, LR and the faulting address to
-  `sdmc:/3ds/Wario Land 4 3DS/crash.txt` and shows them on the bottom screen.
+- [x] **P1.4** Translated absolute symbols for the 3DS (`platform/3ds/tools/translate_symbols.py`
+  from `port/generated/gba_symbols.s` at build time, since regenerating needs the GBA ELF).
+- [x] **P1.5** 3DS data-abort handler (`os_3ds.c`): crash report to `crash.txt` and the bottom
+  screen; untranslated GBA accesses redirected and logged (D5).
 
 ### P2 Frontend skeleton (goal: title screen on the console)
 
-- [ ] **P2.1** `platform/3ds/Makefile` (devkitARM, libctru, citro3d/citro2d), CIA and 3DSX
+- [x] **P2.1** `platform/3ds/Makefile` (devkitARM, libctru, citro3d/citro2d), CIA (no 3DSX: D7)
   targets, title ID, app name "Wario Land 4 3DS", data folder `sdmc:/3ds/Wario Land 4 3DS/`.
-- [ ] **P2.2** `__system_allocateHeaps` override, ROM loading and MD5 check from the data folder.
-- [ ] **P2.3** Game thread (minicoro, as on the PC) and the frame loop at 59.73 Hz.
-- [ ] **P2.4** Input (`hidScanInput` → `KEYINPUT`), the PC port's IRQ/timer/DMA model.
-- [ ] **P2.5** CI: `build-3ds.yml` on pushes and PRs, `build-release.yml` on `vX.Y.Z` tags (as in
-  the other ports).
+- [x] **P2.2** `__system_allocateHeaps` override, ROM loading and MD5 check from the data folder.
+- [x] **P2.3** Game thread (minicoro, as on the PC) and the frame loop (paced by citro3d at 60 Hz; the GBA's 59.73 later).
+- [x] **P2.4** Input (`hidScanInput` → `KEYINPUT`), the PC port's IRQ/timer/DMA model.
+- [~] **P2.5** CI: `build-3ds.yml` on pushes and PRs (done). `build-release.yml` on `vX.Y.Z` tags,
+  as in the other ports: to do before the first release.
 
 ### P3 GPU renderer (D3)
 
-- [ ] **P3.1** Port Minish Cap's `port_ppu_gpu_3ds_model.c`/`port_ppu_gpu_3ds.c` and the presenter;
+- [x] **P3.1** Port Minish Cap's `port_ppu_gpu_3ds_model.c`/`port_ppu_gpu_3ds.c` and the presenter;
   feed it the per-scanline I/O the PC port's frame loop records at each HBlank.
 - [ ] **P3.2** Blending, brightness, windows, mosaic, affine: checked scene by scene (title,
   passage select, a level with water, a boss with rotation).
@@ -94,11 +120,12 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 ### P4 Audio
 
-- [ ] **P4.1** The PC port's C m4a mixer to NDSP, on the syscore (Old 3DS) as in Minish Cap.
+- [x] **P4.1** The PC port's sound hardware model to NDSP, 65536 Hz, one channel
+  (`audio_3ds.c`). Later, if the Old 3DS needs it: the mixing on the syscore, as Minish Cap.
 
 ### P5 Saves and states
 
-- [ ] **P5.1** SRAM to the data folder; the PC port's save format.
+- [x] **P5.1** SRAM to the data folder; the PC port's save format.
 - [ ] **P5.2** Save states (as MZM).
 
 ### P6 Bottom screen and tools

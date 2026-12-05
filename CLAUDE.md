@@ -35,7 +35,7 @@ Each fact lives in one place; keep that place current in the same change that al
 | `src/`, `include/`, `asm/`, `tools/` (most) | lilDavid's Wario Land 4 decompilation, continued by TsilaAllaoui | The game. All functions have C equivalents; the GBA build is not byte-identical to retail. |
 | `port/`, the `PORTABLE` changes in `src/`/`include/`, `CMakeLists.txt`, `AGENTS.md`, `*HANDOVER*.md`, `docs/PC_PORT_PLAN.md` | BioRhythmicStudios' native PC (Windows/Linux) port, branches `port` and `linux-port` | 64-bit native build of the game with `GBA_PTR`/`GP()` accessors, a C m4a engine, BIOS HLE, DMA/IRQ model, coroutine game thread. **`AGENTS.md` and the handover files are that project's rules, not ours**; they are kept as history and as documentation of the PC port. |
 | `platform/3ds/` | ours | The 3DS frontend: memory map, game thread, input, GPU renderer, NDSP audio, saves, bottom screen. |
-| `platform/3ds/source/ppu_gpu/` | ported from `zelda-tmc-3ds` (`platform/3ds/source/port_ppu_gpu_3ds*.c`, EstebanPdN's renderer, then ours) | Generic GBA PPU on the PICA200: affine, both windows, mosaic, per-scanline state. |
+| `platform/3ds/source/gpu/` | copied from `zelda-tmc-3ds` (`platform/3ds/source/port_ppu_gpu_3ds*.c`, EstebanPdN's renderer, continued there) | Generic GBA PPU on the PICA200: affine, both windows, mosaic, per-scanline state. **GPL-3.0-or-later** (see its README and PLAN D6). |
 
 ## The rules that do not bend
 

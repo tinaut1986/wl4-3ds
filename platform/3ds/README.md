@@ -1,0 +1,73 @@
+# Wario Land 4 3DS
+
+Native Nintendo 3DS port of *Wario Land 4*, built from the decompilation and BioRhythmicStudios'
+PC port. Plan and status: [`docs/PLAN.md`](../../docs/PLAN.md).
+
+## Installing and running
+
+1. Install `wl4-3ds.cia` with FBI. (There is no 3DSX: see the Makefile.)
+2. Put your own Wario Land 4 ROM, **USA/Europe** (`AWAE`, MD5
+   `5fe47355a33e3fabec2a1607af88a404`), in `sdmc:/3ds/Wario Land 4 3DS/` as `rom.gba` (any
+   `.gba` file in that folder is also found).
+3. For sound, the DSP firmware must be dumped to `sdmc:/3ds/dspfirm.cdc` (DSP1, or Luma's
+   "Dump DSP firmware").
+
+The game saves to `wl4.sav` in the same folder (32 KiB, mGBA's `.sav` format, so a save from
+an emulator can be copied in).
+
+## Controls
+
+| 3DS | GBA |
+|---|---|
+| A / X | A |
+| B / Y | B |
+| D-pad / Circle Pad | D-pad |
+| L, R, START, SELECT | the same |
+| SELECT + L | picture size: 1.5x or 1:1 |
+| START + SELECT + L + R | quit |
+
+## What the bottom screen shows (for testing)
+
+- `frame` / `steps`: frames run, and steps of the game's main loop.
+- `fps`, `I/O traps/frame`: every access the game makes to a GBA register goes through the
+  exception handler (see below), so this is the number to watch for speed.
+- `untranslated accesses`: GBA addresses the game reached without going through the port's
+  translation, with the first few `pc exe+OFFSET addr ADDRESS`. Each is a bug to fix at that
+  place in the source (`build/wl4-3ds.map` gives the function for the offset). The access was
+  still carried out correctly.
+- `DISPCNT`, `GPU drawn / failed / busy`, `unsupported`: the renderer. `failed` frames are frames
+  the GPU renderer could not express; the screen then keeps its last picture.
+- `sound`, `late frames`.
+
+`log.txt` in the data folder keeps the messages; a crash writes `crash.txt` there (registers,
+the faulting address, the instruction as `exe+OFFSET`) and shows it.
+
+## How it works
+
+- **Memory** (`source/mem_3ds.c`, `include/gba/gba_hw.h`): the ROM at its GBA address
+  `0x08000000`; EWRAM, IWRAM, palette, VRAM, OAM and SRAM in a block right after it; the game's
+  constant GBA addresses are translated at compile time (`GBA_HW()`), stored pointers and
+  register values at run time.
+- **I/O registers** (`source/os_3ds.c`, `source/arm_access.c`): the register page is left
+  unmapped. Each access faults; the handler decodes the ARM load/store, runs it against the PC
+  port's register model (`port/src/gba_io.c`: DMA, interrupts, timers, sound registers) and
+  resumes the game after it.
+- **The frame** (`port/src/frame.c`): the game runs on a coroutine until it waits for VBlank;
+  the display moves on line by line, running HBlank DMA and interrupts; `source/ppu_lines_3ds.c`
+  records the display registers of every line.
+- **Picture** (`source/video_3ds.c`, `source/gpu/`): Minish Cap's PICA200 GBA renderer draws the
+  frame on the GPU. No software renderer.
+- **Sound** (`source/audio_3ds.c`): the PC port's model of the GBA sound hardware, to NDSP.
+
+## Building
+
+With devkitPro (devkitARM, libctru, citro3d, citro2d): `make -C platform/3ds`. CI does the same
+in `devkitpro/devkitarm` (`.github/workflows/build-3ds.yml`); the CIA is in the run's artifacts.
+
+Without devkitARM (the cloud workspace), two type-checking passes with clang:
+
+```sh
+platform/3ds/tools/check_arm_syntax.sh            # the game, 32-bit ARM, WL4_3DS
+platform/3ds/tools/check_3ds_syntax.sh --fetch    # the frontend, with libctru/newlib headers
+cc -o /tmp/aat platform/3ds/tests/arm_access_test.c platform/3ds/source/arm_access.c && /tmp/aat
+```
