@@ -6,12 +6,15 @@
 #include "sprite_util.h"
 #include "voice_set.h"
 #include "wario.h"
+#ifdef PORTABLE
+#include "port/rumble_snapshot.h"
+#endif
 
 void SwitchSetCommonProperties(void)
 {
     struct PrimarySpriteData* sprite;
     u16 oldStatus;
-    register u16 status asm("r0");
+    register u16 status PIN("r0");
     u32 statusValue;
     u8 zero;
     u16 zero16;
@@ -24,7 +27,7 @@ void SwitchSetCommonProperties(void)
     status = statusValue;
     zero = 0;
     zero16 = 0;
-    asm volatile("" : "+r"(zero16));
+    ASM_BARRIER_VOLATILE(: "+r"(zero16));
     status |= oldStatus;
     ptr = (u8*)sprite;
     *(u16*)ptr = status;
@@ -64,7 +67,7 @@ void SwitchInit(void)
     sprite = &gCurrentSprite;
     sprite->warioCollision = 48;
     sprite->hitboxExtentUp = 168;
-    sprite->pOamData = sSwitchIdleOam;
+    GP_SET(sprite->pOamData, sSwitchIdleOam);
     sprite->pose = 16;
     SwitchSetCommonProperties();
 }
@@ -76,7 +79,7 @@ void SwitchInitPressed(void)
     sprite = &gCurrentSprite;
     sprite->warioCollision = 29;
     sprite->hitboxExtentUp = 176;
-    sprite->pOamData = sSwitchPressedOam;
+    GP_SET(sprite->pOamData, sSwitchPressedOam);
     sprite->pose = 48;
     SwitchSetCommonProperties();
     SpawnHighPriorityPrimarySprite(170, sprite->roomSlot, sprite->gfxSlot, sprite->yPosition, sprite->xPosition);
@@ -93,7 +96,7 @@ void EscapeSwitchInit(void)
     persistent[gCurrentRoom * MAX_SPRITE_SLOTS_PER_ROOM + sprite->roomSlot] = 17;
     sprite->warioCollision = 48;
     sprite->hitboxExtentUp = 168;
-    sprite->pOamData = sEscapeSwitchIdleOam;
+    GP_SET(sprite->pOamData, sEscapeSwitchIdleOam);
     sprite->pose = 111;
     sprite->work0 = 1;
     SwitchSetCommonProperties();
@@ -108,7 +111,7 @@ void EscapeSwitchWaitForWario(void)
         sprite = &gCurrentSprite;
         timer = --sprite->work0;
         if (timer == 0) {
-            sprite->pOamData = sEscapeSwitchWaitingOam;
+            GP_SET(sprite->pOamData, sEscapeSwitchWaitingOam);
             sprite->currentAnimationFrame = timer;
             sprite->animationTimer = timer;
             sprite->work0 = 130;
@@ -125,7 +128,7 @@ void EscapeSwitchReset(void)
     sprite = &gCurrentSprite;
     timer = --sprite->work0;
     if (timer == 0) {
-        sprite->pOamData = sSwitchIdleOam;
+        GP_SET(sprite->pOamData, sSwitchIdleOam);
         sprite->currentAnimationFrame = timer;
         sprite->animationTimer = timer;
         sprite->pose = 16;
@@ -145,11 +148,14 @@ void EscapeSwitchActivate(void)
     zero = 0;
     *persistentEntry = 33;
     sprite->warioCollision = 29;
-    sprite->pOamData = sEscapeSwitchPressedOam;
+    GP_SET(sprite->pOamData, sEscapeSwitchPressedOam);
     sprite->currentAnimationFrame = zero;
     sprite->animationTimer = zero;
     sprite->pose = 18;
     sprite->work0 = 13;
+#ifdef PORTABLE
+    PortRumbleImpact(PORT_RUMBLE_FROG);
+#endif
     gSwitchPressed = 1;
     gEscapeHBlankEffectState = 1;
     gSwitchStates[SWITCH_ESCAPE] = SWITCH_STATE_SWITCHING_ON;
@@ -183,9 +189,9 @@ void EscapeSwitchCountdown(void)
 {
     struct PrimarySpriteData* sprite;
     u8* timerPtr;
-    register u8 oldTimer asm("r0");
-    register u8 timer asm("r2");
-    register u32 shiftedTimer asm("r0");
+    register u8 oldTimer PIN("r0");
+    register u8 timer PIN("r2");
+    register u32 shiftedTimer PIN("r0");
     u32 checkedTimer;
 
     sprite = &gCurrentSprite;
@@ -201,7 +207,7 @@ void EscapeSwitchCountdown(void)
     shiftedTimer = timer << 24;
     checkedTimer = shiftedTimer >> 24;
     if (checkedTimer != 0) {
-        register u8 soundTimer asm("r0");
+        register u8 soundTimer PIN("r0");
 
         soundTimer = checkedTimer;
         if (soundTimer == 12) {
@@ -212,7 +218,7 @@ void EscapeSwitchCountdown(void)
         u8 resetTimer;
         u8* storePtr;
 
-        sprite->pOamData = sEscapeSwitchActiveOam;
+        GP_SET(sprite->pOamData, sEscapeSwitchActiveOam);
         sprite->currentAnimationFrame = checkedTimer;
         sprite->animationTimer = checkedTimer;
         sprite->pose = 24;
@@ -231,7 +237,7 @@ void SwitchReleaseDelay(void)
     sprite = &gCurrentSprite;
     timer = --sprite->work0;
     if (timer == 0) {
-        sprite->pOamData = sSwitchReleasedOam;
+        GP_SET(sprite->pOamData, sSwitchReleasedOam);
         sprite->currentAnimationFrame = timer;
         sprite->animationTimer = timer;
         sprite->pose = 20;
@@ -264,7 +270,7 @@ void SwitchRespawnDelay(void)
         *hitboxPtr = 176;
         oam = sSwitchPressedOam;
         work = sprite;
-        work->pOamData = oam;
+        GP_SET(work->pOamData, oam);
         work->currentAnimationFrame = timer;
         work->animationTimer = timer;
         work->pose = 48;
@@ -290,7 +296,7 @@ void SwitchUpdateActivationEffects(void)
     switch (gCurrentSprite.work0) {
         case 33:
             SpawnSecondarySprite(gCurrentSprite.yPosition - 30, gCurrentSprite.xPosition, SSPRITE_06);
-            gCurrentSprite.pOamData = sSwitchEffectActiveOam;
+            GP_SET(gCurrentSprite.pOamData, sSwitchEffectActiveOam);
             gCurrentSprite.currentAnimationFrame = 0;
             gCurrentSprite.animationTimer = 0;
             break;
@@ -327,10 +333,10 @@ void SwitchUpdateActivationEffects(void)
 
 void SwitchEffectInit(void)
 {
-    register struct PrimarySpriteData* sprite asm("ip");
+    register struct PrimarySpriteData* sprite PIN("ip");
     u16 oldStatus;
-    register u16 status asm("r0");
-    register u32 statusBits asm("r2");
+    register u16 status PIN("r0");
+    register u32 statusBits PIN("r2");
     u8 zero;
     u16 zero16;
     u8 value16;
@@ -345,7 +351,7 @@ void SwitchEffectInit(void)
     status = statusBits;
     zero = 0;
     zero16 = 0;
-    asm volatile("" : "+r"(zero16));
+    ASM_BARRIER_VOLATILE(: "+r"(zero16));
     status |= oldStatus;
     status &= 0xFFFB;
     drawPtr = (u8*)sprite;
@@ -370,7 +376,7 @@ void SwitchEffectInit(void)
     *(volatile u8 *)ptr = value4;
     oam = sSwitchEffectIdleOam;
     drawPtr = (u8*)sprite;
-    *(const struct AnimationFrame**)(drawPtr + 4) = oam;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(drawPtr + 4), oam);
     drawPtr[22] = zero;
     *(u16*)(drawPtr + 20) = zero16;
     drawPtr[30] = zero;

@@ -7,9 +7,9 @@
 
 void InitBallLightningSpawner(void)
 {
-    register struct PrimarySpriteData* sprite asm("ip");
+    register struct PrimarySpriteData* sprite PIN("ip");
     u16 oldStatus;
-    register u16 status asm("r0");
+    register u16 status PIN("r0");
     u8 zero;
     u16 zero16;
     u8* ptr;
@@ -22,7 +22,7 @@ void InitBallLightningSpawner(void)
     status = 0x40C;
     /* Preserve the target's early zero values in r2 and r3. */
     zero = 0;
-    asm volatile("" : "+r"(zero));
+    ASM_BARRIER_VOLATILE(: "+r"(zero));
     zero16 = 0;
     status |= oldStatus;
     postSprite = sprite;
@@ -45,7 +45,7 @@ void InitBallLightningSpawner(void)
     *(volatile u8 *)ptr = one;
     oam = sBallLightningSpawnerOam;
     postSprite = sprite;
-    postSprite->pOamData = oam;
+    GP_SET(postSprite->pOamData, oam);
     postSprite->currentAnimationFrame = zero;
     postSprite->animationTimer = zero16;
     postSprite->pose = 16;
@@ -76,7 +76,7 @@ void InitBallLightningBolt(void)
 {
     struct PrimarySpriteData* sprite;
     u16 oldStatus;
-    register u16 status asm("r0");
+    register u16 status PIN("r0");
     u8 zero;
     u16 zero16;
     u8* ptr;
@@ -91,7 +91,7 @@ void InitBallLightningBolt(void)
     status = 0x420;
     /* Preserve the target's early zero values in r3 and r4. */
     zero = 0;
-    asm volatile("" : "+r"(zero));
+    ASM_BARRIER_VOLATILE(: "+r"(zero));
     zero16 = 0;
     status |= oldStatus;
     status &= 0xFFFB;
@@ -113,7 +113,7 @@ void InitBallLightningBolt(void)
     *ptr = value20;
     oam = sBallLightningBoltIdleOam;
     postSprite = sprite;
-    postSprite->pOamData = oam;
+    GP_SET(postSprite->pOamData, oam);
     postSprite->currentAnimationFrame = zero;
     postSprite->animationTimer = zero16;
     postSprite->warioCollision = 9;
@@ -143,9 +143,9 @@ void BallLightningBoltWaitToFall(void)
         sprite->currentAnimationFrame = 0;
         sprite->animationTimer = 0;
         if (sprite->status & SPRITE_STATUS_FACING_RIGHT)
-            sprite->pOamData = sBallLightningBoltFallingRightOam;
+            GP_SET(sprite->pOamData, sBallLightningBoltFallingRightOam);
         else
-            sprite->pOamData = sBallLightningBoltFallingLeftOam;
+            GP_SET(sprite->pOamData, sBallLightningBoltFallingLeftOam);
     }
 }
 
@@ -180,7 +180,7 @@ void BallLightningBoltFall(void)
     if (gBackgroundCollisionData.waterType == 1)
     {
         u16 oldStatus;
-        register u16 status asm("r0");
+        register u16 status PIN("r0");
         u16 underwater;
 
         oldStatus = sprite->status;
@@ -209,7 +209,7 @@ void BallLightningBoltFall(void)
         const s16* table;
         u32 movement;
         s32 signedMovement;
-        register u32 value asm("r0");
+        register u32 value PIN("r0");
 
         /* Preserve the target's immediate-first construction of the work pointer. */
         workPtr = (u8 *)42;
@@ -246,7 +246,7 @@ void BallLightningBoltFall(void)
 
 void StartBallLightningBoltDisappearing(void)
 {
-    gCurrentSprite.pOamData = sBallLightningBoltDisappearingOam;
+    GP_SET(gCurrentSprite.pOamData, sBallLightningBoltDisappearingOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 50;
@@ -281,13 +281,13 @@ void BallLightningBoltDisappearing(void)
 
 void InitBallLightningTrail(void)
 {
-    register struct PrimarySpriteData* sprite asm("ip");
+    register struct PrimarySpriteData* sprite PIN("ip");
     u16 oldStatus;
-    register u16 status asm("r0");
+    register u16 status PIN("r0");
     u8 zero;
     u16 zero16;
     u8* drawPtr;
-    register u8 value10 asm("r0");
+    register u8 value10 PIN("r0");
     u8* hitboxPtr;
     u8 value4;
     const struct AnimationFrame* oam;
@@ -298,7 +298,7 @@ void InitBallLightningTrail(void)
     status = 0x400;
     /* Preserve the target's early zero values in r2 and r3. */
     zero = 0;
-    asm volatile("" : "+r"(zero));
+    ASM_BARRIER_VOLATILE(: "+r"(zero));
     zero16 = 0;
     status |= oldStatus;
     status &= 0xFFFB;
@@ -322,7 +322,7 @@ void InitBallLightningTrail(void)
     *(volatile u8 *)hitboxPtr = value4;
     oam = sBallLightningTrailOam;
     postSprite = sprite;
-    postSprite->pOamData = oam;
+    GP_SET(postSprite->pOamData, oam);
     postSprite->currentAnimationFrame = zero;
     postSprite->animationTimer = zero16;
     postSprite->warioCollision = 9;
@@ -335,7 +335,7 @@ void InitBallLightningTrail(void)
     }
     {
         u8 pose;
-        register struct PrimarySpriteData* finalSprite asm("r2");
+        register struct PrimarySpriteData* finalSprite PIN("r2");
         pose = 16;
         finalSprite = sprite;
         finalSprite->pose = pose;
@@ -349,7 +349,7 @@ void BallLightningTrailMove(void)
     struct PrimarySpriteData* initialSprite;
     struct PrimarySpriteData* sprite;
     u8* timerPtr;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     initialSprite = &gCurrentSprite;
     timerPtr = &initialSprite->work0;
@@ -364,7 +364,7 @@ void BallLightningTrailMove(void)
         u8* savedWorkPtr;
         u32 index;
         const s16* table;
-        register u32 movement asm("r5");
+        register u32 movement PIN("r5");
         s32 signedMovement;
 
         /* Preserve the target's immediate-first construction of the work pointer. */

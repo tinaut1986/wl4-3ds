@@ -8,7 +8,7 @@ void YetiInit(void)
 {
     struct PrimarySpriteData *sprite;
     u32 status;
-    register u32 heavy asm("r3");
+    register u32 heavy PIN("r3");
     u8 zero8;
     u16 zero16;
     u32 stateOrPriority;
@@ -18,7 +18,7 @@ void YetiInit(void)
     heavy = SPRITE_STATUS_HEAVY;
     zero8 = 0;
     zero16 = 0;
-    asm("" : "+r"(sprite), "+r"(status), "+r"(heavy), "+r"(zero8), "+r"(zero16));
+    ASM_BARRIER(: "+r"(sprite), "+r"(status), "+r"(heavy), "+r"(zero8), "+r"(zero16));
     status |= heavy;
     sprite->status = status;
     sprite->warioCollision = 1;
@@ -34,7 +34,7 @@ void YetiInit(void)
 
         oam = sYetiIdleOam;
         stateOrPriority = (u32)sprite;
-        ((struct PrimarySpriteData *)stateOrPriority)->pOamData = oam;
+        GP_SET(((struct PrimarySpriteData *)stateOrPriority)->pOamData, oam);
         ((struct PrimarySpriteData *)stateOrPriority)->currentAnimationFrame = zero8;
         ((struct PrimarySpriteData *)stateOrPriority)->animationTimer = zero16;
         ((struct PrimarySpriteData *)stateOrPriority)->pose = SPOSE_IDLE;
@@ -54,7 +54,7 @@ void YetiInit(void)
 
 void YetiIdleInit(void)
 {
-    gCurrentSprite.pOamData = sYetiIdleOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiIdleOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_IDLE;
@@ -140,7 +140,7 @@ void YetiIdle(void)
 
 void YetiTurnInit(void)
 {
-    gCurrentSprite.pOamData = sYetiTurningOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiTurningOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_12;
@@ -161,7 +161,7 @@ void YetiTurn(void)
     }
     if (gCurrentSprite.pose == SPOSE_12) {
         gCurrentSprite.status ^= SPRITE_STATUS_FACING_RIGHT;
-        gCurrentSprite.pOamData = sYetiTurningAroundOam;
+        GP_SET(gCurrentSprite.pOamData, sYetiTurningAroundOam);
         gCurrentSprite.currentAnimationFrame = 0;
         gCurrentSprite.animationTimer = 0;
         gCurrentSprite.pose = SPOSE_14;
@@ -173,7 +173,7 @@ void YetiTurn(void)
 
 void YetiStunnedInit(void)
 {
-    gCurrentSprite.pOamData = sYetiStunnedOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiStunnedOam);
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.work0 = 4;
@@ -198,7 +198,7 @@ void YetiPose35Init(void)
 
 void YetiAttackInit(void)
 {
-    gCurrentSprite.pOamData = sYetiAttackOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiAttackOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_6F;
@@ -207,8 +207,8 @@ void YetiAttackInit(void)
 
 void YetiAttack(void)
 {
-    register int shifted asm("r0");
-    register int timer asm("r1");
+    register int shifted PIN("r0");
+    register int timer PIN("r1");
     u8 *work0;
     struct PrimarySpriteData *sprite;
 
@@ -245,10 +245,10 @@ void YetiAttackRecoverInit(void)
     u8 zero8;
     u16 zero16;
 
-    gCurrentSprite.pOamData = sYetiAttackRecoverOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiAttackRecoverOam);
     zero8 = 0;
     zero16 = 0;
-    asm("" : "+r"(zero8), "+r"(zero16));
+    ASM_BARRIER(: "+r"(zero8), "+r"(zero16));
     gCurrentSprite.animationTimer = zero16;
     gCurrentSprite.currentAnimationFrame = zero8;
     gCurrentSprite.pose = SPOSE_71;
@@ -285,7 +285,7 @@ void YetiAttackRecover(void)
 
 void YetiRecoverInit(void)
 {
-    gCurrentSprite.pOamData = sYetiRecoveringOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiRecoveringOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_18;
@@ -294,7 +294,7 @@ void YetiRecoverInit(void)
 
 void YetiFallingInit(void)
 {
-    gCurrentSprite.pOamData = sYetiFallingOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiFallingOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_1C;
@@ -305,7 +305,7 @@ void YetiStunnedFallingInit(void)
 {
     u8 zero8;
 
-    gCurrentSprite.pOamData = sYetiStunnedOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiStunnedOam);
     gCurrentSprite.currentAnimationFrame = 0;
     zero8 = 0;
     gCurrentSprite.animationTimer = 0;
@@ -317,14 +317,14 @@ void YetiStunnedFallingInit(void)
 void YetiTackledInit(void)
 {
     struct PrimarySpriteData *sprite;
-    register u8 zero asm("r4");
+    register u8 zero PIN("r4");
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sYetiTackledOrDefeatedOam;
+    GP_SET(sprite->pOamData, sYetiTackledOrDefeatedOam);
     sprite->currentAnimationFrame = 0;
     zero = 0;
     sprite->animationTimer = 0;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     sprite->health = zero;
     sprite->work2 = 4;
     {
@@ -337,7 +337,7 @@ void YetiTackledInit(void)
     SpawnEnemyScoreDrop(sprite->globalID, sprite->yPosition, sprite->xPosition, 5);
     SpawnSecondarySprite(sprite->yPosition - 32, sprite->xPosition, 6);
     {
-        register u16 oldStatus asm("r1");
+        register u16 oldStatus PIN("r1");
         u16 newStatus;
         u16 deadBit;
 
@@ -369,7 +369,7 @@ void YetiDefeatedInit(void)
     u8 zero;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sYetiTackledOrDefeatedOam;
+    GP_SET(sprite->pOamData, sYetiTackledOrDefeatedOam);
     sprite->currentAnimationFrame = 0;
     zero = 0;
     sprite->animationTimer = 0;
@@ -403,7 +403,7 @@ void YetiDefeatedLeftInit(void)
 
 void YetiPushedInit(void)
 {
-    gCurrentSprite.pOamData = sYetiPushedOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiPushedOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work0 = 30;
@@ -425,7 +425,7 @@ void YetiPushedLeftInit(void)
 
 void YetiPose2BOr2DInit(void)
 {
-    gCurrentSprite.pOamData = sYetiStunnedOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiStunnedOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work1 = 0;
@@ -447,7 +447,7 @@ void YetiPose2DInit(void)
 void YetiCrushed(void)
 {
     struct PrimarySpriteData *sprite;
-    register u8 *current asm("r1");
+    register u8 *current PIN("r1");
 
     {
         u32 collision;
@@ -456,9 +456,9 @@ void YetiCrushed(void)
         collision = ((struct PrimarySpriteData *)current)->warioCollision;
         sprite = (struct PrimarySpriteData *)current;
         if (collision == 5) {
-            sprite->pOamData = sYetiCrushedWhileStunnedOam;
+            GP_SET(sprite->pOamData, sYetiCrushedWhileStunnedOam);
         } else {
-            sprite->pOamData = sYetiCrushedOam;
+            GP_SET(sprite->pOamData, sYetiCrushedOam);
             current = (u8 *)sprite;
         }
     }
@@ -473,7 +473,7 @@ void YetiCrushed(void)
     }
     sprite->pose = SPOSE_CRUSHED_OR_COLLECTED;
     {
-        register u16 oldStatus asm("r1");
+        register u16 oldStatus PIN("r1");
         u16 newStatus;
         u16 deadBit;
 
@@ -505,10 +505,10 @@ void YetiStunnedWithoutTimerInit(void)
     u16 zero16;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sYetiStunnedOam;
+    GP_SET(sprite->pOamData, sYetiStunnedOam);
     zero8 = 0;
     zero16 = 0;
-    asm("" : "+r"(zero8), "+r"(zero16));
+    ASM_BARRIER(: "+r"(zero8), "+r"(zero16));
     sprite->animationTimer = zero16;
     sprite->currentAnimationFrame = zero8;
     sprite->work2 = 6;
@@ -530,7 +530,7 @@ void YetiPose49Init(void)
 
 void YetiAirborneInit(void)
 {
-    gCurrentSprite.pOamData = sYetiAirborneOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiAirborneOam);
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.pose = SPOSE_4C;
@@ -582,7 +582,7 @@ void YetiAirborne(void)
 
 void YetiHeldInit(void)
 {
-    gCurrentSprite.pOamData = sYetiStunnedOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiStunnedOam);
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.currentAnimationFrame = 0;
 }
@@ -602,7 +602,7 @@ void YetiLiftedLeftInit(void)
 void YetiCarriedInit(void)
 {
     gCurrentSprite.disableWarioCollisionTimer = 1;
-    gCurrentSprite.pOamData = sYetiStunnedOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiStunnedOam);
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.currentAnimationFrame = 0;
 }
@@ -629,13 +629,13 @@ void YetiSnowballInit(void)
     sprite = &gCurrentSprite;
     {
         u16 originalStatus;
-        register u16 status asm("r0");
+        register u16 status PIN("r0");
 
         originalStatus = sprite->status;
         status = SPRITE_STATUS_IGNORE_SPRITE_COLLISION;
         zero8 = 0;
         zero16 = 0;
-        asm("" : "+r"(sprite), "+r"(originalStatus), "+r"(status), "+r"(zero8), "+r"(zero16));
+        ASM_BARRIER(: "+r"(sprite), "+r"(originalStatus), "+r"(status), "+r"(zero8), "+r"(zero16));
         status |= originalStatus;
         status &= ~SPRITE_STATUS_HIDDEN;
         fieldPointer = (u8 *)sprite;
@@ -664,7 +664,7 @@ void YetiSnowballInit(void)
 
             oam = sYetiSnowballOam;
             fieldPointer = (u8 *)sprite;
-            ((struct PrimarySpriteData *)fieldPointer)->pOamData = oam;
+            GP_SET(((struct PrimarySpriteData *)fieldPointer)->pOamData, oam);
         }
         ((struct PrimarySpriteData *)fieldPointer)->currentAnimationFrame = zero8;
         ((struct PrimarySpriteData *)fieldPointer)->animationTimer = zero16;
@@ -681,7 +681,7 @@ void YetiSnowballMove(void)
     u8 *timerPointer;
     u32 timer;
     struct PrimarySpriteData *sprite;
-    register struct PrimarySpriteData *current asm("r4");
+    register struct PrimarySpriteData *current PIN("r4");
 
     loaded = &gCurrentSprite;
     timerPointer = &loaded->work0;
@@ -694,7 +694,7 @@ void YetiSnowballMove(void)
         *timerPointer = nextTimer;
         timer = (u8)nextTimer;
         if (timer == 0) {
-            sprite->pOamData = sYetiSnowballMovingOam;
+            GP_SET(sprite->pOamData, sYetiSnowballMovingOam);
             sprite->currentAnimationFrame = timer;
             sprite->animationTimer = timer;
         }
@@ -714,7 +714,7 @@ void YetiSnowballMove(void)
 void YetiSnowballDisappearInit(void)
 {
     gCurrentSprite.disableWarioCollisionTimer = 1;
-    gCurrentSprite.pOamData = sYetiSnowballDisappearOam;
+    GP_SET(gCurrentSprite.pOamData, sYetiSnowballDisappearOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_CRUSHED_OR_COLLECTED;

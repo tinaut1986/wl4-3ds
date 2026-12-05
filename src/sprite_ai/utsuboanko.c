@@ -24,7 +24,7 @@ void InitUtsuboanko(void)
 
 void UtsuboankoIdleInit(void)
 {
-    gCurrentSprite.pOamData = sUtsuboankoIdleOam;
+    GP_SET(gCurrentSprite.pOamData, sUtsuboankoIdleOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_IDLE;
@@ -37,7 +37,7 @@ void UtsuboankoIdle(void)
     if (gCurrentSprite.work0 != 0) {
         gCurrentSprite.work0--;
     } else if (SpriteUtilCheckWarioNearbyLeftRight(140, 256)) {
-        gCurrentSprite.pOamData = sUtsuboankoEmergingOam;
+        GP_SET(gCurrentSprite.pOamData, sUtsuboankoEmergingOam);
         gCurrentSprite.currentAnimationFrame = 0;
         gCurrentSprite.animationTimer = 0;
         gCurrentSprite.pose = SPOSE_12;
@@ -49,7 +49,7 @@ void UtsuboankoEmerge(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timerPointer;
-    register s32 nextTimer asm("r2");
+    register s32 nextTimer PIN("r2");
     u8 timer;
 
     sprite = &gCurrentSprite;
@@ -60,18 +60,18 @@ void UtsuboankoEmerge(void)
         address += (u32) sprite;
         timerPointer = (u8 *) address;
         {
-            register int oldTimer asm("r0");
+            register int oldTimer PIN("r0");
             oldTimer = *(u8 *) address;
             nextTimer = oldTimer - 1;
             *timerPointer = nextTimer;
         }
     }
     {
-        register u32 shiftedTimer asm("r0");
+        register u32 shiftedTimer PIN("r0");
 
         shiftedTimer = nextTimer << 24;
         /* Keep the byte truncation in r0 before agbcc moves the timer to r1. */
-        asm("" : "+r" (shiftedTimer));
+        ASM_BARRIER(: "+r" (shiftedTimer));
         timer = shiftedTimer >> 24;
     }
     if (timer != 0) {
@@ -84,7 +84,7 @@ void UtsuboankoEmerge(void)
             sprite->warioCollision = UTSUBOANKO_COLLISION_EMERGING;
         }
     } else {
-        sprite->pOamData = sUtsuboankoRetreatingOam;
+        GP_SET(sprite->pOamData, sUtsuboankoRetreatingOam);
         sprite->currentAnimationFrame = timer;
         sprite->animationTimer = timer;
         sprite->pose = SPOSE_14;
@@ -100,9 +100,9 @@ void UtsuboankoRetreat(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timerPointer;
-    register int oldTimer asm("r0");
-    register int nextTimer asm("r1");
-    register u32 shiftedTimer asm("r0");
+    register int oldTimer PIN("r0");
+    register int nextTimer PIN("r1");
+    register u32 shiftedTimer PIN("r0");
 
     sprite = &gCurrentSprite;
     timerPointer = &sprite->work0;
@@ -124,7 +124,7 @@ void UtsuboankoRetreat(void)
 
 void UtsuboankoHideInit(void)
 {
-    gCurrentSprite.pOamData = sUtsuboankoHidingOam;
+    GP_SET(gCurrentSprite.pOamData, sUtsuboankoHidingOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_6D;

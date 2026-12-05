@@ -2,7 +2,9 @@
 #include "fixed_point.h"
 #include "gba.h"
 #include "gba/m4a.h"
+#include "demo.h"
 #include "global_data.h"
+#include "interrupt_callbacks.h"
 #include "interrupts.h"
 #include "main.h"
 #include "oam.h"
@@ -253,6 +255,8 @@ void UpdateEndingCutsceneParticlePositions(void);
 void InitializeEndingCutscene(void);
 u16* BuildCutsceneBackgroundAffineMatrix(u16* destination, s32 angle, s32 scaleX, s32 scaleY, s32 centerX, s32 centerY);
 void WaitForVBlankInterrupt(void);
+// minigame_transition.h declares WaitForVBlankInterrupt differently, so it is not included.
+void SubGameClearGraphicsMemory(void);
 u16* AppendCutsceneOamTemplate(const u16* source, u16* destination, s32 xOffset, s32 yOffset);
 void FinalizeCutsceneOamBuffer(u16* destination);
 void ResetCutsceneBackgroundRegisters(void);
@@ -571,7 +575,7 @@ void UpdateCutsceneSequence150(s32 frame)
 
     {
         u16* buffer;
-        register u16* destination asm("r1");
+        register u16* destination PIN("r1");
         buffer = gOamBuffer;
         destination = AppendCutsceneOamTemplate(oamFrame, buffer, 120, 80);
         FinalizeCutsceneOamBuffer(destination);
@@ -704,10 +708,10 @@ void LoadCutsceneBackgroundVariant(u32 variant)
     u16* destination;
 
     index = variant & 3;
-    DecodeCutsceneTileRuns(sUnk_878E790[index], (u16*)0x06008000);
+    DecodeCutsceneTileRuns(GP(sUnk_878E790[index]), (u16*)0x06008000);
     CopyCutsceneTilemapRect(sUnk_8288E6C + index * 8, (u16*)0x0600934E, 2, 4, 32);
     CopyCutsceneTilemapRect(sUnk_8288EAC + index * 36, (u16*)0x06009220, 4, 9, 32);
-    DecodeCutsceneTileRuns(sUnk_878E780[index], (u16*)0x06009000);
+    DecodeCutsceneTileRuns(GP(sUnk_878E780[index]), (u16*)0x06009000);
     value = sUnk_878E6CC[index];
     destination = (u16*)0x06009C7E;
     for (i = 23; i >= 0; i--) {
@@ -758,7 +762,7 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
             u32* timerPointer;
             u32* timerPointerWork;
             vu16* bg2Vertical;
-            register u32 work asm("r0");
+            register u32 work PIN("r0");
 
             eventTimer = gUnk_3002C64;
             switch (eventTimer) {
@@ -999,7 +1003,7 @@ void UpdateLayeredBackgroundTransition(s32 inputFrame)
                 u32 dmaValue;
                 dma = (vu32*)0x040000D4;
                 dma[0] = new_var;
-                asm("" : "=r"(dmaValue) : "0"((u32)0x05000020));
+                ASM_BARRIER(: "=r"(dmaValue) : "0"((u32)0x05000020));
                 dma[1] = dmaValue;
                 dmaValue = 0x84000008;
                 dma[2] = dmaValue;
@@ -1054,7 +1058,7 @@ void UpdateLayeredBackgroundTransition(s32 inputFrame)
                 count = 0;
             }
             {
-                register s32 signedMax asm("r2");
+                register s32 signedMax PIN("r2");
                 s32 roundedMax;
                 signedMax = gCutsceneBackgroundHorizontalOffset;
                 roundedMax = signedMax;
@@ -1086,7 +1090,10 @@ void UpdateLayeredBackgroundTransition(s32 inputFrame)
                 }
             } else {
                 s32 elseOffset;
-                asm("" : "=r"(elseOffset));
+                ASM_BARRIER(: "=r"(elseOffset));
+#ifdef PORTABLE
+                elseOffset = gCutsceneBackgroundHorizontalOffset;  // still in r2 on the GBA
+#endif
                 destination = AppendCutsceneOamTemplate((u16*)oam, destination, (-elseOffset) + 128, wave + 64);
             }
             FinalizeCutsceneOamBuffer(destination);
@@ -1175,23 +1182,23 @@ void UpdateLayeredSpriteCutsceneSequence(s32 inputFrame)
             gUnk_3002C9A = 144;
             {
                 vu16* offsetPointer;
-                register s32 negativeOffset asm("r3");
-                register s32 offsetValue asm("r0");
+                register s32 negativeOffset PIN("r3");
+                register s32 offsetValue PIN("r0");
                 offsetPointer = &gUnk_3002C44;
                 negativeOffset = 8;
                 negativeOffset = -negativeOffset;
-                asm("" : "+r"(negativeOffset));
+                ASM_BARRIER(: "+r"(negativeOffset));
                 offsetValue = negativeOffset;
                 *offsetPointer = offsetValue;
             }
             InitCutsceneDarkenBlendFromBlack(52);
             {
                 vu16* displayPointer;
-                register s32 displayValue asm("r4");
-                register s32 storedDisplayValue asm("r0");
+                register s32 displayValue PIN("r4");
+                register s32 storedDisplayValue PIN("r0");
                 displayPointer = (volatile u16*)0x04000000;
                 displayValue = 0x1404;
-                asm("" : "+r"(displayPointer), "+r"(displayValue));
+                ASM_BARRIER(: "+r"(displayPointer), "+r"(displayValue));
                 storedDisplayValue = displayValue;
                 *displayPointer = storedDisplayValue;
             }
@@ -1553,7 +1560,7 @@ void func_8005500(s32 frame)
             if ((frame & 7) == 7) {
                 s16* verticalPointer;
                 u32 unsignedVertical;
-                register s32 workValue asm("r0");
+                register s32 workValue PIN("r0");
                 u32 zero;
 
                 verticalPointer = &gCutsceneBackgroundVerticalOffset;
@@ -1568,10 +1575,10 @@ void func_8005500(s32 frame)
                     *verticalPointer = workValue;
                     *bg3Horizontal = workValue;
                 } else {
-                    register s32 negativeValue asm("r1");
+                    register s32 negativeValue PIN("r1");
 
                     negativeValue = -144;
-                    asm("" : : "r"(negativeValue));
+                    ASM_BARRIER(: : "r"(negativeValue));
                     workValue = negativeValue;
                     *verticalPointer = workValue;
                     gUnk_3002C60++;
@@ -1582,8 +1589,8 @@ void func_8005500(s32 frame)
         case 3: {
             u32 work;
             s32 signedVertical;
-            register u32 offsetOrPointer asm("r2");
-            register u32 unsignedVertical asm("r4");
+            register u32 offsetOrPointer PIN("r2");
+            register u32 unsignedVertical PIN("r4");
 
             work = (u32)&gCutsceneBackgroundVerticalOffset;
             unsignedVertical = *(u16*)work;
@@ -1593,13 +1600,13 @@ void func_8005500(s32 frame)
             if (signedVertical < 0) {
                 if (signedVertical < -40) {
                     work = unsignedVertical + 1;
-                    asm("" : : "r"(work));
+                    ASM_BARRIER(: : "r"(work));
                     goto storeVertical3;
                 }
                 if (signedVertical < -20) {
                     if ((frame & 1) != 0) {
                         work = unsignedVertical + 1;
-                        asm("" : : "r"(work));
+                        ASM_BARRIER(: : "r"(work));
                         goto storeVertical3;
                     }
                 }
@@ -1614,7 +1621,7 @@ void func_8005500(s32 frame)
                     }
                 }
                 if ((frame & 7) == 7) {
-                    asm("" : : : "memory");
+                    ASM_BARRIER(: : : "memory");
                     work = *(u16*)offsetOrPointer;
                     work++;
                 storeVertical3:
@@ -1623,19 +1630,19 @@ void func_8005500(s32 frame)
                 *(vu16*)0x04000016 = *(u16*)offsetOrPointer;
             } else {
                 if (gUnk_3002C78 != 0) {
-                    gUnk_3002C88 = (u16*)0x06008386;
-                    gUnk_3002C90 = sUnk_82941D2;
-                    gUnk_3002C94 = sUnk_829420E;
+                    GP_SET(gUnk_3002C88, (u16*)0x06008386);
+                    GP_SET(gUnk_3002C90, sUnk_82941D2);
+                    GP_SET(gUnk_3002C94, sUnk_829420E);
                     gCutsceneAnimationFinished = 30;
                     gUnk_3002C9A = 24;
                 } else {
-                    gUnk_3002C88 = (u16*)0x06008382;
-                    gUnk_3002C90 = sUnk_829424A;
-                    gUnk_3002C94 = sUnk_82942A2;
+                    GP_SET(gUnk_3002C88, (u16*)0x06008382);
+                    GP_SET(gUnk_3002C90, sUnk_829424A);
+                    GP_SET(gUnk_3002C94, sUnk_82942A2);
                     gCutsceneAnimationFinished = 44;
                     gUnk_3002C9A = 28;
                 }
-                gUnk_3002C8C = (u16*)((u8*)gUnk_3002C88 + 64);
+                GP_SET(gUnk_3002C8C, (u16*)((u8*)GP(gUnk_3002C88) + 64));
                 gUnk_3002C60++;
                 gUnk_3002C64 = 0;
             }
@@ -1644,46 +1651,46 @@ void func_8005500(s32 frame)
 
         case 4:
             if ((frame & 3) == 3) {
-                register u32* timerPointer asm("r4");
+                register u32* timerPointer PIN("r4");
 
                 timerPointer = &gUnk_3002C64;
                 if (*timerPointer < (u32)gCutsceneAnimationFinished) {
-                    u16** destination1Pointer;
-                    register u16** destination2Pointer asm("r5");
+                    GBA_TYPEOF(u16**, &gUnk_3002C88) destination1Pointer;
+                    register GBA_TYPEOF(u16**, &gUnk_3002C8C) destination2Pointer PIN("r5");
 
                     destination1Pointer = &gUnk_3002C88;
                     {
                         u16* destination;
-                        const u16** sourcePointer;
+                        GBA_TYPEOF(const u16**, &gUnk_3002C90) sourcePointer;
                         const u16* source;
                         u16 value;
 
-                        destination = *destination1Pointer;
+                        destination = GP(*destination1Pointer);
                         sourcePointer = &gUnk_3002C90;
-                        source = *sourcePointer;
+                        source = GP(*sourcePointer);
                         value = *source;
                         *destination = value;
                         source++;
-                        *sourcePointer = source;
+                        GP_SET(*sourcePointer, source);
                         destination++;
-                        *destination1Pointer = destination;
+                        GP_SET(*destination1Pointer, destination);
                     }
                     destination2Pointer = &gUnk_3002C8C;
                     {
                         u16* destination;
-                        const u16** sourcePointer;
+                        GBA_TYPEOF(const u16**, &gUnk_3002C94) sourcePointer;
                         const u16* source;
                         u16 value;
 
-                        destination = *destination2Pointer;
+                        destination = GP(*destination2Pointer);
                         sourcePointer = &gUnk_3002C94;
-                        source = *sourcePointer;
+                        source = GP(*sourcePointer);
                         value = *source;
                         *destination = value;
                         source++;
-                        *sourcePointer = source;
+                        GP_SET(*sourcePointer, source);
                         destination++;
-                        *destination2Pointer = destination;
+                        GP_SET(*destination2Pointer, destination);
                     }
                     if ((++*timerPointer % (u32)gUnk_3002C9A) == 0) {
                         s32 divisor;
@@ -1693,11 +1700,11 @@ void func_8005500(s32 frame)
                         divisor = gUnk_3002C9A;
                         adjustment = 64 - divisor;
                         adjustment <<= 1;
-                        destination = *destination1Pointer;
+                        destination = GP(*destination1Pointer);
                         destination = (u16*)((u8*)destination + adjustment);
-                        *destination1Pointer = destination;
+                        GP_SET(*destination1Pointer, destination);
                         destination = (u16*)((u8*)destination + 64);
-                        *destination2Pointer = destination;
+                        GP_SET(*destination2Pointer, destination);
                     }
                 } else {
                     gUnk_3002C60++;
@@ -1792,7 +1799,7 @@ void func_80058AC(s32 frame)
             if ((frameReg & 7) == 7) {
                 s16* verticalPointer;
                 u32 unsignedVertical;
-                register s32 workValue asm("r0");
+                register s32 workValue PIN("r0");
                 u32 zero;
 
                 verticalPointer = &gCutsceneBackgroundVerticalOffset;
@@ -1807,10 +1814,10 @@ void func_80058AC(s32 frame)
                     *verticalPointer = workValue;
                     *bg3Vertical = workValue;
                 } else {
-                    register s32 negativeValue asm("r1");
+                    register s32 negativeValue PIN("r1");
 
                     negativeValue = -144;
-                    asm("" : : "r"(negativeValue));
+                    ASM_BARRIER(: : "r"(negativeValue));
                     workValue = negativeValue;
                     *verticalPointer = workValue;
                     gUnk_3002C60++;
@@ -1821,8 +1828,8 @@ void func_80058AC(s32 frame)
         case 3: {
             u32 work;
             s32 signedVertical;
-            register u32 offsetOrPointer asm("r2");
-            register u32 unsignedVertical asm("r4");
+            register u32 offsetOrPointer PIN("r2");
+            register u32 unsignedVertical PIN("r4");
 
             work = (u32)&gCutsceneBackgroundVerticalOffset;
             unsignedVertical = *(u16*)work;
@@ -1832,13 +1839,13 @@ void func_80058AC(s32 frame)
             if (signedVertical < 0) {
                 if (signedVertical < -40) {
                     work = unsignedVertical + 1;
-                    asm("" : : "r"(work));
+                    ASM_BARRIER(: : "r"(work));
                     goto storeVertical3;
                 }
                 if (signedVertical < -20) {
                     if ((frameReg & 1) != 0) {
                         work = unsignedVertical + 1;
-                        asm("" : : "r"(work));
+                        ASM_BARRIER(: : "r"(work));
                         goto storeVertical3;
                     }
                 }
@@ -1853,7 +1860,7 @@ void func_80058AC(s32 frame)
                     }
                 }
                 if ((frameReg & 7) == 7) {
-                    asm("" : : : "memory");
+                    ASM_BARRIER(: : : "memory");
                     work = *(u16*)offsetOrPointer;
                     work++;
                 storeVertical3:
@@ -1862,19 +1869,19 @@ void func_80058AC(s32 frame)
                 *(vu16*)0x04000016 = *(u16*)offsetOrPointer;
             } else {
                 if (gUnk_3002C78 != 0) {
-                    gUnk_3002C88 = (u16*)0x06008390;
-                    gUnk_3002C90 = sUnk_82D825E;
-                    gUnk_3002C94 = sUnk_82D8278;
+                    GP_SET(gUnk_3002C88, (u16*)0x06008390);
+                    GP_SET(gUnk_3002C90, sUnk_82D825E);
+                    GP_SET(gUnk_3002C94, sUnk_82D8278);
                     gCutsceneAnimationFinished = 13;
                     gUnk_3002C9A = 13;
                 } else {
-                    gUnk_3002C88 = (u16*)0x06008388;
-                    gUnk_3002C90 = sUnk_82D8292;
-                    gUnk_3002C94 = sUnk_82D82D0;
+                    GP_SET(gUnk_3002C88, (u16*)0x06008388);
+                    GP_SET(gUnk_3002C90, sUnk_82D8292);
+                    GP_SET(gUnk_3002C94, sUnk_82D82D0);
                     gCutsceneAnimationFinished = 31;
                     gUnk_3002C9A = 22;
                 }
-                gUnk_3002C8C = (u16*)((u8*)gUnk_3002C88 + 64);
+                GP_SET(gUnk_3002C8C, (u16*)((u8*)GP(gUnk_3002C88) + 64));
                 gUnk_3002C60++;
                 gUnk_3002C64 = 0;
             }
@@ -1883,46 +1890,46 @@ void func_80058AC(s32 frame)
 
         case 4:
             if ((frameReg & 3) == 3) {
-                register u32* timerPointer asm("r4");
+                register u32* timerPointer PIN("r4");
 
                 timerPointer = &gUnk_3002C64;
                 if (*timerPointer < (u32)gCutsceneAnimationFinished) {
-                    u16** destination1Pointer;
-                    register u16** destination2Pointer asm("r5");
+                    GBA_TYPEOF(u16**, &gUnk_3002C88) destination1Pointer;
+                    register GBA_TYPEOF(u16**, &gUnk_3002C8C) destination2Pointer PIN("r5");
 
                     destination1Pointer = &gUnk_3002C88;
                     {
                         u16* dst;
-                        const u16** sourcePointer;
+                        GBA_TYPEOF(const u16**, &gUnk_3002C90) sourcePointer;
                         const u16* source;
                         u16 value;
 
-                        dst = *destination1Pointer;
+                        dst = GP(*destination1Pointer);
                         sourcePointer = &gUnk_3002C90;
-                        source = *sourcePointer;
+                        source = GP(*sourcePointer);
                         value = *source;
                         *dst = value;
                         source++;
-                        *sourcePointer = source;
+                        GP_SET(*sourcePointer, source);
                         dst++;
-                        *destination1Pointer = dst;
+                        GP_SET(*destination1Pointer, dst);
                     }
                     destination2Pointer = &gUnk_3002C8C;
                     {
                         u16* dst;
-                        const u16** sourcePointer;
+                        GBA_TYPEOF(const u16**, &gUnk_3002C94) sourcePointer;
                         const u16* source;
                         u16 value;
 
-                        dst = *destination2Pointer;
+                        dst = GP(*destination2Pointer);
                         sourcePointer = &gUnk_3002C94;
-                        source = *sourcePointer;
+                        source = GP(*sourcePointer);
                         value = *source;
                         *dst = value;
                         source++;
-                        *sourcePointer = source;
+                        GP_SET(*sourcePointer, source);
                         dst++;
-                        *destination2Pointer = dst;
+                        GP_SET(*destination2Pointer, dst);
                     }
                     if ((++*timerPointer % (u32)gUnk_3002C9A) == 0) {
                         s32 divisor;
@@ -1932,11 +1939,11 @@ void func_80058AC(s32 frame)
                         divisor = gUnk_3002C9A;
                         adjustment = 64 - divisor;
                         adjustment <<= 1;
-                        dst = *destination1Pointer;
+                        dst = GP(*destination1Pointer);
                         dst = (u16*)((u8*)dst + adjustment);
-                        *destination1Pointer = dst;
+                        GP_SET(*destination1Pointer, dst);
                         dst = (u16*)((u8*)dst + 64);
-                        *destination2Pointer = dst;
+                        GP_SET(*destination2Pointer, dst);
                     }
                 } else {
                     gUnk_3002C60++;
@@ -2037,7 +2044,7 @@ void InitializeSubGameTransitionGraphics(void)
 
         fillValue = fillConstant;
         {
-            register u32 secondSource asm("r4");
+            register u32 secondSource PIN("r4");
 
             secondSource = (u32)&fillValue;
             fillDma[0] = secondSource;
@@ -2088,8 +2095,8 @@ void InitializeSubGameTransitionGraphics(void)
     {
         vu16* bgRegister;
         u32 evenValue;
-        register u32 oddValue asm("r4");
-        register u16 storeValue asm("r0");
+        register u32 oddValue PIN("r4");
+        register u16 storeValue PIN("r0");
 
         bgRegister = (vu16*)0x04000008;
         evenValue = 0x5000;
@@ -2108,7 +2115,7 @@ void InitializeSubGameTransitionGraphics(void)
     {
         s16 zero;
         s32 activeVariant;
-        register s16 verticalValue asm("r1");
+        register s16 verticalValue PIN("r1");
         s32 negativeValue;
         s16* verticalPointer;
         vu16* scrollRegister;
@@ -2129,8 +2136,8 @@ void InitializeSubGameTransitionGraphics(void)
 
         {
             vu16* blendRegister;
-            register u32 blendControl asm("r4");
-            register u16 storeValue asm("r0");
+            register u32 blendControl PIN("r4");
+            register u16 storeValue PIN("r0");
 
             blendRegister = (vu16*)0x04000050;
             blendControl = 0x0E41;
@@ -2138,7 +2145,7 @@ void InitializeSubGameTransitionGraphics(void)
         }
         {
             s16* alphaA;
-            register s16 alphaValue asm("r0");
+            register s16 alphaValue PIN("r0");
 
             alphaA = &gUnk_3002C5A;
             alphaValue = 16;
@@ -2156,7 +2163,7 @@ void InitializeSubGameTransitionGraphics(void)
 
         {
             s16* animationPointer;
-            register u16 storeValue asm("r0");
+            register u16 storeValue PIN("r0");
 
             if (activeVariant != 0) {
                 gCutsceneAnimationFinished = 109;
@@ -2165,7 +2172,7 @@ void InitializeSubGameTransitionGraphics(void)
                 goto storeAnimationPosition;
             } else {
                 u32 animationValue;
-                register u32 positionValue asm("r4");
+                register u32 positionValue PIN("r4");
 
                 animationPointer = &gCutsceneAnimationFinished;
                 animationValue = 160;
@@ -2198,25 +2205,14 @@ void InitializeSubGameTransitionGraphics(void)
     REG_DISPCNT = 0;
 }
 
-void UpdateLayeredSubGameCutscene(s32 inputFrame)
+void UpdateLayeredSubGameCutscene(s32 frame)
 {
-    s32 frame;
-    u32 fillValue;
-    const u16* oamData;
     u16* destination;
-    s32 oldValue;
-    s16 value;
-    s16* valuePointer;
+    const u16* oamData;
+    u32 fillValue;
+    vu16* bg0Vofs;
     vu32* dma;
-    vu16* scrollRegister;
-    u32 dmaDestination;
-    u16* alphaA;
-    u16* alphaB;
-    u32 rawValue;
-    s32 verticalValue;
-    u32 middleRawValue;
-    s32 middleValue;
-    frame = inputFrame;
+
     switch (gUnk_3002C60) {
         case 0:
             LZ77UnCompVram(sUnk_829443C, (void*)0x06000000);
@@ -2239,109 +2235,49 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
             *((vu16*)0x04000000) = 0x1F00;
             break;
 
-        case 2: {
-            s16* positionPointer;
-            u32 positionRaw;
-            s32 positionSigned;
-            s32 positionZero;
-
-            positionPointer = &gUnk_3002C9A;
-            positionRaw = *(u16*)positionPointer;
-            positionZero = 0;
-            positionSigned = *(s16*)((u8*)positionPointer + positionZero);
-            if (positionSigned > 148) {
-                s32 positionResult;
-
-                positionResult = positionRaw - 1;
-                *positionPointer = positionResult;
+        case 2:
+            if (gUnk_3002C9A > 148) {
+                gUnk_3002C9A--;
             }
-        }
-            {
-                vu16* bg0Horizontal;
-                s32 bg0HorizontalValue;
-
-                bg0Horizontal = (vu16*)0x04000010;
-                bg0HorizontalValue = frame << 1;
-                bg0HorizontalValue = -bg0HorizontalValue;
-                *bg0Horizontal = bg0HorizontalValue;
-            }
-            {
-                s16* verticalBase;
-                s32 initialSigned;
-                s16* initialPointer;
-                u32 initialRaw;
-                s32 initialZero;
-
-                verticalBase = &gCutsceneBackgroundVerticalOffset;
-                initialRaw = *(u16*)verticalBase;
-                initialZero = 0;
-                initialSigned = *(s16*)((u8*)verticalBase + initialZero);
-                initialPointer = verticalBase;
-                rawValue = initialRaw;
-                verticalValue = initialSigned;
-                valuePointer = initialPointer;
-            }
-            if (verticalValue > 0) {
-                if ((verticalValue > 10) && ((frame & 3) == 3)) {
-                    *valuePointer = rawValue - 1;
-                } else {
-                    s16* middlePointer;
-                    u32 middleRaw;
-                    s32 middleSigned;
-                    s32 middleZero;
-
-                    middlePointer = valuePointer;
-                    middleRaw = *(u16*)middlePointer;
-                    middleZero = 0;
-                    middleSigned = *(s16*)((u8*)middlePointer + middleZero);
-                    middleRawValue = middleRaw;
-                    middleValue = middleSigned;
-                    valuePointer = middlePointer;
-                    if ((middleValue > 4) && ((frame & 7) == 7)) {
-                        *valuePointer = middleRawValue - 1;
-                    } else if ((frame & 15) == 15) {
-                        *valuePointer = *((u16*)valuePointer) - 1;
-                    }
+            *((vu16*)0x04000010) = -(frame << 1);
+            if (gCutsceneBackgroundVerticalOffset > 0) {
+                if (gCutsceneBackgroundVerticalOffset > 10 && (frame & 3) == 3) {
+                    gCutsceneBackgroundVerticalOffset--;
+                } else if (gCutsceneBackgroundVerticalOffset > 4 && (frame & 7) == 7) {
+                    gCutsceneBackgroundVerticalOffset--;
+                } else if ((frame & 15) == 15) {
+                    gCutsceneBackgroundVerticalOffset--;
                 }
             }
-            *((vu16*)0x04000012) = *valuePointer;
-            if ((frame > 400) && ((frame & 15) == 15)) {
-                alphaA = (u16*)(&gUnk_3002C5A);
-                if ((*alphaA) != 0) {
+            bg0Vofs = (vu16*)0x04000012;
+            *bg0Vofs = gCutsceneBackgroundVerticalOffset;
+            if (frame > 400 && (frame & 15) == 15) {
+                u16* alphaA = (u16*)&gUnk_3002C5A;
+                u16* alphaB;
+                if (*alphaA != 0) {
                     (*alphaA)--;
                 }
-                alphaB = (u16*)(&gUnk_3002C5C);
-                if ((*alphaB) <= 15) {
+                alphaB = (u16*)&gUnk_3002C5C;
+                if (*alphaB <= 15) {
                     (*alphaB)++;
                 }
-                *((vu16*)0x04000052) = ((*alphaB) << 8) | (*alphaA);
+                *((vu16*)0x04000052) = (*alphaB << 8) | *alphaA;
                 CutsceneLoadObjPalette(*alphaB);
-                if ((*alphaB) == 16) {
+                if (*alphaB == 16) {
                     *((vu16*)0x04000200) &= 0xFFFB;
-                    *((vu16*)0x04000012) = 0;
+                    *bg0Vofs = 0;
                     gUnk_3002C60++;
                 }
             }
             break;
 
-        case 3: {
-            u32* counterPointer;
-            u32 counterValue;
-            u32 destinationValue;
-            u32 backgroundBase;
-
-            counterPointer = (u32*)&gUnk_3002C64;
-            counterValue = *counterPointer;
-            if (counterValue <= 7) {
-                destinationValue = counterValue << 9;
-                backgroundBase = 0x06008000;
-                destinationValue += backgroundBase;
-                counterValue++;
-                *counterPointer = counterValue;
+        case 3:
+            if ((u32)gUnk_3002C64 <= 7) {
+                u32 dst = 0x06008000 + (gUnk_3002C64++ << 9);
                 fillValue = 0x03FF03FF;
                 dma = (vu32*)0x040000D4;
-                dma[0] = (u32)(&fillValue);
-                dma[1] = destinationValue;
+                dma[0] = (u32)&fillValue;
+                dma[1] = dst;
                 dma[2] = 0x85000080;
                 dma[2];
             } else {
@@ -2352,56 +2288,43 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
                 }
                 DecodeCutsceneTileRuns(oamData, (u16*)0x06008000);
                 {
-                    vu16* scrollPointer;
-                    register s32 zeroValue asm("r2");
-                    register s32 negativeTwo asm("r3");
-                    register s32 verticalStoreValue asm("r1");
+                    vu16* scroll;
+                    register s16 negTwo PIN("r1");
 
-                    scrollPointer = (vu16*)&gCutsceneBackgroundHorizontalOffset;
-                    zeroValue = 0;
-                    *scrollPointer = zeroValue;
-                    scrollPointer = (vu16*)&gCutsceneBackgroundVerticalOffset;
-                    negativeTwo = 2;
-                    negativeTwo = -negativeTwo;
-                    verticalStoreValue = negativeTwo;
-                    *scrollPointer = verticalStoreValue;
-                    scrollPointer = (vu16*)0x04000010;
-                    *scrollPointer = zeroValue;
-                    scrollPointer++;
-                    asm("" : "+r"(verticalStoreValue), "+r"(negativeTwo));
-                    *scrollPointer = verticalStoreValue;
+                    gCutsceneBackgroundHorizontalOffset = 0;
+                    {
+                        register s16* vertical PIN("r0");
+                        vertical = &gCutsceneBackgroundVerticalOffset;
+                        *vertical = -2;
+                    }
+                    negTwo = -2;
+                    scroll = (vu16*)0x04000010;
+                    *scroll = 0;
+                    scroll++;
+                    *scroll = negTwo;
                 }
                 gUnk_3002C64 = 0;
                 gUnk_3002C60++;
             }
-        } break;
+            break;
 
-        case 4:;
+        case 4:
             if ((u32)(gUnk_3002C64++) > 300) {
-                {
-                    u16* case4AlphaA;
-                    u16* case4AlphaB;
-                    u16 case4ValueA;
-                    u16 case4ValueB;
-                    oldValue = frame & 15;
-                    case4AlphaA = (u16*)&gUnk_3002C5A;
-                    if (oldValue == 15) {
-                        case4ValueA = *case4AlphaA;
-                        if (case4ValueA <= 15) {
-                            case4ValueA++;
-                            *case4AlphaA = case4ValueA;
-                        }
-                        case4AlphaB = (u16*)&gUnk_3002C5C;
-                        case4ValueB = *case4AlphaB;
-                        if (case4ValueB != 0) {
-                            case4ValueB--;
-                            *case4AlphaB = case4ValueB;
-                        }
-                        *((vu16*)0x04000052) = (*case4AlphaB << 8) | *case4AlphaA;
+                s32 low = frame & 15;
+                u16* alphaA = (u16*)&gUnk_3002C5A;
+                if (low == 15) {
+                    u16* alphaB;
+                    if (*alphaA <= 15) {
+                        (*alphaA)++;
                     }
-                    if (*case4AlphaA == 16) {
-                        gUnk_3002C60++;
+                    alphaB = (u16*)&gUnk_3002C5C;
+                    if (*alphaB != 0) {
+                        (*alphaB)--;
                     }
+                    *((vu16*)0x04000052) = (*alphaB << 8) | *alphaA;
+                }
+                if (*alphaA == 16) {
+                    gUnk_3002C60++;
                 }
             }
             break;
@@ -2411,22 +2334,14 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
             if (gCutsceneAnimationFinished <= 108) {
                 gCutsceneAnimationFinished = 109;
             }
-
-        case 6: {
-            s32 animationValue;
-            register s32 animationZero asm("r7");
-
-            animationValue = (s32)&gCutsceneAnimationFinished;
-            asm("" : "+r"(animationValue));
-            animationZero = 0;
-            asm("" : "+r"(animationZero));
-            asm("ldrsh %0, [%0, %1]" : "+r"(animationValue) : "r"(animationZero));
-            if (animationValue == 109) {
+            // fallthrough
+        case 6:
+            if (gCutsceneAnimationFinished == 109) {
                 InitCutsceneDarkenBlend(63);
                 gUnk_3002C64 = 0;
                 gUnk_3002C60++;
             }
-        } break;
+            break;
 
         case 7:
             if (gButtonsPressed != 0) {
@@ -2435,11 +2350,11 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
                 *((vu16*)0x04000054) = 0;
             }
             gUnk_3002C64++;
-            if (((u32)gUnk_3002C64) > 3600) {
+            if ((u32)gUnk_3002C64 > 3600) {
                 if (IncreaseCutsceneBlendCoefficient(3) != 0) {
                     StartDemoPlayback();
                 }
-            } else if ((gButtonsPressed == 1) || (gButtonsPressed == 8)) {
+            } else if (gButtonsPressed == 1 || gButtonsPressed == 8) {
                 m4aSongNumStartOrChange(298);
                 VoiceSetPlay(3);
                 gUnk_3002C64 = 0;
@@ -2447,11 +2362,8 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
             }
             break;
 
-        case 8:;
-            ;
-            ;
-            ;
-            if (((u32)(gUnk_3002C64++)) <= 15) {
+        case 8:
+            if ((u32)(gUnk_3002C64++) <= 15) {
                 gUnk_3002C9A++;
             } else {
                 gUnk_3002C9E = gUnk_3002C9A + 40;
@@ -2462,10 +2374,9 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
             break;
 
         case 9:
-
         case 10:
             gUnk_3002C9A -= 4;
-            if (gUnk_3002C9A < (-100)) {
+            if (gUnk_3002C9A < -100) {
                 InitCutsceneDarkenBlend(63);
                 gUnk_3002C60++;
             }
@@ -2480,24 +2391,11 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
 
     destination = gOamBuffer;
     if (gUnk_3002C60 == 9) {
-        ;
         if (SelectCutsceneOamAnimation08(gUnk_3002C64++, &oamData) != 0) {
             gUnk_3002C60++;
         }
-        {
-            const u16* appendOamData;
-            s16* appendYPointer;
-            s32 appendYValue;
-            register s32 appendYZero asm("r1");
-
-            appendOamData = oamData;
-            appendYPointer = &gUnk_3002C9E;
-            appendYZero = 0;
-            asm("ldrsh %0, [%1, %2]" : "=r"(appendYValue) : "r"(appendYPointer), "r"(appendYZero));
-            destination =
-                AppendCutsceneOamTemplate(appendOamData, destination, appendYValue, gLayeredCutsceneOamOffsetX);
-            (*appendYPointer)++;
-        }
+        destination = AppendCutsceneOamTemplate(oamData, destination, gUnk_3002C9E, gLayeredCutsceneOamOffsetX);
+        gUnk_3002C9E++;
     }
     destination = AppendLayeredWarioCutsceneOam(destination, gUnk_3002C60, frame);
     if (gUnk_3002C60 > 4) {
@@ -2521,19 +2419,10 @@ void UpdateLayeredSubGameCutscene(s32 inputFrame)
         destination = AppendCutsceneOamTemplate(oamData, destination, 74, 76);
     }
     FinalizeCutsceneOamBuffer(destination);
-    scrollRegister = (vu16*)0x04000014;
-    *scrollRegister = -(frame << 2);
-    scrollRegister += 2;
-    *scrollRegister = -(frame >> 3);
-    scrollRegister += 2;
-    {
-        s32 finalScrollValue;
-
-        finalScrollValue = frame >> 4;
-        finalScrollValue = -finalScrollValue;
-        *scrollRegister = finalScrollValue;
-    }
-    if ((gUnk_3002C60 <= 5) && ((gButtonsPressed & 9) != 0)) {
+    *((vu16*)0x04000014) = -(frame << 2);
+    *((vu16*)0x04000018) = -(frame >> 3);
+    *((vu16*)0x0400001C) = -(frame >> 4);
+    if (gUnk_3002C60 <= 5 && (gButtonsPressed & 9) != 0) {
         *((vu16*)0x04000200) &= 0xFFFB;
         gSubGameMode = 46;
     }
@@ -2625,7 +2514,7 @@ void func_8006680(void)
         vu32* dma;
         u8* rowDestination;
         const u8* rowSource;
-        register u32 rowControl asm("r2");
+        register u32 rowControl PIN("r2");
 
         dma = (vu32*)REG_ADDR_DMA3;
         dma[0] = (u32)sUnk_829B240;
@@ -2666,7 +2555,7 @@ void func_8006680(void)
 
     {
         u8* tilemap;
-        register u8* copySource asm("r3");
+        register u8* copySource PIN("r3");
         vu32* copyDma;
         u32 copyControl;
 
@@ -2681,7 +2570,7 @@ void func_8006680(void)
         copySource = tilemap;
         copyDma = (vu32*)REG_ADDR_DMA3;
         {
-            register u32 offset asm("r0");
+            register u32 offset PIN("r0");
 
             copyDma[0] = (u32)copySource;
             offset = 0xE8;
@@ -2709,8 +2598,8 @@ void func_8006680(void)
 
     {
         vu16* bgRegister;
-        register u32 value asm("r2");
-        register u16 storeValue asm("r0");
+        register u32 value PIN("r2");
+        register u16 storeValue PIN("r0");
 
         bgRegister = (vu16*)0x04000008;
         value = 0x1001;
@@ -2756,7 +2645,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             particleSeed = &gUnk_3002CA6;
             {
                 s32 product;
-                register s32 primaryYValue asm("r5");
+                register s32 primaryYValue PIN("r5");
                 product = FixedMul(16, gUnk_3002C52);
                 primaryYValue = (u16)*position;
                 product += primaryYValue;
@@ -2781,7 +2670,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             gCutsceneAnimationFinished = 0;
             {
                 s32 negativeValue;
-                register s16 scroll asm("r1");
+                register s16 scroll PIN("r1");
                 gUnk_3002C9A = (scroll = (negativeValue = -24));
                 *((vu16*)0x0400001A) = scroll;
                 *((vu16*)0x0400001E) = scroll;
@@ -2816,7 +2705,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
 
         case 2: {
             s32 i;
-            register s16* yPosition asm("r6");
+            register s16* yPosition PIN("r6");
             s32 animationFrame;
             s32 offset;
             s32 result;
@@ -2844,7 +2733,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             }
             i = 3;
             {
-                register s16* yBase asm("r0");
+                register s16* yBase PIN("r0");
                 yBase = gCutsceneObjectYPositions;
                 yPosition = yBase + 3;
             }
@@ -2888,8 +2777,8 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             timer = gUnk_3002C64;
             if ((((u32)(timer - 32)) <= 63) && ((timer & 7) == 7)) {
                 vu16* scrollRegister;
-                register u16* valuePointer asm("r1");
-                register s32 value asm("r0");
+                register u16* valuePointer PIN("r1");
+                register s32 value PIN("r0");
                 scrollRegister = (vu16*)0x04000016;
                 valuePointer = (u16*)&gCutsceneAnimationFinished;
                 value = (*valuePointer) - 1;
@@ -2912,14 +2801,14 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             gUnk_3002C64++;
             {
                 u16* alphaAPointer;
-                register u16 alphaA asm("r3");
+                register u16 alphaA PIN("r3");
                 alphaAPointer = &gUnk_3002C5A;
                 alphaA = *alphaAPointer;
                 if (alphaA != 0) {
                     if ((frame & 7) == 7) {
                         vu16* blendRegister;
                         u32 alphaB;
-                        register u16 alphaResult asm("r0");
+                        register u16 alphaResult PIN("r0");
                         blendRegister = (vu16*)0x04000052;
                         {
                             u16* alphaBPointer;
@@ -2945,7 +2834,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             u32* timerPointer;
             u32 timer;
             u32 oldTimer;
-            register s32 result asm("r4");
+            register s32 result PIN("r4");
             timerPointer = &gUnk_3002C64;
             timer = *timerPointer;
             oldTimer = timer;
@@ -2998,7 +2887,7 @@ void UpdateLayeredEndingCutsceneSequence(s32 inputFrame)
             }
             {
                 u16* attribute;
-                register u16 mask asm("r4");
+                register u16 mask PIN("r4");
                 u16 attributeValue;
                 attribute = destination + 2;
                 destination = AppendCutsceneOamTemplate(oam, destination, gUnk_3002CA4, gUnk_3002CA6);
@@ -3110,7 +2999,7 @@ void InitializeLayeredWarioCutscene(void)
 
 void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
 {
-    register s32 frame asm("r6");
+    register s32 frame PIN("r6");
     s32 effectMode;
     const u16* stateOam;
     const u16* effectOam;
@@ -3130,8 +3019,8 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
             DecreaseCutsceneBlendCoefficient(3);
             {
                 s16* horizontalPointer;
-                register u16 horizontalValue asm("r2");
-                register vu16* backgroundRegister asm("r0");
+                register u16 horizontalValue PIN("r2");
+                register vu16* backgroundRegister PIN("r0");
                 vu16* verticalRegister;
                 s16* verticalPointer;
                 s32 verticalValue;
@@ -3240,7 +3129,7 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
             {
                 s32* counterPointer;
                 s32 counterValue;
-                register s32 halfTimer asm("r5");
+                register s32 halfTimer PIN("r5");
 
                 counterPointer = &gUnk_3002C64;
                 counterValue = *counterPointer;
@@ -3308,7 +3197,7 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
         }
             {
                 s16* animationPointer;
-                register u16 animationValue asm("r0");
+                register u16 animationValue PIN("r0");
 
                 animationPointer = &gCutsceneAnimationFinished;
                 animationValue = *animationPointer;
@@ -3390,15 +3279,15 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
         case 13: {
             s16* xPointer;
             u16 xValue;
-            register s32 signedX asm("r0");
-            register s32 parabolaOffset asm("r5");
+            register s32 signedX PIN("r0");
+            register s32 parabolaOffset PIN("r5");
 
             xPointer = &gCutscenePrimaryObjectX;
             xValue = *xPointer;
             xValue++;
             *xPointer = xValue;
             signedX = *xPointer;
-            asm("" : "+r"(signedX));
+            ASM_BARRIER(: "+r"(signedX));
             parabolaOffset = signedX;
             parabolaOffset -= 104;
             gCutscenePrimaryObjectY = (parabolaOffset * parabolaOffset) / 8 + 136;
@@ -3428,8 +3317,8 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
     x = gCutscenePrimaryObjectX;
     y = gCutscenePrimaryObjectY;
     destination = ((u16 * (*)(s32, s32, s32, s32, s32)) CutsceneWarioDrawPoseOam)(x, y, 1, effectMode, 0);
-    if (destination > gUnk_3002C70) {
-        gUnk_3002C70 = destination;
+    if (destination > GP(gUnk_3002C70)) {
+        GP_SET(gUnk_3002C70, destination);
     }
 
     if ((u16)(gUnk_3002C60 - 6) <= 3) {
@@ -3476,7 +3365,7 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
             loopIndex++;
         } while (loopIndex <= 11);
     } else {
-        register s32 loopIndex asm("r5");
+        register s32 loopIndex PIN("r5");
         s32 tableOffset;
 
         loopIndex = 0;
@@ -3499,7 +3388,7 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
 
         modeValue = effectMode;
         if (modeValue == 16) {
-            register s32 oldOffset asm("r0");
+            register s32 oldOffset PIN("r0");
             s32 updatedOffset;
             s16* offsetPointer;
 
@@ -3525,7 +3414,7 @@ void UpdateLayeredWarioCutsceneSequence(s32 inputFrame)
         s32 pitchBits;
         s32 depth;
         s32 lfoSpeed;
-        register s32 tempo asm("r6");
+        register s32 tempo PIN("r6");
         MusicPlayerInfo* player;
         u32 mask;
 
@@ -3845,7 +3734,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 s32* counterPointer;
                 s32 counterValue;
                 s32 bitValue;
-                register s32 animationTimer asm("r3");
+                register s32 animationTimer PIN("r3");
                 s16* secondaryPointer;
 
                 if ((frame & 1) != 0) {
@@ -3906,8 +3795,8 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 s16* animationPointer;
                 u16 animationValue;
                 s32 signedValue;
-                register s32 deltaValue asm("r3");
-                register s32 animationTimer asm("r3");
+                register s32 deltaValue PIN("r3");
+                register s32 animationTimer PIN("r3");
 
                 animationPointer = &gCutsceneAnimationFinished;
                 animationValue = *animationPointer;
@@ -3919,7 +3808,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                         signedValue = animationValue - 1;
                         *animationPointer = signedValue;
                         signedValue = *animationPointer;
-                        asm("" : "+r"(signedValue));
+                        ASM_BARRIER(: "+r"(signedValue));
                         deltaValue = signedValue;
                         deltaValue -= 104;
                         secondaryYPointer = &gUnk_3002C9A;
@@ -3982,9 +3871,9 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 zero = 0;
                 secondaryX = *(s16*)secondaryXPointer;
                 if (secondaryX <= 119) {
-                    register s32 parabolaDelta asm("r3");
+                    register s32 parabolaDelta PIN("r3");
                     s16* secondaryYPointer;
-                    register s32 parabolaValue asm("r0");
+                    register s32 parabolaValue PIN("r0");
 
                     SelectLayeredCutsceneOamSequence19(0, &secondaryOam);
                     if ((frame & 1) != 0) {
@@ -3992,7 +3881,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     }
                     zero = 0;
                     secondaryX = *(s16*)secondaryXPointer;
-                    asm("" : "+r"(secondaryX));
+                    ASM_BARRIER(: "+r"(secondaryX));
                     parabolaDelta = secondaryX;
                     parabolaDelta -= 116;
                     secondaryYPointer = &gUnk_3002C9E;
@@ -4000,7 +3889,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     parabolaValue *= parabolaDelta;
                     *secondaryYPointer = parabolaValue / 2 + 136;
                 } else if (secondaryX <= 151) {
-                    register s32 parabolaDelta asm("r3");
+                    register s32 parabolaDelta PIN("r3");
                     s16* secondaryYPointer;
                     s32 parabolaValue;
 
@@ -4008,7 +3897,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     (*secondaryXPointer)++;
                     zero = 0;
                     secondaryX = *(s16*)secondaryXPointer;
-                    asm("" : "+r"(secondaryX));
+                    ASM_BARRIER(: "+r"(secondaryX));
                     parabolaDelta = secondaryX;
                     parabolaDelta -= 136;
                     secondaryYPointer = &gUnk_3002C9E;
@@ -4057,7 +3946,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     }
                     {
                         s16* primaryYPointer;
-                        register u16 primaryYValue asm("r1");
+                        register u16 primaryYValue PIN("r1");
 
                         primaryYPointer = &gCutscenePrimaryObjectY;
                         primaryYValue = *primaryYPointer;
@@ -4116,18 +4005,18 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
             if (gUnk_3002C9C > 88) {
                 s16* secondaryXPointer;
                 s32 zero;
-                register s32 secondaryX asm("r0");
-                register s32 parabolaDelta asm("r3");
+                register s32 secondaryX PIN("r0");
+                register s32 parabolaDelta PIN("r3");
                 s16* secondaryYPointer;
                 s32 squareValue;
-                register s32 parabolaValue asm("r0");
+                register s32 parabolaValue PIN("r0");
 
                 secondaryXPointer = &gUnk_3002C9C;
                 SelectLayeredCutsceneOamSequence17(frame, &secondaryOam);
                 (*secondaryXPointer)--;
                 zero = 0;
                 secondaryX = *secondaryXPointer;
-                asm("" : "+r"(secondaryX));
+                ASM_BARRIER(: "+r"(secondaryX));
                 parabolaDelta = secondaryX;
                 parabolaDelta -= 120;
                 secondaryYPointer = &gUnk_3002C9E;
@@ -4167,10 +4056,10 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 }
                 {
                     s16* primaryXPointer;
-                    register u16 primaryXValue asm("r1");
+                    register u16 primaryXValue PIN("r1");
                     s32 zero;
-                    register s32 primaryXSigned asm("r0");
-                    register s32 parabolaDelta asm("r3");
+                    register s32 primaryXSigned PIN("r0");
+                    register s32 parabolaDelta PIN("r3");
                     s16* primaryYPointer;
                     s32 parabolaValue;
 
@@ -4180,7 +4069,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     *primaryXPointer = primaryXValue;
                     zero = 0;
                     primaryXSigned = *primaryXPointer;
-                    asm("" : "+r"(primaryXSigned));
+                    ASM_BARRIER(: "+r"(primaryXSigned));
                     parabolaDelta = primaryXSigned;
                     parabolaDelta -= 104;
                     primaryYPointer = &gCutscenePrimaryObjectY;
@@ -4258,18 +4147,18 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 s16* objectPointer;
                 vu16* backgroundRegisterPointer;
                 s16* animationPointer;
-                register s32 horizontalBase asm("r5");
-                register s32 horizontalValue asm("r1");
+                register s32 horizontalBase PIN("r5");
+                register s32 horizontalValue PIN("r1");
                 s32 verticalValue;
-                register s32 animationOffset asm("r6");
-                register s32 animationValue asm("r0");
-                register s32 primaryOffset asm("r3");
-                register s32 objectY asm("r2");
+                register s32 animationOffset PIN("r6");
+                register s32 animationValue PIN("r0");
+                register s32 primaryOffset PIN("r3");
+                register s32 objectY PIN("r2");
 
                 objectPointer = &gCutsceneBackgroundHorizontalOffset;
                 horizontalBase = 136;
                 horizontalBase <<= 1;
-                asm("" : "+r"(horizontalBase));
+                ASM_BARRIER(: "+r"(horizontalBase));
                 horizontalValue = horizontalBase;
                 *objectPointer = horizontalValue;
                 objectPointer = &gCutsceneBackgroundVerticalOffset;
@@ -4286,7 +4175,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 animationPointer = &gCutsceneAnimationFinished;
                 animationOffset = 128;
                 animationOffset <<= 1;
-                asm("" : "+r"(animationOffset));
+                ASM_BARRIER(: "+r"(animationOffset));
                 animationValue = horizontalValue + animationOffset;
                 *animationPointer = animationValue;
                 objectPointer = &gUnk_3002C9A;
@@ -4295,7 +4184,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 objectPointer = &gCutscenePrimaryObjectX;
                 primaryOffset = 148;
                 primaryOffset <<= 1;
-                asm("" : "+r"(primaryOffset));
+                ASM_BARRIER(: "+r"(primaryOffset));
                 horizontalValue += primaryOffset;
                 *objectPointer = horizontalValue;
                 objectPointer = &gCutscenePrimaryObjectY;
@@ -4304,13 +4193,13 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
             WaitForVBlankInterrupt();
             {
                 vu16* displayControl;
-                register s32 displayValue asm("r4");
-                register s32 displayCopy asm("r0");
+                register s32 displayValue PIN("r4");
+                register s32 displayCopy PIN("r0");
 
                 displayControl = (vu16*)0x04000000;
                 displayValue = 152;
                 displayValue <<= 5;
-                asm("" : "+r"(displayValue));
+                ASM_BARRIER(: "+r"(displayValue));
                 displayCopy = displayValue;
                 *displayControl = displayCopy;
             }
@@ -4361,7 +4250,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 u16 primaryXValue;
                 s32 zero;
                 s32 signedPrimaryX;
-                register s32 negativeLimit asm("r0");
+                register s32 negativeLimit PIN("r0");
 
                 primaryXPointer = &gCutscenePrimaryObjectX;
                 primaryXValue = *primaryXPointer;
@@ -4390,7 +4279,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                     s16* primaryYPointer;
                     s32 zero;
                     s32 signedValue;
-                    register s32 result asm("r0");
+                    register s32 result PIN("r0");
 
                     rangeValue = primaryXValue + 1;
                     *primaryXPointer = rangeValue;
@@ -4412,7 +4301,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 u16 animationValue;
                 s32 zero;
                 s32 signedAnimation;
-                register s32 negativeLimit asm("r0");
+                register s32 negativeLimit PIN("r0");
 
                 animationPointer = &gCutsceneAnimationFinished;
                 animationValue = *animationPointer;
@@ -4435,7 +4324,7 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                         s16* secondaryYPointer;
                         s32 zero2;
                         s32 signedValue;
-                        register s32 result asm("r0");
+                        register s32 result PIN("r0");
 
                         rangeValue = animationValue2 + 1;
                         *animationPointer = rangeValue;
@@ -4464,11 +4353,11 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 u32 fillControl;
 
                 {
-                    register u16* fillPointer asm("r0");
-                    register u32 fillLoad asm("r1");
+                    register u16* fillPointer PIN("r0");
+                    register u32 fillLoad PIN("r1");
                     fillPointer = &fillValue;
                     fillLoad = 0x03FF;
-                    asm("" : "+r"(fillPointer), "+r"(fillLoad));
+                    ASM_BARRIER(: "+r"(fillPointer), "+r"(fillLoad));
                     fillConstant = fillLoad;
                     *fillPointer = fillConstant;
                     fillDma = (vu32*)0x040000D4;
@@ -4489,12 +4378,12 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
 
                 {
                     u16* fillPointer;
-                    register u32 thirdFill asm("r0");
-                    register u32 thirdConstant asm("r2");
+                    register u32 thirdFill PIN("r0");
+                    register u32 thirdConstant PIN("r2");
 
                     fillPointer = &fillValue;
                     thirdConstant = 0x93A0;
-                    asm("" : "+r"(thirdConstant));
+                    ASM_BARRIER(: "+r"(thirdConstant));
                     thirdFill = thirdConstant;
                     *fillPointer = thirdFill;
                     fillDma[0] = (u32)fillPointer;
@@ -4542,13 +4431,13 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
             WaitForVBlankInterrupt();
             {
                 vu16* displayControl;
-                register s32 displayValue asm("r3");
-                register s32 displayCopy asm("r0");
+                register s32 displayValue PIN("r3");
+                register s32 displayCopy PIN("r0");
 
                 displayControl = (vu16*)0x04000000;
                 displayValue = 184;
                 displayValue <<= 5;
-                asm("" : "+r"(displayValue));
+                ASM_BARRIER(: "+r"(displayValue));
                 displayCopy = displayValue;
                 *displayControl = displayCopy;
             }
@@ -4560,18 +4449,18 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
                 SelectCutsceneGfx5(frame, &gfxOam);
             }
             {
-                register s32 guard6 asm("r6");
-                register s32 guard0 asm("r0");
-                register s32 guard1 asm("r1");
-                register s32 guard2 asm("r2");
-                register s32 guard3 asm("r3");
-                asm("" : "=r"(guard6), "=r"(guard0), "=r"(guard1), "=r"(guard2), "=r"(guard3));
+                register s32 guard6 PIN("r6");
+                register s32 guard0 PIN("r0");
+                register s32 guard1 PIN("r1");
+                register s32 guard2 PIN("r2");
+                register s32 guard3 PIN("r3");
+                ASM_BARRIER(: "=r"(guard6), "=r"(guard0), "=r"(guard1), "=r"(guard2), "=r"(guard3));
                 if (treasureCount != 0) {
                     SelectLayeredCutsceneOamSequence00(frame, &primaryOam);
                     SelectLayeredCutsceneOamSequence01(frame, &offsetOam);
                     ConfigureLayeredCutsceneOamOffsets(SelectLayeredCutsceneOamSequence01);
                 } else {
-                    asm("" : : "r"(guard6), "r"(guard0), "r"(guard1), "r"(guard2), "r"(guard3));
+                    ASM_BARRIER(: : "r"(guard6), "r"(guard0), "r"(guard1), "r"(guard2), "r"(guard3));
                     SelectLayeredCutsceneOamSequence10(frame, &primaryOam);
                 }
             }
@@ -4667,14 +4556,14 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
         );
     }
     {
-        register const u16* selectedOam asm("r0");
+        register const u16* selectedOam PIN("r0");
         s16* primaryXPointer;
-        register s16* primaryYPointer asm("r8");
+        register s16* primaryYPointer PIN("r8");
         s16* primaryYLoadPointer;
         s32 primaryYLoaded;
         s32 primaryXPosition;
         s32 primaryYPosition;
-        register s32 primaryYCopy asm("ip");
+        register s32 primaryYCopy PIN("ip");
 
         selectedOam = (const u16*)primaryOam;
         primaryXPointer = &gCutscenePrimaryObjectX;
@@ -4684,18 +4573,18 @@ void UpdateLayeredEndingTreasureCutsceneSequence(s32 inputFrame)
         primaryYLoadPointer = &gCutscenePrimaryObjectY;
         primaryYPointer = primaryYLoadPointer;
         primaryYLoaded = *primaryYLoadPointer;
-        asm("" : "+r"(primaryYLoaded));
+        ASM_BARRIER(: "+r"(primaryYLoaded));
         primaryYCopy = primaryYLoaded;
         primaryYLoaded = gCutsceneBackgroundVerticalOffset;
         primaryYPosition = primaryYCopy;
-        asm("" : "+r"(primaryYLoaded), "+r"(primaryYPosition));
+        ASM_BARRIER(: "+r"(primaryYLoaded), "+r"(primaryYPosition));
         primaryYPosition -= primaryYLoaded;
         primaryYPosition -= verticalWave;
         primaryYCopy = primaryYPosition;
-        asm volatile("" : "+r"(primaryYCopy));
+        ASM_BARRIER_VOLATILE(: "+r"(primaryYCopy));
         destination = AppendCutsceneOamTemplate(selectedOam, destination, primaryXPosition, primaryYPosition);
         if (gUnk_3002C60 > 5) {
-            register s16* primaryYLowPointer asm("r4");
+            register s16* primaryYLowPointer PIN("r4");
 
             selectedOam = (const u16*)offsetOam;
             primaryXPosition = *primaryXPointer - gCutsceneBackgroundHorizontalOffset;
@@ -4780,7 +4669,7 @@ void InitializeEndingTreasureCutscene(void)
 
     {
         s32 negativeValue;
-        register s16 initialScroll asm("r1");
+        register s16 initialScroll PIN("r1");
 
         gCutsceneAnimationFinished = (initialScroll = (negativeValue = -16));
 
@@ -4807,7 +4696,7 @@ void InitializeEndingTreasureCutscene(void)
     REG_WINOUT = 0x083F;
     REG_DISPCNT = 0x9F00;
 
-    m4aMPlayFadeOut(gMPlayTable[gSongTable[800].ms].info, 30);
+    m4aMPlayFadeOut(GP(gMPlayTable[gSongTable[800].ms].info), 30);
     m4aSongNumStartOrChange(420);
 }
 
@@ -4877,7 +4766,7 @@ void func_8008B20(u32 frame)
     s32 renderPaths = 0;
     s32 sequenceResult;
     u32 timer;
-    register s32 pathFrame asm("r8");
+    register s32 pathFrame PIN("r8");
     s32 pathBase;
 
     secondaryOam = 0;
@@ -4998,7 +4887,7 @@ void func_8008B20(u32 frame)
 
     {
         u16* oamDest = (u16*)gOamBuffer;
-        register u16* yOut asm("r5") = &outputs[1];
+        register u16* yOut PIN("r5") = &outputs[1];
 
         {
             s32 renderCheck = renderPaths;
@@ -5194,7 +5083,7 @@ void InitializeEndingBackgroundSetup(void)
     {
         vu16* bgRegister;
         u32 registerValue;
-        register u16 storeValue asm("r0");
+        register u16 storeValue PIN("r0");
 
         bgRegister = (vu16*)REG_ADDR_BG0CNT;
         registerValue = 0x5000;
@@ -5219,7 +5108,7 @@ void InitializeEndingBackgroundSetup(void)
 
     {
         vu16* scroll;
-        register u16 value asm("r0");
+        register u16 value PIN("r0");
 
         scroll = (vu16*)REG_ADDR_BG0HOFS;
         value = gCutsceneAnimationFinished;
@@ -5594,7 +5483,7 @@ void func_800A43C(s32 inputFrame)
     u16* specialOam;
     u16* particleOam;
     u16* pathOam;
-    register u16* destination asm("r6");
+    register u16* destination PIN("r6");
     s32 renderTreasurePaths;
     s16 pathX;
     s16 pathY;
@@ -5659,7 +5548,7 @@ void func_800A43C(s32 inputFrame)
             break;
 
         case 3: {
-            register s32 renderOne asm("r5");
+            register s32 renderOne PIN("r5");
             renderOne = 1;
             renderTreasurePaths = renderOne;
         }
@@ -5679,8 +5568,7 @@ void func_800A43C(s32 inputFrame)
             if ((u32)gUnk_3002C64 <= 479) {
                 SelectEndingCutsceneOamSequence10(gUnk_3002C64, (u16**)&mainOam);
             } else {
-                register s32 frameOffset asm("r1") = -480;
-                asm("" : "+r"(frameOffset));
+                register s32 frameOffset PIN("r1") = -480;
                 SelectEndingCutsceneOamSequence16(gUnk_3002C64 + frameOffset, (u16**)&mainOam);
             }
             gUnk_3002C64++;
@@ -5688,11 +5576,10 @@ void func_800A43C(s32 inputFrame)
             break;
 
         case 4: {
-            register s32 frameCheck asm("r2");
+            register s32 frameCheck PIN("r2");
             s32 mask;
             mask = 15;
             frameCheck = frame;
-            asm("" : "+r"(mask), "+r"(frameCheck));
             mask &= frameCheck;
             if (mask == 15) {
                 u16* coeffAPtr = (u16*)&gUnk_3002C5A;
@@ -5737,10 +5624,9 @@ void func_800A43C(s32 inputFrame)
                 }
                 {
                     s32 selectorFrame;
-                    register s32 selectorOffset asm("r3");
+                    register s32 selectorOffset PIN("r3");
                     selectorFrame = gUnk_3002C64;
                     selectorOffset = -312;
-                    asm("" : "+r"(selectorOffset) : "r"(selectorFrame));
                     selectorFrame += selectorOffset;
                     if (SelectEndingCutsceneOamSequence13(selectorFrame, (u16**)&mainOam) != 0) {
                         gUnk_3002C64 = 0;
@@ -5829,8 +5715,8 @@ void func_800A43C(s32 inputFrame)
     }
 
     if ((u16)gUnk_3002C5A > 7) {
-        register s16* xPositions asm("r8");
-        register s16* yPositions asm("r9");
+        s16* xPositions;
+        s16* yPositions;
         xPositions = gCutsceneObjectXPositions;
         yPositions = gCutsceneObjectYPositions;
         UpdateEndingCutsceneParticlePositions();
@@ -5838,650 +5724,227 @@ void func_800A43C(s32 inputFrame)
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (0), &particleOam) != 0) {
                 s16* randomPointer;
-                s32 value;
-                s32 multiplier;
-                s32 constantValue;
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r3");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                value = *randomPointer;
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r1");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    s32 negativeBase;
-                    negativeBase = 1084;
-                    remainderBase = product + negativeBase;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
-                value = *randomPointer;
-                value += 24;
-                value <<= 8;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s16* xStore asm("r5");
-                    xStore = xPositions;
-                    *xStore = value;
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
             }
-            {
-                register s16 xStep asm("r3");
-                s32 yStep;
-                destination = AppendCutsceneOamTemplate(
-                    particleOam,
-                    destination,
-                    ({
-                        s16* xPointer;
-                        u32 xValue;
-                        xPointer = xPositions;
-                        xValue = ((u16)*xPointer) >> 8;
-                        xStep = 2;
-                        xPositions = (s16*)((u8*)xPositions + xStep);
-                        xValue;
-                    }),
-                    ({
-                        register s16* yPointer asm("r4");
-                        u32 yValue;
-                        yPointer = yPositions;
-                        yValue = (u16)*yPointer;
-                        yStep = 2;
-                        yPositions = (s16*)((u8*)yPositions + yStep);
-                        yValue;
-                    })
-                );
-            }
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
 
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (9), &particleOam) != 0) {
                 s16* randomPointer;
-                register s32 value asm("r0");
-                s32 multiplier;
-                register s32 constantValue asm("r4");
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r2");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                value = *randomPointer;
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r3");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    constantValue += 63;
-                    remainderBase = product + constantValue;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s32 zeroIndex asm("r5");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
-                value += 24;
-                value <<= 8;
-                *xPositions = value;
             }
-            {
-                register s32 coordinateStep asm("r4");
-                destination = AppendCutsceneOamTemplate(
-                    particleOam,
-                    destination,
-                    ({
-                        register s16* xPointer asm("r3");
-                        u32 xValue;
-                        xPointer = xPositions;
-                        xValue = ((u16)*xPointer) >> 8;
-                        coordinateStep = 2;
-                        xPositions = (s16*)((u8*)xPositions + coordinateStep);
-                        xValue;
-                    }),
-                    ({
-                        register s16* yPointer asm("r5");
-                        u32 yValue;
-                        yPointer = yPositions;
-                        yValue = (u16)*yPointer;
-                        yPositions = (s16*)((u8*)yPositions + coordinateStep);
-                        yValue;
-                    })
-                );
-            }
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
 
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (18), &particleOam) != 0) {
                 s16* randomPointer;
-                register s32 value asm("r0");
-                s32 multiplier;
-                register s32 constantValue asm("r4");
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r2");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                {
-                    register s32 zeroIndex asm("r1");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r3");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    constantValue += 63;
-                    remainderBase = product + constantValue;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s32 zeroIndex asm("r5");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
-                value += 24;
-                value <<= 8;
-                *xPositions = value;
             }
-            {
-                register s32 coordinateStep asm("r4");
-                destination = AppendCutsceneOamTemplate(
-                    particleOam,
-                    destination,
-                    ({
-                        register s16* xPointer asm("r3");
-                        u32 xValue;
-                        xPointer = xPositions;
-                        xValue = ((u16)*xPointer) >> 8;
-                        coordinateStep = 2;
-                        xPositions = (s16*)((u8*)xPositions + coordinateStep);
-                        xValue;
-                    }),
-                    ({
-                        register s16* yPointer asm("r5");
-                        u32 yValue;
-                        yPointer = yPositions;
-                        yValue = (u16)*yPointer;
-                        yPositions = (s16*)((u8*)yPositions + coordinateStep);
-                        yValue;
-                    })
-                );
-            }
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
 
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (27), &particleOam) != 0) {
                 s16* randomPointer;
-                register s32 value asm("r0");
-                s32 multiplier;
-                register s32 constantValue asm("r4");
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r2");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                {
-                    register s32 zeroIndex asm("r1");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r3");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    constantValue += 63;
-                    remainderBase = product + constantValue;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s32 zeroIndex asm("r5");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
-                value += 24;
-                value <<= 8;
-                *xPositions = value;
             }
-            {
-                register s32 coordinateStep asm("r4");
-                destination = AppendCutsceneOamTemplate(
-                    particleOam,
-                    destination,
-                    ({
-                        register s16* xPointer asm("r3");
-                        u32 xValue;
-                        xPointer = xPositions;
-                        xValue = ((u16)*xPointer) >> 8;
-                        coordinateStep = 2;
-                        xPositions = (s16*)((u8*)xPositions + coordinateStep);
-                        xValue;
-                    }),
-                    ({
-                        register s16* yPointer asm("r5");
-                        u32 yValue;
-                        yPointer = yPositions;
-                        yValue = (u16)*yPointer;
-                        yPositions = (s16*)((u8*)yPositions + coordinateStep);
-                        yValue;
-                    })
-                );
-            }
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
 
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (36), &particleOam) != 0) {
                 s16* randomPointer;
-                register s32 value asm("r0");
-                s32 multiplier;
-                register s32 constantValue asm("r4");
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r2");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                {
-                    register s32 zeroIndex asm("r1");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r3");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    constantValue += 63;
-                    remainderBase = product + constantValue;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s32 zeroIndex asm("r5");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
-                value += 24;
-                value <<= 8;
-                *xPositions = value;
             }
-            {
-                register s32 coordinateStep asm("r4");
-                destination = AppendCutsceneOamTemplate(
-                    particleOam,
-                    destination,
-                    ({
-                        register s16* xPointer asm("r3");
-                        u32 xValue;
-                        xPointer = xPositions;
-                        xValue = ((u16)*xPointer) >> 8;
-                        coordinateStep = 2;
-                        xPositions = (s16*)((u8*)xPositions + coordinateStep);
-                        xValue;
-                    }),
-                    ({
-                        register s16* yPointer asm("r5");
-                        u32 yValue;
-                        yPointer = yPositions;
-                        yValue = (u16)*yPointer;
-                        yPositions = (s16*)((u8*)yPositions + coordinateStep);
-                        yValue;
-                    })
-                );
-            }
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
 
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (45), &particleOam) != 0) {
                 s16* randomPointer;
-                register s32 value asm("r0");
-                s32 multiplier;
-                register s32 constantValue asm("r4");
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r2");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                {
-                    register s32 zeroIndex asm("r1");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r3");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    constantValue += 63;
-                    remainderBase = product + constantValue;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s32 zeroIndex asm("r5");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
-                value += 24;
-                value <<= 8;
-                *xPositions = value;
             }
-            {
-                register s32 coordinateStep asm("r4");
-                destination = AppendCutsceneOamTemplate(
-                    particleOam,
-                    destination,
-                    ({
-                        register s16* xPointer asm("r3");
-                        u32 xValue;
-                        xPointer = xPositions;
-                        xValue = ((u16)*xPointer) >> 8;
-                        coordinateStep = 2;
-                        xPositions = (s16*)((u8*)xPositions + coordinateStep);
-                        xValue;
-                    }),
-                    ({
-                        register s16* yPointer asm("r5");
-                        u32 yValue;
-                        yPointer = yPositions;
-                        yValue = (u16)*yPointer;
-                        yPositions = (s16*)((u8*)yPositions + coordinateStep);
-                        yValue;
-                    })
-                );
-            }
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
 
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (54), &particleOam) != 0) {
                 s16* randomPointer;
-                register s32 value asm("r0");
-                s32 multiplier;
-                register s32 constantValue asm("r4");
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r2");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                {
-                    register s32 zeroIndex asm("r1");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r3");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    constantValue += 63;
-                    remainderBase = product + constantValue;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s32 zeroIndex asm("r5");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
-                value += 24;
-                value <<= 8;
-                *xPositions = value;
             }
-            {
-                register s32 coordinateStep asm("r4");
-                destination = AppendCutsceneOamTemplate(
-                    particleOam,
-                    destination,
-                    ({
-                        register s16* xPointer asm("r3");
-                        u32 xValue;
-                        xPointer = xPositions;
-                        xValue = ((u16)*xPointer) >> 8;
-                        coordinateStep = 2;
-                        xPositions = (s16*)((u8*)xPositions + coordinateStep);
-                        xValue;
-                    }),
-                    ({
-                        register s16* yPointer asm("r5");
-                        u32 yValue;
-                        yPointer = yPositions;
-                        yValue = (u16)*yPointer;
-                        yPositions = (s16*)((u8*)yPositions + coordinateStep);
-                        yValue;
-                    })
-                );
-            }
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
 
         do {
             if (SelectEndingCutsceneOamSequence27(frame + (63), &particleOam) != 0) {
                 s16* randomPointer;
-                register s32 value asm("r0");
-                s32 multiplier;
-                register s32 constantValue asm("r4");
                 s32 product;
                 s32 sum;
-                register s32 remainderBase asm("r0");
-                register s16* yStore asm("r2");
+                s32 remainderBase;
                 randomPointer = &gUnk_3002CA6;
-                {
-                    register s32 zeroIndex asm("r1");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                multiplier = 109;
-                value *= multiplier;
-                constantValue = 1021;
-                value += constantValue;
-                value = -value;
-                value %= 24;
-                yStore = yPositions;
-                *yStore = value;
-                {
-                    register s32 zeroIndex asm("r3");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
-                }
-                product = value * multiplier;
-                sum = product + constantValue;
+                *yPositions = -(*randomPointer * 109 + 1021) % 24;
+                product = *randomPointer * 109;
+                sum = product + 1021;
                 remainderBase = sum;
-                if (sum < 0) {
-                    constantValue += 63;
-                    remainderBase = product + constantValue;
-                }
-                remainderBase >>= 6;
-                remainderBase <<= 6;
-                remainderBase = sum - remainderBase;
-                *randomPointer = remainderBase;
+                if (sum < 0)
+                    remainderBase = product + 1084;
+                *randomPointer = sum - ((remainderBase >> 6) << 6);
                 {
-                    register s32 zeroIndex asm("r5");
-                    zeroIndex = 0;
-                    /* Thumb-1 LDRSH has no immediate-offset form, so this load needs a zero
-                     * index register; in plain C agbcc picks it and the choice mismatches. */
-                    asm volatile("ldrsh %0, [%1, %2]" : "=r"(value) : "r"(randomPointer), "r"(zeroIndex));
+                    register s32 value PIN("r0");
+                    value = *randomPointer;
+                    value += 24;
+                    value <<= 8;
+                    *xPositions = value;
                 }
-                value += 24;
-                value <<= 8;
-                *xPositions = value;
             }
-            destination = AppendCutsceneOamTemplate(
-                particleOam,
-                destination,
-                ({
-                    register s16* xPointer asm("r3");
-                    xPointer = xPositions;
-                    ((u16)*xPointer) >> 8;
-                }),
-                ({
-                    register s16* yPointer asm("r4");
-                    yPointer = yPositions;
-                    (u16) * yPointer;
-                })
-            );
+            destination = AppendCutsceneOamTemplate(particleOam, destination,
+                (u16)*xPositions++ >> 8, (u16)*yPositions++);
         } while (0);
     }
 
     {
-        register s32 renderPathsCheck asm("r5");
+        register s32 renderPathsCheck PIN("r5");
         u32* timerPointer;
-        u32* timerPointerLow;
         u16** pathOamAddress;
-        register u16** pathOamAddressLow asm("r1");
         renderPathsCheck = renderTreasurePaths;
         if (renderPathsCheck != 0) {
-            timerPointerLow = &gUnk_3002C68;
-            timerPointer = timerPointerLow;
-            timer = *timerPointerLow;
+            timerPointer = &gUnk_3002C68;
+            timer = *timerPointer;
             pathFrame = 0;
             if (timer > 115) {
                 pathFrame = timer;
             }
 
-            pathOamAddressLow = (u16**)&pathOam;
-            pathOamAddress = pathOamAddressLow;
-            SelectEndingCutsceneOamSequence38(pathFrame, pathOamAddressLow);
+            pathOamAddress = (u16**)&pathOam;
+            SelectEndingCutsceneOamSequence38(pathFrame, pathOamAddress);
             {
                 s32* readPointer;
                 readPointer = (s32*)timerPointer;
@@ -6578,7 +6041,6 @@ void func_800A43C(s32 inputFrame)
             }
         }
     }
-    asm("" : "+m"(renderTreasurePaths));
 
     destination = AppendCutsceneOamTemplate(treasureOam, destination, gCutsceneAnimationFinished, gUnk_3002C9A);
     if (gUnk_3002CA4 != 0) {
@@ -6829,8 +6291,8 @@ void WriteCutsceneOamAffineMatrix(u32 matrixIndex, s32 angle, s32 scaleX, s32 sc
     *destination = FixedMul(cosine, (s16)FixedInverse((s16)scaleY));
     destination++;
 
-    if ((OamData*)destination > gUnk_3002C70) {
-        gUnk_3002C70 = (OamData*)destination;
+    if ((OamData*)destination > GP(gUnk_3002C70)) {
+        GP_SET(gUnk_3002C70, (OamData*)destination);
     }
 }
 
@@ -6839,8 +6301,7 @@ void WaitForVBlankInterrupt(void)
     gInterruptCheck &= 0xFFFE;
 
     do {
-        /* agbcc has no C expression for the BIOS Halt SWI; this is the exact target svc 2. */
-        asm("svc 2");
+        SYSCALL(SYSCALL_Halt);
     } while ((gInterruptCheck & 1) == 0);
 }
 
@@ -6890,8 +6351,8 @@ u16* AppendCutsceneOamTemplate(const u16* source, u16* destination, s32 xOffset,
             destination += 2;
             count--;
         }
-        if (destination > (u16*)gUnk_3002C70) {
-            gUnk_3002C70 = (OamData*)destination;
+        if (destination > (u16*)GP(gUnk_3002C70)) {
+            GP_SET(gUnk_3002C70, (OamData*)destination);
         }
     }
     return destination;
@@ -6899,14 +6360,14 @@ u16* AppendCutsceneOamTemplate(const u16* source, u16* destination, s32 xOffset,
 
 void FinalizeCutsceneOamBuffer(u16* destination)
 {
-    while (destination < (u16*)gUnk_3002C70) {
+    while (destination < (u16*)GP(gUnk_3002C70)) {
         *destination = 0xD0;
         destination++;
         *destination = 0;
         destination += 3;
     }
 
-    gUnk_3002C6C = (u32)gUnk_3002C70 - (u32)gOamBuffer;
+    gUnk_3002C6C = (u32)GP(gUnk_3002C70) - (u32)gOamBuffer;
 }
 
 void ResetCutsceneBackgroundRegisters(void)
@@ -7989,7 +7450,7 @@ u16* CutsceneWarioDrawPoseOam(s32 xOffset, s32 yOffset, u16 priority, u16 heldKe
 
     gButtonsPressed = pressedKeys;
     gButtonsHeld = heldKeys;
-    sWarioPoseHandlerTable[gWarioData.reaction]();
+    GF(sWarioPoseHandlerTable[gWarioData.reaction])();
     gButtonsPressed = oldPressed;
     gButtonsHeld = oldHeld;
 
@@ -7998,11 +7459,11 @@ u16* CutsceneWarioDrawPoseOam(s32 xOffset, s32 yOffset, u16 priority, u16 heldKe
     if (isFacingRight) {
         direction = 0;
     }
-    sUnk_82DED30[gWarioData.reaction](direction);
+    GF(sUnk_82DED30[gWarioData.reaction])(direction);
 
     gOamSlotsUsed = 0;
     oamDst = (u16*)gOamBuffer;
-    oamSrc = (u16*)gWarioData.pOamData;
+    oamSrc = (u16*)GP(gWarioData.pOamData);
     oamCount = oldHeld = *(oamSrc++);
 
     isFacingRight = 0;
@@ -8048,7 +7509,7 @@ void CutsceneWarioLoadObjTiles(void)
 
     if (gWarioData.objData1Size != 0) {
         dma = (vu32*)0x040000D4;
-        dma[0] = (u32)gWarioData.pObjData1;
+        dma[0] = (u32)GP(gWarioData.pObjData1);
         dma[1] = 0x06010000;
         control = (gWarioData.objData1Size >> 1) | 0x80000000;
         dma[2] = control;
@@ -8057,7 +7518,7 @@ void CutsceneWarioLoadObjTiles(void)
 
     if (gWarioData.objData2Size != 0) {
         dma = (vu32*)0x040000D4;
-        dma[0] = (u32)gWarioData.pObjData2;
+        dma[0] = (u32)GP(gWarioData.pObjData2);
         dma[1] = 0x06010400;
         control = (gWarioData.objData2Size >> 1) | 0x80000000;
         dma[2] = control;
@@ -8502,7 +7963,7 @@ s32 SelectLayeredCutsceneOamSequence20(s32 timer, u8** oamFrame)
 
 void SelectLayeredCutsceneOamSequence21(s32 timer, u8** oamFrame)
 {
-    register u8* frameOam asm("r2");
+    register u8* frameOam PIN("r2");
 
     frameOam = &sLayeredCutsceneOamFrame091;
     *oamFrame = frameOam;
@@ -8510,7 +7971,7 @@ void SelectLayeredCutsceneOamSequence21(s32 timer, u8** oamFrame)
 
 void SelectLayeredCutsceneOamSequence22(s32 timer, u8** oamFrame)
 {
-    register u8* frameOam asm("r2");
+    register u8* frameOam PIN("r2");
 
     frameOam = &sLayeredCutsceneOamFrame092;
     *oamFrame = frameOam;
@@ -8518,7 +7979,7 @@ void SelectLayeredCutsceneOamSequence22(s32 timer, u8** oamFrame)
 
 void SelectLayeredCutsceneOamSequence23(s32 timer, u8** oamFrame)
 {
-    register u8* frameOam asm("r2");
+    register u8* frameOam PIN("r2");
 
     frameOam = &sLayeredCutsceneOamFrame093;
     *oamFrame = frameOam;
@@ -8526,7 +7987,7 @@ void SelectLayeredCutsceneOamSequence23(s32 timer, u8** oamFrame)
 
 void SelectLayeredCutsceneOamSequence24(s32 timer, u8** oamFrame)
 {
-    register u8* frameOam asm("r2");
+    register u8* frameOam PIN("r2");
 
     frameOam = &sLayeredCutsceneOamFrame094;
     *oamFrame = frameOam;
@@ -8538,7 +7999,7 @@ s32 SelectCutsceneGfx1(s32 timer, u8** outGfx)
     frameTimer = timer % 24;
 
     if (frameTimer <= 5) {
-        *outGfx = &sCutsceneGfx1_Frame0;
+        *outGfx = GBA_AS(*outGfx, &sCutsceneGfx1_Frame0);
     } else if (frameTimer <= 11) {
         *outGfx = &sCutsceneGfx1_Frame1;
     } else if (frameTimer <= 17) {
@@ -10614,8 +10075,8 @@ s32 ReadEndingCutsceneIndexedPathPair(s32 pathIndex, u32 timer, u16* xOut, u16* 
         timer = maxTimer;
     }
 
-    xPath = sEndingCutscenePathXTable[pathIndex];
-    yPath = sEndingCutscenePathYTable[pathIndex];
+    xPath = GP(sEndingCutscenePathXTable[pathIndex]);
+    yPath = GP(sEndingCutscenePathYTable[pathIndex]);
 
     *xOut = xPath[timer];
     *yOut = yPath[timer];
@@ -10945,8 +10406,8 @@ s32 CalculateCutsceneScrollPath01(s32 tableIndex, s32 step, s16* pX, s16* pY)
     u16* table2;
     s32 index;
 
-    table1 = sUnk_878E7C0[(s16)tableIndex];
-    table2 = sUnk_878E7D0[(s16)tableIndex];
+    table1 = GP(sUnk_878E7C0[(s16)tableIndex]);
+    table2 = GP(sUnk_878E7D0[(s16)tableIndex]);
     index = 0;
     if (step >= 0) {
         index = step;
@@ -10965,8 +10426,8 @@ s32 CalculateCutsceneScrollPath02(s32 tableIndex, s32 step, s16* pX, s16* pY)
     u16* table2;
     s32 index;
 
-    table1 = sUnk_878E7E0[(s16)tableIndex];
-    table2 = sUnk_878E7F0[(s16)tableIndex];
+    table1 = GP(sUnk_878E7E0[(s16)tableIndex]);
+    table2 = GP(sUnk_878E7F0[(s16)tableIndex]);
     index = 0;
     if (step >= 0) {
         index = step;

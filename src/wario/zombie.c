@@ -6,13 +6,14 @@
 #include "sound.h"
 #include "voice_set.h"
 #include "wario.h"
+#include "wario/normal.h"
 #include "wario/swimming.h"
 #include "wario/zombie.h"
 #include "wario_palette.h"
 
 u8 UpdateZombieWario(void)
 {
-    return sZombieWarioPoseTable[gWarioData.pose]();
+    return GF(sZombieWarioPoseTable[gWarioData.pose])();
 }
 
 u8 ZombieWarioTransforming(void)
@@ -58,7 +59,7 @@ u8 ZombieWarioWalking(void)
             active ^= direction;
             active &= held;
             active <<= 16;
-            asm("" : "+r"(active));
+            ASM_BARRIER(: "+r"(active));
             if (active != 0) {
                 return 11;
             }
@@ -132,7 +133,7 @@ u8 ZombieWarioFalling(void)
 
     {
         const u16 *buttons;
-        register struct WarioData *address asm("r1");
+        register struct WarioData *address PIN("r1");
         u32 velocity;
 
         buttons = &gButtonsHeld;
@@ -155,7 +156,7 @@ u8 ZombieWarioFalling(void)
             velocity ^= direction;
             velocity &= held;
             velocity <<= 16;
-            asm("" : "+r"(velocity));
+            ASM_BARRIER(: "+r"(velocity));
             velocity >>= 16;
             if (velocity != 0) {
                 return 12;
@@ -405,10 +406,10 @@ void UpdateZombieWarioMotion(void)
         else xVelocity = *(u16 *)&wario->xVelocity;
         xVelocity <<= 16; xVelocity = (s32)xVelocity >> 19; xVelocity <<= 16; xVelocity >>= 16;
         {
-            register u32 delta asm("r2");
+            register u32 delta PIN("r2");
             struct WarioData *positionWario;
             u16 xPosition;
-            delta = xVelocity; asm("" : "+r"(delta)); positionWario = &gWarioData;
+            delta = xVelocity; ASM_BARRIER(: "+r"(delta)); positionWario = &gWarioData;
             xPosition = positionWario->xPosition; xPosition += delta; positionWario->xPosition = xPosition;
         }
     }
@@ -557,16 +558,16 @@ void LoadZombieWarioGraphics(int variant)
 
     graphicsVariant = (u8)variant;
     UpdateWarioPositionHistory();
-    frame = sZombieWarioGraphicsTable[gWarioData.pose][graphicsVariant];
+    frame = GP(sZombieWarioGraphicsTable[gWarioData.pose][graphicsVariant]);
     frame += gWarioData.unk_1F;
-    gfx = frame->gfx;
+    gfx = GP(frame->gfx);
     gWarioData.objData1Size = gfx[0] << 5;
     gfx++;
     gWarioData.objData2Size = gfx[0] << 5;
     gfx++;
-    gWarioData.pObjData1 = (u8 *)gfx;
-    gWarioData.pObjData2 = (u8 *)gfx + gWarioData.objData1Size;
-    gWarioData.pOamData = frame->oam;
+    GP_SET(gWarioData.pObjData1, (u8 *)gfx);
+    GP_SET(gWarioData.pObjData2, (u8 *)gfx + gWarioData.objData1Size);
+    GP_SET(gWarioData.pOamData, GP(frame->oam));
     gWarioPaletteSize = 0x40;
     CopyWarioPalette(sZombieWarioPalette, 0, 0x20);
 }
@@ -581,9 +582,9 @@ void UpdateZombieWarioMusic(void)
 
     if (gWarioMusicState != 9) {
         table = gMPlayTable;
-        player0 = table[0].info;
+        player0 = GP(table[0].info);
         m4aMPlayTempoControl(player0, 200);
-        player1 = table[1].info;
+        player1 = GP(table[1].info);
         { struct MusicPlayerInfo *a0; int a1; a0=player1; a1=200; m4aMPlayTempoControl(a0,a1); }
         tracks = 0xFFFF;
         pitch = -256;

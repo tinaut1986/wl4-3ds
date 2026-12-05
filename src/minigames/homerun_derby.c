@@ -7,7 +7,7 @@
 #include "oam.h"
 #include "stage_select.h"
 
-struct Dma3Regs {
+struct AGB_ALIGN Dma3Regs {
     vu32 src;
     vu32 dst;
     vu32 cnt;
@@ -15,10 +15,22 @@ struct Dma3Regs {
 
 #define DMA3 ((volatile struct Dma3Regs *)0x040000D4)
 
+#define HR_DMA(s, d, c) \
+    DMA3->src = (u32)(s); \
+    DMA3->dst = (d); \
+    DMA3->cnt = (c); \
+    dmaStatus = DMA3->cnt; \
+    dmaStatus = DMA3->cnt; \
+    if ((s32)dmaStatus < 0) { \
+        do { \
+            dmaStatus = DMA3->cnt & 0x80000000; \
+        } while (dmaStatus != 0); \
+    }
+
 
 typedef u8 OamByte;
 
-struct HomerunBallState {
+struct AGB_ALIGN HomerunBallState {
     u16 animationTimer;
     u16 animationFrame;
     u16 xPosition;
@@ -34,7 +46,7 @@ struct HomerunBallState {
 };
 
 
-struct HomerunBallRenderState {
+struct AGB_ALIGN HomerunBallRenderState {
     u16 animationTimer;
     u16 animationFrame;
     s16 xPosition;
@@ -50,7 +62,7 @@ struct HomerunBallRenderState {
     s16 scale;
 };
 
-struct HomerunBatState {
+struct AGB_ALIGN HomerunBatState {
     u16 animationTimer;
     u16 animationFrame;
     u16 angle;
@@ -58,7 +70,7 @@ struct HomerunBatState {
     u8 contactFrame;
 };
 
-struct HomerunCameraState {
+struct AGB_ALIGN HomerunCameraState {
     u16 reserved0;
     u16 reserved2;
     u16 scale;
@@ -69,7 +81,7 @@ struct HomerunCameraState {
     u8 oamMode;
 };
 
-struct HomerunSimpleAnimation {
+struct AGB_ALIGN HomerunSimpleAnimation {
     u16 animationTimer;
     u16 animationFrame;
     s16 xPosition;
@@ -79,19 +91,19 @@ struct HomerunSimpleAnimation {
     u8 nextAnimationIndex;
 };
 
-struct HomerunPitcherState {
+struct AGB_ALIGN HomerunPitcherState {
     u16 animationTimer;
     u16 animationFrame;
     u8 animationIndex;
     u8 pitchCounter;
 };
 
-struct HomerunAnimationCursor {
+struct AGB_ALIGN HomerunAnimationCursor {
     u16 animationTimer;
     u16 animationFrame;
 };
 
-struct HomerunBonusState {
+struct AGB_ALIGN HomerunBonusState {
     u16 animationTimer;
     u16 animationFrame;
     u16 xPosition;
@@ -135,8 +147,8 @@ extern u8 gHomerunPitchLevel;
 extern u16 gMedalCount;
 extern u16 gMinigameHighScores;
 
-extern struct AnimationFrame *sHomerunPitcherAnimations[];
-extern struct AnimationFrame *sHomerunResultAnimations[];
+extern GBA_PTR(struct AnimationFrame *) sHomerunPitcherAnimations[];
+extern GBA_PTR(struct AnimationFrame *) sHomerunResultAnimations[];
 extern u16 sHomerunPitchSounds[];
 extern u8 sHomerunPitchPathChoices[];
 extern u8 sHomerunPitchAnimationsNormal[];
@@ -147,16 +159,16 @@ extern const u16 sHomerunPitchPathY[];
 extern u8 sHomerunHitSpeed[];
 extern s8 sHomerunHitLift[];
 extern const u8 sHomerunBatAngles[];
-extern struct AnimationFrame *sHomerunBonusAnimations[];
+extern GBA_PTR(struct AnimationFrame *) sHomerunBonusAnimations[];
 extern s32 sHomerunBonusYLimits[];
 extern struct AnimationFrame sHomerunBallIdleAnimation[];
 extern struct AnimationFrame sHomerunBallHitAnimation[];
 extern struct AnimationFrame sHomerunBallHitDurations[];
 extern struct AnimationFrame sHomerunBatAnimation[];
 extern struct AnimationFrame sHomerunBallPitchAnimation[];
-extern u16 *sHomerunCameraOamMode2;
-extern u16 *sHomerunCameraOamMode1;
-extern u16 *sHomerunStaticOam;
+extern GBA_PTR(u16 *) sHomerunCameraOamMode2;
+extern GBA_PTR(u16 *) sHomerunCameraOamMode1;
+extern GBA_PTR(u16 *) sHomerunStaticOam;
 extern struct AnimationFrame sHomerunBallPitchDurations[];
 extern u8 sHomerunBgTilemapA[];
 extern u8 sHomerunBgTilemapB[];
@@ -181,20 +193,20 @@ s32 UpdateHomerunDerby(void)
 {
     u8 *stateAddress;
     u8 *savedStateAddress;
-    register u8 *cameraData asm("r4");
+    register u8 *cameraData PIN("r4");
     u8 *cameraDataForExit;
     u8 *swingActiveFlag;
     u8 *pitchAnimationTable;
     u8 *pitcherData;
     u8 *pitcherState;
-    register u8 *pitcherDataForSound asm("r5");
+    register u8 *pitcherDataForSound PIN("r5");
     u8 *ballState;
     u8 currentState;
     s32 difficulty;
     s32 pitchAnimationIndex;
     s32 updatedMissCount;
     u8 animationIndex;
-    register s32 nextValue asm("r0");
+    register s32 nextValue PIN("r0");
 
     stateAddress = &gMinigameState;
     currentState = *stateAddress;
@@ -451,7 +463,7 @@ s32 UpdateHomerunDerby(void)
 void ResetHomerunDerbyRound(void)
 {
     u16 zeroHalfword;
-    register u8 zeroByte asm("r3");
+    register u8 zeroByte PIN("r3");
     u16 *ballState;
     u16 *batState;
     u16 *pitcherState;
@@ -494,196 +506,108 @@ void ResetHomerunDerbyRound(void)
 
 void InitHomerunDerby(void)
 {
-    register u8 *difficultyPointer asm("r12");
-    register u8 *pitchLevelPointer asm("r8");
-    register u8 *backgroundTilemapB asm("r9");
-    register u8 *backgroundTilemapD asm("r10");
-    u8 *backgroundTiles;
-    u8 *objectPalette;
-    u8 *objectTiles;
-    u8 *backgroundTilemapA;
-    register u32 dmaBusyMask asm("r2");
-    u32 zeroValue;
     u32 dmaStatus;
+    struct HomerunCameraState* camera;
+    register u32 dmaMask PIN("r2");
 
     DMA3->src = (u32)sHomerunBgPalette;
     DMA3->dst = 0x05000000;
     DMA3->cnt = 0x80000100;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
-    dmaBusyMask = 0x80000000;
-    objectPalette = sHomerunObjPalette;
-    backgroundTiles = sHomerunBgTiles;
-    objectTiles = sHomerunObjTiles;
-    difficultyPointer = &gDifficulty;
-    backgroundTilemapA = sHomerunBgTilemapA;
-    backgroundTilemapB = sHomerunBgTilemapB;
-    backgroundTilemapD = sHomerunBgTilemapD;
-    pitchLevelPointer = &gHomerunPitchLevel;
+    dmaMask = 0x80000000;
     if ((s32)dmaStatus < 0) {
-        do {
-            dmaStatus = DMA3->cnt & dmaBusyMask;
-        } while (dmaStatus != 0);
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
-
-    DMA3->src = (u32)objectPalette;
+    DMA3->src = (u32)sHomerunObjPalette;
     DMA3->dst = 0x05000200;
     DMA3->cnt = 0x80000100;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
-    dmaBusyMask = 0x80000000;
+    dmaMask = 0x80000000;
     if ((s32)dmaStatus < 0) {
-        do {
-            dmaStatus = DMA3->cnt & dmaBusyMask;
-        } while (dmaStatus != 0);
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
-
-    DMA3->src = (u32)backgroundTiles;
+    DMA3->src = (u32)sHomerunBgTiles;
     DMA3->dst = 0x06000000;
     DMA3->cnt = 0x80002600;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
-    dmaBusyMask = 0x80000000;
+    dmaMask = 0x80000000;
     if ((s32)dmaStatus < 0) {
-        do {
-            dmaStatus = DMA3->cnt & dmaBusyMask;
-        } while (dmaStatus != 0);
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
-
-    DMA3->src = (u32)objectTiles;
+    DMA3->src = (u32)sHomerunObjTiles;
     DMA3->dst = 0x06010000;
     DMA3->cnt = 0x80004000;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
-    dmaBusyMask = 0x80000000;
+    dmaMask = 0x80000000;
     if ((s32)dmaStatus < 0) {
-        do {
-            dmaStatus = DMA3->cnt & dmaBusyMask;
-        } while (dmaStatus != 0);
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
-
-    {
-        register u8 *difficultyForHardMode asm("r1");
-        difficultyForHardMode = difficultyPointer;
-        if (*difficultyForHardMode == 2) {
-            DMA3->src = (u32)sHomerunHardModeObjTiles;
-            DMA3->dst = 0x06010000;
-            DMA3->cnt = 0x80000800;
-            dmaStatus = DMA3->cnt;
-            dmaStatus = DMA3->cnt;
-            dmaBusyMask = 0x80000000;
-            if ((s32)dmaStatus < 0) {
-                do {
-                    dmaStatus = DMA3->cnt & dmaBusyMask;
-                } while (dmaStatus != 0);
-            }
-        }
-    }
-
-    DMA3->src = (u32)backgroundTilemapA;
-    DMA3->dst = 0x0600C000;
-    dmaStatus = (DMA3->cnt = 0x80000400);
+    if (gDifficulty == 2) {
+        DMA3->src = (u32)sHomerunHardModeObjTiles;
+    DMA3->dst = 0x06010000;
+    DMA3->cnt = 0x80000800;
     dmaStatus = DMA3->cnt;
-    dmaBusyMask = 0x80000000;
+    dmaStatus = DMA3->cnt;
+    dmaMask = 0x80000000;
     if ((s32)dmaStatus < 0) {
-        do {
-            dmaStatus = DMA3->cnt & dmaBusyMask;
-        } while (dmaStatus != 0);
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
-
-    {
-        volatile struct Dma3Regs *dmaRegisters;
-        register u8 *backgroundTilemapC asm("r2");
-        dmaRegisters = DMA3;
-        backgroundTilemapC = sHomerunBgTilemapC;
-        dmaRegisters->src = (u32)backgroundTilemapC;
-        dmaRegisters->dst = 0x0600C800;
-        dmaRegisters->cnt = 0x80000400;
-        dmaStatus = dmaRegisters->cnt;
-        dmaStatus = dmaRegisters->cnt;
-        dmaBusyMask = 0x80000000;
-        if ((s32)dmaStatus < 0) {
-            do {
-                dmaStatus = dmaRegisters->cnt & dmaBusyMask;
-            } while (dmaStatus != 0);
-        }
     }
-
-    {
-        volatile struct Dma3Regs *dmaRegisters;
-        register u8 *backgroundTilemapBReload asm("r6");
-        dmaRegisters = DMA3;
-        backgroundTilemapBReload = backgroundTilemapB;
-        dmaRegisters->src = (u32)backgroundTilemapBReload;
-        dmaRegisters->dst = 0x0600D000;
-        dmaRegisters->cnt = 0x80001000;
-        dmaStatus = dmaRegisters->cnt;
-        dmaStatus = dmaRegisters->cnt;
-        dmaBusyMask = 0x80000000;
-        if ((s32)dmaStatus < 0) {
-            do {
-                dmaStatus = dmaRegisters->cnt & dmaBusyMask;
-            } while (dmaStatus != 0);
-        }
+    DMA3->src = (u32)sHomerunBgTilemapA;
+    DMA3->dst = 0x0600C000;
+    DMA3->cnt = 0x80000400;
+    dmaStatus = DMA3->cnt;
+    dmaStatus = DMA3->cnt;
+    dmaMask = 0x80000000;
+    if ((s32)dmaStatus < 0) {
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
-
-    {
-        volatile struct Dma3Regs *dmaRegisters;
-        dmaRegisters = DMA3;
-        asm("mov r7, %0\n\tstr r7, [r1]" : : "r"(backgroundTilemapD));
-        dmaRegisters->dst = 0x0600F000;
-        dmaRegisters->cnt = 0x80000400;
-        dmaStatus = dmaRegisters->cnt;
+    DMA3->src = (u32)sHomerunBgTilemapC;
+    DMA3->dst = 0x0600C800;
+    DMA3->cnt = 0x80000400;
+    dmaStatus = DMA3->cnt;
+    dmaStatus = DMA3->cnt;
+    dmaMask = 0x80000000;
+    if ((s32)dmaStatus < 0) {
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
+    DMA3->src = (u32)sHomerunBgTilemapB;
+    DMA3->dst = 0x0600D000;
+    DMA3->cnt = 0x80001000;
+    dmaStatus = DMA3->cnt;
+    dmaStatus = DMA3->cnt;
+    dmaMask = 0x80000000;
+    if ((s32)dmaStatus < 0) {
+        do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
+    }
+    DMA3->src = (u32)sHomerunBgTilemapD;
+    DMA3->dst = 0x0600F000;
+    DMA3->cnt = 0x80000400;
+    dmaStatus = DMA3->cnt;
 
     *(vu16 *)0x0400000E = 0x1803;
     *(vu16 *)0x0400000A = 0x1901;
     *(vu16 *)0x04000008 = 0xDA00;
     *(vu16 *)0x0400000C = 0x1E02;
+    *(vu16 *)0x0400001A = 0;
+    *(vu16 *)0x04000018 = 0;
+    *(vu16 *)0x0400001E = 0;
+    *(vu16 *)0x0400001C = 0;
+    gHomerunBgX = 0;
+    gHomerunBgY = 0;
+    *(vu16 *)0x04000012 = 0;
+    *(vu16 *)0x04000010 = 0;
 
-    {
-        vu16 *displayRegister;
-        displayRegister = (vu16 *)0x0400001A;
-        zeroValue = 0;
-        *displayRegister = zeroValue;
-        displayRegister--;
-        *displayRegister = zeroValue;
-        displayRegister += 3;
-        *displayRegister = zeroValue;
-        displayRegister--;
-        *displayRegister = zeroValue;
-        gHomerunBgX = zeroValue;
-        gHomerunBgY = zeroValue;
-        displayRegister -= 5;
-        *displayRegister = zeroValue;
-        displayRegister--;
-        *displayRegister = zeroValue;
+    if (gDifficulty == 2) {
+        gHomerunPitchLevel = 1;
+    } else {
+        gHomerunPitchLevel = 0;
     }
-
-    {
-        register u8 *difficultyForPitchLevel asm("r2");
-        difficultyForPitchLevel = difficultyPointer;
-        if (*difficultyForPitchLevel == 2) {
-            register u8 *pitchLevelOutput asm("r6");
-            dmaStatus = 1;
-            pitchLevelOutput = pitchLevelPointer;
-            *pitchLevelOutput = dmaStatus;
-        } else {
-            {
-                register u8 *pitchLevelStore asm("r7") = pitchLevelPointer;
-
-                asm("strb r1, [r7]" : : "r"(pitchLevelStore) : "memory");
-            }
-        }
-    }
-
-    {
-        u8 *pitchResultPointer;
-        dmaStatus = 4;
-        pitchResultPointer = &gHomerunPitchResult;
-        *pitchResultPointer = dmaStatus;
-    }
-
+    gHomerunPitchResult = 4;
     ResetHomerunDerbyRound();
 
     gHomerunBonusAnimation[0] = 0;
@@ -693,16 +617,12 @@ void InitHomerunDerby(void)
     ((u8 *)gHomerunBonusAnimation)[10] = 0;
     gHomerunBonusCycle = 0;
 
-    {
-        u8 *cameraData;
-        cameraData = gMinigameCamera;
-        dmaStatus = 0x200;
-        *(u16 *)(cameraData + 4) = dmaStatus;
-        *(u16 *)(cameraData + 8) = 0x68;
-        *(u16 *)(cameraData + 10) = 0x40;
-        *(u16 *)(cameraData + 6) = 0;
-        cameraData[12] = 1;
-    }
+    camera = (struct HomerunCameraState*)gMinigameCamera;
+    camera->scale = 0x200;
+    camera->xPosition = 0x68;
+    *(u16*)&camera->yPosition = 0x40;
+    camera->rotation = 0;
+    camera->oamMode = 1;
 
     gMinigameState = 0;
     gMinigameSubstate = 0;
@@ -714,20 +634,9 @@ void InitHomerunDerby(void)
     gHomerunMissCount = 0;
     InitMinigameScoreDisplay();
     *(vu16 *)0x04000054 = 0;
-    {
-        vu16 *displayRegister = (vu16 *)0x04000050;
-        register u32 displayControl asm("r7");
-        register u32 displayControlValue asm("r0");
-
-        *displayRegister = 0x1C42;
-        displayRegister++;
-        *displayRegister = 0x060A;
-        displayRegister -= 0x29;
-        displayControl = 0x80;
-        displayControl <<= 4;
-        displayControlValue = displayControl;
-        *displayRegister = displayControlValue;
-    }
+    *(vu16 *)0x04000050 = 0x1C42;
+    *(vu16 *)0x04000052 = 0x060A;
+    *(vu16 *)0x04000000 = 0x0800;
 }
 
 void ResetHomerunDerbyPitch(void)
@@ -870,13 +779,13 @@ s32 CheckHomerunBatHit(void)
         ((nextPathX * batOffsetY) <= ((nextPathY * batOffsetX) + batCrossProduct))) {
         struct HomerunBatState *batState;
         u8 *trigTable;
-        register u8 contactFrame asm("r3");
-        register s32 velocityMask asm("r5");
-        register s32 sineValue asm("r9");
+        register u8 contactFrame PIN("r3");
+        register s32 velocityMask PIN("r5");
+        register s32 sineValue PIN("r9");
         u8 *velocityTable;
         register unsigned int scaledVelocity;
-        register s32 velocityComponent asm("r0");
-        register s32 trigIndexRegister asm("r1");
+        register s32 velocityComponent PIN("r0");
+        register s32 trigIndexRegister PIN("r1");
         batState = (struct HomerunBatState *)gHomerunBat;
         contactFrame = batState->swingFrame;
         batState->contactFrame = contactFrame;
@@ -945,9 +854,9 @@ s32 UpdateHomerunBatSwing(void)
     u16 *batXPosition;
     u16 *batYPosition;
     const u8 *swingAngles;
-    register s32 batCenterX asm("r6");
-    register s32 swingFrame asm("r2");
-    register const s16 *trigTable asm("r3");
+    register s32 batCenterX PIN("r6");
+    register s32 swingFrame PIN("r2");
+    register const s16 *trigTable PIN("r3");
     s32 batAngle;
     s32 trigValue;
     s32 scaledOffset;
@@ -1001,12 +910,12 @@ done:
 s32 UpdateHomerunHitBall(void)
 {
     struct HomerunBallState *ballState;
-    register s32 xPosition asm("r4");
+    register s32 xPosition PIN("r4");
     s32 yPosition;
-    register s32 nextXPosition asm("r3");
+    register s32 nextXPosition PIN("r3");
     s32 nextYPosition;
     s32 coordinateMask;
-    register s32 workingValue asm("r0");
+    register s32 workingValue PIN("r0");
     u8 *pitchResultPointer;
     u8 pitchResult;
 
@@ -1045,7 +954,7 @@ s32 UpdateHomerunHitBall(void)
                 goto ret0;
             } else {
                 u16 *ballXPosition;
-                register s32 backgroundX asm("r2");
+                register s32 backgroundX PIN("r2");
                 vu16 *backgroundYRegister;
                 s32 backgroundPositionAddress;
 
@@ -1067,11 +976,11 @@ s32 UpdateHomerunHitBall(void)
                 *backgroundYRegister = backgroundX;
                 backgroundYRegister += 3;
                 {
-                    register s32 screenOffset asm("r3");
+                    register s32 screenOffset PIN("r3");
 
                     xPosition = 0xC0;
                     xPosition <<= 1;
-                    asm("" : "+r"(xPosition));
+                    ASM_BARRIER(: "+r"(xPosition));
                     screenOffset = xPosition;
                     backgroundY += screenOffset;
                     backgroundY &= coordinateMask;
@@ -1107,9 +1016,9 @@ s32 UpdateHomerunMissedBall(void)
     struct HomerunBallState *ballState;
     s32 xPosition;
     s32 yPosition;
-    register s32 workingValue asm("r0");
+    register s32 workingValue PIN("r0");
     s32 groundHeight;
-    register s32 minimumY asm("r3");
+    register s32 minimumY PIN("r3");
     u8 *pitchResultPointer;
     u8 pitchResult;
 
@@ -1187,21 +1096,20 @@ void DrawHomerunDerby(void)
   u16 *affinePb;
   u16 *affinePc;
   u16 *affinePd;
-  register struct HomerunCameraState *cameraTransform asm("r9");
+  register struct HomerunCameraState *cameraTransform PIN("r9");
   struct HomerunCameraState *cameraForMatrix;
-  register struct HomerunCameraState *cameraForRotation asm("r3");
-  register struct HomerunPitcherState *pitcherState asm("r3");
-  register struct HomerunSimpleAnimation *activeAnimationState asm("r3");
+  register struct HomerunCameraState *cameraForRotation PIN("r3");
+  register struct HomerunPitcherState *pitcherState PIN("r3");
+  register struct HomerunSimpleAnimation *activeAnimationState PIN("r3");
   struct AnimationFrame *activeAnimation;
-  register u8 *stackFrame asm("sp");
   u32 animationCounterLimit;
-  register u32 oamXMask asm("sl");
+  register u32 oamXMask PIN("sl");
   s32 oamAttributeMask;
   register long preservedOamBits;
-  register OamByte *dataPointer asm("r2");
+  register OamByte *dataPointer PIN("r2");
   OamByte *oamBuffer;
   OamByte *oamEntry;
-  register OamByte *objectState asm("r5");
+  register OamByte *objectState PIN("r5");
   struct HomerunCameraState *cameraForSprites;
   s16 matrixCosine;
   s16 animationMatrixPb;
@@ -1217,9 +1125,9 @@ void DrawHomerunDerby(void)
   s16 ballMatrixNegativeSine;
   int ballMatrixCosineD;
   s16 animationMatrixPa;
-  register unsigned int oamByteMask asm("sl");
-  register OamByte *resultAnimation asm("r4");
-  register s32 workingOffset asm("r0");
+  register unsigned int oamByteMask PIN("sl");
+  register OamByte *resultAnimation PIN("r4");
+  register s32 workingOffset PIN("r0");
   struct AnimationFrame *bonusAnimation;
   u32 frameDuration;
   OamByte *pitcherAnimation;
@@ -1227,7 +1135,7 @@ void DrawHomerunDerby(void)
   s32 cameraEntryCount;
   s32 secondaryEntryCount;
   s32 batEntryCount;
-  register s32 bonusEntryCount asm("r7");
+  register s32 bonusEntryCount PIN("r7");
   s32 pitcherEntryCount;
   s32 savedOamIndex;
   struct AnimationFrame *bonusAnimationFrames;
@@ -1240,11 +1148,11 @@ void DrawHomerunDerby(void)
   u16 *secondaryFrameData;
   u16 *batFrameData;
   u16 *activeFrameData;
-  register u16 *frameData asm("r3");
+  register u16 *frameData PIN("r3");
   u8 *pitcherOamBytes;
   struct HomerunCameraState *cameraData;
   int clearAffineModeMask;
-  register OamByte *oamDataDestination asm("r6");
+  register OamByte *oamDataDestination PIN("r6");
   u16 frameTimeValue;
   int clearOamXMask;
   u16 affinePdValue;
@@ -1252,33 +1160,33 @@ void DrawHomerunDerby(void)
   s32 uiAnimationTimer;
   s32 animationTimer;
   u16 affinePaValue;
-  register s32 positionValue asm("r1");
+  register s32 positionValue PIN("r1");
   u8 *stackPointer;
   s32 frameCounter;
   s32 bonusAnimationTimer;
   s32 pitcherAnimationTimer;
   s32 resultAnimationTimer;
-  register u16 oamAttribute asm("r2");
-  register s32 oamCoordinate10 asm("r2");
+  register u16 oamAttribute PIN("r2");
+  register s32 oamCoordinate10 PIN("r2");
   u16 oamAttribute11;
-  register s32 oamCoordinate12 asm("r2");
-  register u16 oamAttribute13 asm("r2");
+  register s32 oamCoordinate12 PIN("r2");
+  register u16 oamAttribute13 PIN("r2");
   u16 oamAttribute14;
-  register s32 oamCoordinate15 asm("r2");
+  register s32 oamCoordinate15 PIN("r2");
   u16 pitchSoundId;
-  register u16 oamAttribute16 asm("r2");
-  register s32 oamCoordinate17 asm("r2");
+  register u16 oamAttribute16 PIN("r2");
+  register s32 oamCoordinate17 PIN("r2");
   u16 oamAttribute2;
   int oamXMaskValue;
-  register struct AnimationFrame *bonusFrame asm("r0");
-  register s32 coordinateMask asm("r2");
-  register u16 oamAttribute3 asm("r2");
-  register s32 oamCoordinate4 asm("r2");
+  register struct AnimationFrame *bonusFrame PIN("r0");
+  register s32 coordinateMask PIN("r2");
+  register u16 oamAttribute3 PIN("r2");
+  register s32 oamCoordinate4 PIN("r2");
   u16 oamAttribute5;
   u16 oamAttribute6;
-  register s32 oamCoordinate7 asm("r2");
-  register s32 oamCoordinate8 asm("r2");
-  register s32 oamCoordinate9 asm("r2");
+  register s32 oamCoordinate7 PIN("r2");
+  register s32 oamCoordinate8 PIN("r2");
+  register s32 oamCoordinate9 PIN("r2");
   u8 byteValue;
   u8 pitcherFrameTime;
   u8 pitcherAnimationIndex;
@@ -1292,7 +1200,7 @@ void DrawHomerunDerby(void)
   u8 animationType;
   u8 bonusAnimationIndex;
   s32 firstOamIndex;
-  register s32 nextOamIndex asm("r8");
+  register s32 nextOamIndex PIN("r8");
   void *oamBufferPointer;
   int clearObjectModeMask;
   void *currentOamBytes;
@@ -1315,19 +1223,17 @@ void DrawHomerunDerby(void)
   {
     if (byteValue == 1)
     {
-      frameData = sHomerunCameraOamMode1;
+      frameData = GP(sHomerunCameraOamMode1);
     }
     if (byteValue == 2)
     {
-      frameData = sHomerunCameraOamMode2;
+      frameData = GP(sHomerunCameraOamMode2);
     }
     nextOamIndex += *frameData;
     frameData = (u16 *) (((u8 *) frameData) + 2);
-    affinePointer = (u16 *) (stackFrame + 2);
-    affinePb = affinePointer;
-    affinePc = (u16 *) (stackFrame + 4);
-    affinePointerReference = &affinePointer;
-    affinePd = (*affinePointerReference) + 2;
+    affinePb = &affineMatrix[1];
+    affinePc = &affineMatrix[2];
+    affinePd = affinePb + 2;
     if (firstOamIndex < nextOamIndex)
     {
       cameraForSprites = cameraTransform;
@@ -1393,6 +1299,7 @@ void DrawHomerunDerby(void)
   {
     if (((u32) ((u8) (gMinigameState - 8))) <= 1U)
     {
+      register s32 countSource PIN("r2");
       dataPointer = (OamByte *) (&gHomerunBallRenderState);
       frameCounter = (*((u16 *) (((u8 *) dataPointer) + 0))) + 1;
       *((u16 *) (((u8 *) dataPointer) + 0)) = frameCounter;
@@ -1409,12 +1316,12 @@ void DrawHomerunDerby(void)
           *((u16 *) (((u8 *) objectState) + 2)) = (u16) frameTimeB;
         }
       }
-      secondaryFrameData = sHomerunBallHitAnimation[*((u16 *) (((u8 *) objectState) + 2))].oam;
+      secondaryFrameData = GP(sHomerunBallHitAnimation[*((u16 *) (((u8 *) objectState) + 2))].oam);
       nextOamIndex += *secondaryFrameData;
       frameData = secondaryFrameData + 1;
-      affinePb = (u16 *) (stackFrame + 2);
-      affinePc = (u16 *) (stackFrame + 4);
-      affinePd = (u16 *) (stackFrame + 6);
+      affinePb = (u16 *) (((u8 *)affineMatrix) + 2);
+      affinePc = (u16 *) (((u8 *)affineMatrix) + 4);
+      affinePd = (u16 *) (((u8 *)affineMatrix) + 6);
       if (((s32) firstOamIndex) < ((s32) nextOamIndex))
       {
         positionValue = (s32) ((OamByte *) gOamBuffer);
@@ -1423,7 +1330,12 @@ void DrawHomerunDerby(void)
         workingOffset = firstOamIndex << 3;
         oamEntry = (OamByte *) (workingOffset + positionValue);
         oamXMask = 0x1FF;
-        secondaryEntryCount = nextOamIndex - firstOamIndex;
+        if (firstOamIndex) {
+          countSource = nextOamIndex;
+        } else {
+          countSource = nextOamIndex;
+        }
+        secondaryEntryCount = countSource - firstOamIndex;
         do
         {
           oamAttribute5 = *(frameData++);
@@ -1440,7 +1352,6 @@ void DrawHomerunDerby(void)
           positionValue = oamAttribute6 + positionValue;
           positionValue -= 0x20;
           coordinateMask = oamXMask;
-          asm("" : "+r"(coordinateMask));
           positionValue &= coordinateMask;
           oamAttribute2 = *((u16 *) (((u8 *) oamEntry) + 2));
           preservedOamBits = 0xFFFFFE00;
@@ -1473,9 +1384,9 @@ void DrawHomerunDerby(void)
     }
     else
     {
-      affinePb = (u16 *) (stackFrame + 2);
-      affinePc = (u16 *) (stackFrame + 4);
-      affinePd = (u16 *) (stackFrame + 6);
+      affinePb = (u16 *) (((u8 *)affineMatrix) + 2);
+      affinePc = (u16 *) (((u8 *)affineMatrix) + 4);
+      affinePd = (u16 *) (((u8 *)affineMatrix) + 6);
       if (gMinigameState == 7)
       {
         dataPointer = (OamByte *) (&gHomerunBallRenderState);
@@ -1495,10 +1406,10 @@ void DrawHomerunDerby(void)
             *((u16 *) (((u8 *) objectState) + 2)) = animationMatrixPc;
           }
         }
-        ballFrameData = sHomerunBallPitchAnimation[*((u16 *) (((u8 *) objectState) + 2))].oam;
+        ballFrameData = GP(sHomerunBallPitchAnimation[*((u16 *) (((u8 *) objectState) + 2))].oam);
         nextOamIndex += *ballFrameData;
         frameData = ballFrameData + 1;
-        stackPointer = stackFrame;
+        stackPointer = ((u8 *)affineMatrix);
         affinePointerReference = (u16 **) (&stackPointer);
         affinePb = (u16 *) (((u8 *) (*affinePointerReference)) + 2);
         affinePc = (u16 *) (((u8 *) (*affinePointerReference)) + 4);
@@ -1553,8 +1464,8 @@ void DrawHomerunDerby(void)
     {
       do
       {
-        nextOamIndex += *sHomerunStaticOam;
-        frameData = sHomerunStaticOam + 1;
+        nextOamIndex += *GP(sHomerunStaticOam);
+        frameData = GP(sHomerunStaticOam) + 1;
         if (((s32) firstOamIndex) < ((s32) nextOamIndex))
         {
           positionValue = (s32) ((OamByte *) gOamBuffer);
@@ -1613,7 +1524,7 @@ void DrawHomerunDerby(void)
       }
     }
     oamXMaskValue = 0x1FF;
-    batFrameData = sHomerunBatAnimation[gMinigameUiAnimation.animationFrame].oam;
+    batFrameData = GP(sHomerunBatAnimation[gMinigameUiAnimation.animationFrame].oam);
     nextOamIndex += *batFrameData;
     frameData = batFrameData + 1;
     cameraTransform = (struct HomerunCameraState *) &gHomerunBatAnimation;
@@ -1625,7 +1536,7 @@ void DrawHomerunDerby(void)
       oamByteMask = -0xD;
       workingOffset = firstOamIndex << 3;
       batOamBytes = (OamByte *) (workingOffset + positionValue);
-      batEntryCount = nextOamIndex - firstOamIndex;
+      firstOamIndex = nextOamIndex - firstOamIndex;
       do
       {
         oamCoordinate9 = *(frameData++);
@@ -1646,9 +1557,9 @@ void DrawHomerunDerby(void)
         *((u8 *) (((u8 *) batOamBytes) + 5)) = (oamByteMask & positionValue) | 8;
         oamDataDestination += 4;
         batOamBytes += 8;
-        batEntryCount -= 1;
+        firstOamIndex -= 1;
       }
-      while (batEntryCount != 0);
+      while (firstOamIndex != 0);
       firstOamIndex = nextOamIndex;
     }
     activeAnimationState = (struct HomerunSimpleAnimation *) cameraTransform;
@@ -1666,27 +1577,28 @@ void DrawHomerunDerby(void)
       }
     }
     cameraForMatrix = cameraTransform;
-    activeFrameData = activeAnimation[((struct HomerunSimpleAnimation *) cameraForMatrix)->animationFrame].oam;
+    activeFrameData = GP(activeAnimation[((struct HomerunSimpleAnimation *) cameraForMatrix)->animationFrame].oam);
     nextOamIndex += *activeFrameData;
     frameData = activeFrameData + 1;
     if (((s32) firstOamIndex) < nextOamIndex)
     {
       positionValue = (s32) ((OamByte *) gOamBuffer);
       {
-        register u32 maskSeed asm("r2");
-        asm("ldr %0, [pc, #356]" : "=r"(maskSeed));
+        register u32 maskSeed PIN("r2");
+        if (firstOamIndex) {
+          maskSeed = 0xFFFFFE00;
+        } else {
+          maskSeed = 0xFFFFFE00;
+        }
         oamAttributeMask = maskSeed;
       }
       workingOffset = firstOamIndex << 3;
       staticOamBytes = (OamByte *) (workingOffset + positionValue);
       objectState = (OamByte *) oamXMaskValue;
+      oamByteMask = -15;
       {
-        register u8 negativeMaskSeed asm("r0") = 15;
-        oamByteMask = -(int)negativeMaskSeed;
-      }
-      {
-        register s32 nextCount asm("r1") = nextOamIndex;
-        asm("sub %0, %1, %0" : "+r"(firstOamIndex) : "r"(nextCount) : "cc");
+        register s32 nextCount PIN("r1") = nextOamIndex;
+        firstOamIndex = nextCount - firstOamIndex;
       }
       do
       {
@@ -1723,7 +1635,6 @@ void DrawHomerunDerby(void)
     savedOamIndex = nextOamIndex;
     cameraData = cameraTransform;
     dataPointer = (OamByte *) cameraData;
-    asm("" : "+r" (dataPointer));
     animationMatrixPa = sSinCosTable[(*((u16 *) (((u8 *) dataPointer) + 4))) + 0x40];
     affineMatrix[0] = (u16) FixedMul((s32) animationMatrixPa, (s32) ((s16) FixedInverse(0x100)));
     objectState = (OamByte *) 0x100;
@@ -1749,13 +1660,11 @@ void DrawHomerunDerby(void)
     else
     {
       bonusAnimationIndex = gHomerunBonusRender.animationIndex;
-      bonusAnimationFrames = sHomerunBonusAnimations[bonusAnimationIndex];
+      bonusAnimationFrames = GP(sHomerunBonusAnimations[bonusAnimationIndex]);
       bonusOamBytes = (OamByte *) bonusAnimationFrames;
       bonusAnimationTimer = gHomerunBonusRender.animationTimer + 1;
       gHomerunBonusRender.animationTimer = bonusAnimationTimer;
-      bonusFrame = (struct AnimationFrame *) ((u32) gHomerunBonusRender.animationFrame);
-      asm(".word 0x190000c0");
-      frameDuration = (u32) bonusFrame->time;
+      frameDuration = (u32) ((struct AnimationFrame *) ((gHomerunBonusRender.animationFrame << 3) + (u32) bonusAnimationFrames))->time;
       if (frameDuration < ((u32) ((u16) bonusAnimationTimer)))
       {
         gHomerunBonusRender.animationTimer = 1U;
@@ -1782,18 +1691,17 @@ void DrawHomerunDerby(void)
           }
         }
       }
-      bonusOamBytes = (OamByte *) sHomerunBonusAnimations[(*bonusRenderState).animationIndex];
-      bonusFrameData = ((struct AnimationFrame *) bonusOamBytes)[gHomerunBonusRender.animationFrame].oam;
+      bonusOamBytes = (OamByte *) GP(sHomerunBonusAnimations[(*bonusRenderState).animationIndex]);
+      bonusFrameData = GP(((struct AnimationFrame *) bonusOamBytes)[gHomerunBonusRender.animationFrame].oam);
       nextOamIndex += *bonusFrameData;
       frameData = bonusFrameData + 1;
       if (((s32) firstOamIndex) < ((s32) nextOamIndex))
       {
         OamByte *render_state;
-        positionValue = 0x03001444;
+        positionValue = (s32)gOamBuffer;
         render_state = (OamByte *) (&gHomerunBonusRender);
         cameraTransform = (struct HomerunCameraState *) 0x1FF;
         oamXMask = 0xFFFFFE00;
-        asm("" : : "r"(positionValue));
         bonusOamBytes = (OamByte *)((firstOamIndex << 3) + positionValue);
         bonusEntryCount = nextOamIndex - firstOamIndex;
         do
@@ -1822,7 +1730,7 @@ void DrawHomerunDerby(void)
         firstOamIndex = nextOamIndex;
       }
     }
-    pitcherAnimation = (OamByte *) sHomerunPitcherAnimations[gHomerunPitcherAnimation.animationIndex];
+    pitcherAnimation = (OamByte *) GP(sHomerunPitcherAnimations[gHomerunPitcherAnimation.animationIndex]);
     pitcherAnimationTimer = gHomerunPitcherAnimation.animationTimer + 1;
     gHomerunPitcherAnimation.animationTimer = pitcherAnimationTimer;
     if (((u32) ((struct AnimationFrame *) pitcherAnimation)[gHomerunPitcherAnimation.animationFrame].time) >= ((u32) ((u16) pitcherAnimationTimer)))
@@ -1861,7 +1769,7 @@ void DrawHomerunDerby(void)
         }
 
       }
-      pitcherState = (struct HomerunPitcherState *) 0x03004A10;
+      pitcherState = (struct HomerunPitcherState *) &gHomerunPitcherAnimation;
       pitcherFrameTime = ((struct AnimationFrame *) pitcherAnimation)[pitcherState->animationFrame].time;
       if (pitcherFrameTime == 0)
       {
@@ -1870,7 +1778,7 @@ void DrawHomerunDerby(void)
         if (pitcherAnimationIndex == 4)
         {
           pitcherState->animationIndex = 5U;
-          pitcherAnimation = (OamByte *) sHomerunPitcherAnimations[5];
+          pitcherAnimation = (OamByte *) GP(sHomerunPitcherAnimations[5]);
         }
         else
           if (((u32) ((u8) (pitcherAnimationIndex - 1))) <= 3U)
@@ -1887,9 +1795,9 @@ void DrawHomerunDerby(void)
           entryCounter = (gHomerunPitchPath * 5) - 1;
           pitcherState->animationIndex = (u8) (*((u8 *) ((entryCounter + pitcherState->pitchCounter) + ((s32) dataPointer))));
           dataPointer = (OamByte *) sHomerunPitcherAnimations;
-          objectState = (OamByte *) 0x03004A10;
+          objectState = (OamByte *) &gHomerunPitcherAnimation;
           pitcherAnimationType = *((u8 *) (((u8 *) objectState) + 4));
-          pitcherAnimation = (OamByte *) ((struct AnimationFrame **) dataPointer)[pitcherAnimationType];
+          pitcherAnimation = (OamByte *) GP(((GBA_PTR(struct AnimationFrame *) *) dataPointer)[pitcherAnimationType]);
           if (pitcherAnimationType == 3)
           {
             m4aSongNumStart(0x226U);
@@ -1902,7 +1810,7 @@ void DrawHomerunDerby(void)
         }
       }
     }
-    pitcherFrameData = ((struct AnimationFrame *) pitcherAnimation)[((struct HomerunPitcherState *) 0x03004A10)->animationFrame].oam;
+    pitcherFrameData = GP(((struct AnimationFrame *) pitcherAnimation)[((struct HomerunPitcherState *) &gHomerunPitcherAnimation)->animationFrame].oam);
     nextOamIndex += *pitcherFrameData;
     frameData = pitcherFrameData + 1;
     if (((s32) firstOamIndex) < ((s32) nextOamIndex))
@@ -1943,7 +1851,7 @@ void DrawHomerunDerby(void)
     }
     if (((u32) ((u8) (gMinigameState - 0xB))) <= 2U)
     {
-      resultAnimation = (OamByte *) sHomerunResultAnimations[gHomerunPitchResult];
+      resultAnimation = (OamByte *) GP(sHomerunResultAnimations[gHomerunPitchResult]);
       resultAnimationTimer = gHomerunResultRender.animationTimer + 1;
       if (1)
       {
@@ -1959,7 +1867,7 @@ void DrawHomerunDerby(void)
           gHomerunResultRender.animationFrame = (u16) resultFrameTime;
         }
       }
-      resultFrameData = ((struct AnimationFrame *) resultAnimation)[gHomerunResultRender.animationFrame].oam;
+      resultFrameData = GP(((struct AnimationFrame *) resultAnimation)[gHomerunResultRender.animationFrame].oam);
       nextOamIndex += *resultFrameData;
       frameData = resultFrameData + 1;
       if (((s32) firstOamIndex) < ((s32) nextOamIndex))
@@ -2001,14 +1909,6 @@ void DrawHomerunDerby(void)
   }
   gOamSlotsUsed = nextOamIndex;
 }
-asm(".set $t.hd_085c, DrawHomerunDerby + 0x85c\n"
-    ".set $d.hd_0860, DrawHomerunDerby + 0x860\n"
-    ".set $t.hd_0914, DrawHomerunDerby + 0x914\n"
-    ".set $d.hd_0918, DrawHomerunDerby + 0x918\n"
-    ".set $d.hd_0958, DrawHomerunDerby + 0x958\n"
-    ".set $t.hd_095c, DrawHomerunDerby + 0x95c\n"
-    ".set $d.hd_0aa8, DrawHomerunDerby + 0xaa8\n"
-    ".set $t.hd_0aac, DrawHomerunDerby + 0xaac");
 
 s32 UpdateHomerunScoreSequence(void)
 {
@@ -2101,7 +2001,7 @@ s32 UpdateHomerunBonusAnimation(void)
     {
         struct HomerunBonusState *movingBonusState;
         s32 movementDirection;
-        register struct HomerunBonusState *centeredBonusState asm("r5");
+        register struct HomerunBonusState *centeredBonusState PIN("r5");
 
         movingBonusState = (struct HomerunBonusState *)gHomerunBonusAnimation;
         movementDirection = movingBonusState->direction;
@@ -2145,12 +2045,12 @@ s32 UpdateHomerunBonusAnimation(void)
     case 2:
     {
         struct HomerunBonusState *returningBonusState;
-        register s32 direction asm("r4");
+        register s32 direction PIN("r4");
 
         returningBonusState = (struct HomerunBonusState *)gHomerunBonusAnimation;
         direction = returningBonusState->direction;
         if (direction != 0) {
-            register u16 *timerOutput asm("r1");
+            register u16 *timerOutput PIN("r1");
 
             nextYPosition = returningBonusState->yPosition + 1;
             direction = 0;
@@ -2164,7 +2064,7 @@ s32 UpdateHomerunBonusAnimation(void)
                 return 1;
             }
         } else {
-            register u8 zeroValue asm("r6");
+            register u8 zeroValue PIN("r6");
 
             nextYPosition = returningBonusState->yPosition - 1;
             zeroValue = 0;

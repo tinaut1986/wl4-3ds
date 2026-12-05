@@ -12,8 +12,8 @@
 
 void UpdateSecondarySprites(void)
 {
-    register struct SecondarySprite* spriteBase asm("r2");
-    void (*const* aiTable)(void);
+    register struct SecondarySprite* spriteBase PIN("r2");
+    GBA_TYPEOF(ProcedureFunc const *, &sSecondarySpriteAITable[0]) aiTable;
     u32 offset;
     s32 index;
     index = 0;
@@ -22,13 +22,13 @@ void UpdateSecondarySprites(void)
     offset = index;
     do {
         struct SecondarySprite* sprite;
-        register u32 byteOffset asm("r1");
+        register u32 byteOffset PIN("r1");
         byteOffset = offset;
-        asm("" : : "r"(byteOffset));
+        ASM_BARRIER(: : "r"(byteOffset));
         sprite = (struct SecondarySprite*)(byteOffset + ((u32)spriteBase));
         if ((sprite->status & 5) == 5) {
             gCurrentSecondarySprite = *sprite;
-            aiTable[gCurrentSecondarySprite.id]();
+            GF(aiTable[gCurrentSecondarySprite.id])();
             if (gCurrentSecondarySprite.status & 1) {
                 DrawCurrentSecondarySprite(index);
             }
@@ -43,33 +43,33 @@ void UpdateSecondarySprites(void)
         index++;
     } while (index <= 7);
     {
-        register struct SecondarySprite* sprite asm("r9");
-        void (*const* secondAiTable)(void);
+        register struct SecondarySprite* sprite PIN("r9");
+        GBA_TYPEOF(ProcedureFunc const *, &sSecondarySpriteAITable[0]) secondAiTable;
         index = 0;
         {
             struct SecondarySprite* freshSpriteBase;
-            register void (*const* freshAiTable)(void) asm("r1");
+            register GBA_TYPEOF(ProcedureFunc const *, &sSecondarySpriteAITable[0]) freshAiTable PIN("r1");
             freshSpriteBase = gSecondarySpriteData;
             sprite = freshSpriteBase;
-            asm("" : "=r"(freshAiTable) : "0"(sSecondarySpriteAITable) : "r8");
+            ASM_BARRIER(: "=r"(freshAiTable) : "0"(sSecondarySpriteAITable) : "r8");
             secondAiTable = freshAiTable;
         }
         do {
             s32 active;
-            register struct SecondarySprite* activeSprite asm("r2");
+            register struct SecondarySprite* activeSprite PIN("r2");
             activeSprite = sprite;
             active = activeSprite->status & 5;
             if (active == 1) {
                 struct SecondarySprite* current;
                 current = &gCurrentSecondarySprite;
                 *current = *sprite;
-                secondAiTable[current->id]();
+                GF(secondAiTable[current->id])();
                 active &= current->status;
                 if (active != 0) {
                     DrawCurrentSecondarySprite(index);
                 }
                 *sprite = *current;
-                asm("" : : "r"(activeSprite), "r"(current));
+                ASM_BARRIER(: : "r"(activeSprite), "r"(current));
             }
             {
                 u32 stride;
@@ -262,7 +262,7 @@ void UploadStageTimerDigitTiles(void)
 
 void UploadStageTimerColonTiles(void)
 {
-    register vu32* dma asm("r0");
+    register vu32* dma PIN("r0");
     const u8* lowerGfx;
     u32 dmaControl;
     u8 state;
@@ -421,7 +421,7 @@ void UpdateStageTimerAndScoreDrain(void)
     u32 frame;
     s32 updatedDigit;
     u8 timerDigitsState;
-    register u8 digit asm("r2");
+    register u8 digit PIN("r2");
 
     if (gSubGameMode != 2) {
         return;
@@ -671,6 +671,7 @@ u8 LoadStageCollectiblesFromSave(void)
         gCollectedKeyzer = 0;
     }
 function_end:
+    RETURN_NO_VALUE(0);
 }
 
 void InitStageHudAndScore(void)
@@ -695,7 +696,7 @@ void InitStageHudAndScore(void)
             if (id <= 73) {
                 sprite->status = 0;
             } else if (id == 75) {
-                register u32 status asm("r1");
+                register u32 status PIN("r1");
                 u32 one;
                 u32 test;
                 status = sprite->status;
@@ -902,11 +903,11 @@ void DrawCurrentSecondarySprite(u32 index)
     u16* destination;
     u32 count;
     u32 nextSlot;
-    register u32 yOffset asm("r9");
+    register u32 yOffset PIN("r9");
     u32 xOffset;
     u32 affine;
-    register u32 matrixBits asm("r10");
-    register u32 attr asm("r0");
+    register u32 matrixBits PIN("r10");
+    register u32 attr PIN("r0");
     volatile u32 stackWords[3];
     stackWords[0] = index;
     spriteAddress = &gCurrentSecondarySprite;
@@ -917,7 +918,7 @@ void DrawCurrentSecondarySprite(u32 index)
         u8* currentSlotPointer;
         currentSlotPointer = &gOamSlotsUsed;
         currentSlot = *currentSlotPointer;
-        source = (const u16*)gCurrentSecondarySpriteOamData;
+        source = (const u16*)GP(gCurrentSecondarySpriteOamData);
         count = *source++;
         nextSlot = count + currentSlot;
         if ((s32)nextSlot > 127) {
@@ -925,7 +926,7 @@ void DrawCurrentSecondarySprite(u32 index)
         }
         {
             u32 slotOffset;
-            register OamData* oamBase asm("r2");
+            register OamData* oamBase PIN("r2");
             slotOffset = currentSlot << 3;
             oamBase = gOamBuffer;
             destination = (u16*)(slotOffset + (u32)oamBase);
@@ -956,7 +957,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 {
                     u32 adjustedX;
                     u32 xWork;
-                    register u32 mask asm("r0");
+                    register u32 mask PIN("r0");
                     xWork = xOffset;
                     adjustedX = attr + xWork;
                     mask = 0x1FF;
@@ -1001,14 +1002,14 @@ void DrawCurrentSecondarySprite(u32 index)
                 matrixBits = 1;
             }
         }
-        asm("" : : "r"(count));
+        ASM_BARRIER(: : "r"(count));
         yOffset = (u16)((sprite->yPosition >> 2) - (gBg1YPosition >> 2));
         {
             u8* currentSlotPointer;
             currentSlotPointer = &gOamSlotsUsed;
             currentSlot = *currentSlotPointer;
         }
-        source = (const u16*)gCurrentSecondarySpriteOamData;
+        source = (const u16*)GP(gCurrentSecondarySpriteOamData);
         count = *source++;
         nextSlot = count + currentSlot;
         if ((s32)nextSlot > 127) {
@@ -1016,7 +1017,7 @@ void DrawCurrentSecondarySprite(u32 index)
         }
         {
             u32 slotOffset;
-            register OamData* oamBase asm("r2");
+            register OamData* oamBase PIN("r2");
             slotOffset = currentSlot << 3;
             oamBase = gOamBuffer;
             destination = (u16*)(slotOffset + (u32)oamBase);
@@ -1026,14 +1027,14 @@ void DrawCurrentSecondarySprite(u32 index)
         if (count != 0) {
             OamData* oam;
             {
-                register u32 modeValue asm("r2");
-                register volatile u8* stackPointer asm("r1");
+                register u32 modeValue PIN("r2");
+                register volatile u8* stackPointer PIN("r1");
                 u32 priorityValue;
                 modeValue = 3;
                 stackPointer = (volatile u8*)stackWords;
                 stackPointer[4] = modeValue;
                 priorityValue = matrixBits;
-                asm("" : "+r"(priorityValue));
+                ASM_BARRIER(: "+r"(priorityValue));
                 priorityValue <<= 2;
                 stackWords[2] = priorityValue;
             }
@@ -1059,7 +1060,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 {
                     u32 adjustedX;
                     u32 xWork;
-                    register u32 mask asm("r0");
+                    register u32 mask PIN("r0");
                     xWork = xOffset;
                     adjustedX = attr + xWork;
                     mask = 0x1FF;
@@ -1085,11 +1086,11 @@ void DrawCurrentSecondarySprite(u32 index)
                 }
                 if (affine != 0) {
                     u32 modeByte;
-                    register u32 modeBits asm("r2");
+                    register u32 modeBits PIN("r2");
                     modeByte = ((u8*)oam)[1];
                     modeBits = (u32)stackWords;
                     modeBits = *(volatile u8*)(modeBits + 4);
-                    asm("" : "+r"(modeBits));
+                    ASM_BARRIER(: "+r"(modeBits));
                     modeByte |= modeBits;
                     ((u8*)oam)[1] = modeByte;
                     value = ((u8*)oam)[3];
@@ -1104,7 +1105,7 @@ void DrawCurrentSecondarySprite(u32 index)
                     {
                         u32 matrixValue;
                         matrixValue = matrixBits;
-                        asm("" : "+r"(matrixValue));
+                        ASM_BARRIER(: "+r"(matrixValue));
                         value |= matrixValue;
                     }
                     ((u8*)oam)[3] = value;
@@ -1125,11 +1126,11 @@ void DrawCurrentSecondarySprite(u32 index)
             return;
         }
         {
-            register u32 inputIndex asm("r0");
+            register u32 inputIndex PIN("r0");
             u32 indexOffset;
-            register u32 address asm("r0");
-            register OamData* paBase asm("r1");
-            register OamData* basePointer asm("r6");
+            register u32 address PIN("r0");
+            register OamData* paBase PIN("r1");
+            register OamData* basePointer PIN("r6");
             inputIndex = stackWords[0];
             indexOffset = inputIndex << 2;
             address = indexOffset;
@@ -1158,11 +1159,11 @@ void DrawCurrentSecondarySprite(u32 index)
         return;
     } else {
         u32 currentSlot;
-        register u16* backgroundPointer asm("r5");
+        register u16* backgroundPointer PIN("r5");
         backgroundPointer = &gBg1YPosition;
         if (spriteId <= SSPRITE_49) {
             u32 background;
-            register u32 lowerBound asm("r1");
+            register u32 lowerBound PIN("r1");
             u32 spriteY;
             u32 offset;
             u32 adjustedY;
@@ -1191,7 +1192,7 @@ void DrawCurrentSecondarySprite(u32 index)
             currentSlotPointer = &gOamSlotsUsed;
             currentSlot = *currentSlotPointer;
         }
-        source = (const u16*)gCurrentSecondarySpriteOamData;
+        source = (const u16*)GP(gCurrentSecondarySpriteOamData);
         count = *source++;
         nextSlot = count + currentSlot;
         if ((s32)nextSlot > 127) {
@@ -1199,7 +1200,7 @@ void DrawCurrentSecondarySprite(u32 index)
         }
         {
             u32 slotOffset;
-            register OamData* oamBase asm("r2");
+            register OamData* oamBase PIN("r2");
             slotOffset = currentSlot << 3;
             oamBase = gOamBuffer;
             destination = (u16*)(slotOffset + (u32)oamBase);
@@ -1207,7 +1208,7 @@ void DrawCurrentSecondarySprite(u32 index)
         xOffset = (u16)((sprite->xPosition >> 2) - (gBg1XPosition >> 2));
         affine = sprite->status & 2;
         if (count != 0) {
-            register OamData* oam asm("r4");
+            register OamData* oam PIN("r4");
             {
                 u32 indexMask;
                 u32 indexValue;
@@ -1229,7 +1230,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 {
                     u32 adjustedX;
                     u32 xWork;
-                    register u32 mask asm("r0");
+                    register u32 mask PIN("r0");
                     xWork = xOffset;
                     adjustedX = attr + xWork;
                     mask = 0x1FF;
@@ -1273,10 +1274,10 @@ void DrawCurrentSecondarySprite(u32 index)
         return;
     }
     {
-        register u32 inputIndex asm("r1");
-        register u32 indexOffset asm("r2");
-        register u32 address asm("r0");
-        register OamData* basePointer asm("r6");
+        register u32 inputIndex PIN("r1");
+        register u32 indexOffset PIN("r2");
+        register u32 address PIN("r0");
+        register OamData* basePointer PIN("r6");
         inputIndex = stackWords[0];
         indexOffset = inputIndex << 2;
         address = indexOffset;
@@ -1584,5 +1585,5 @@ void AdvanceSecondarySpriteAnimation(const struct AnimationFrame* animation)
             gCurrentSecondarySprite.animationTimer = 0;
         }
     }
-    gCurrentSecondarySpriteOamData = animation[gCurrentSecondarySprite.animationTimer].oam;
+    GP_SET(gCurrentSecondarySpriteOamData, GP(animation[gCurrentSecondarySprite.animationTimer].oam));
 }

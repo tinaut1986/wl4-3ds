@@ -14,7 +14,7 @@
 
 u8 UpdateWarioWaterPose(void)
 {
-    return sWarioWaterPoseTable[gWarioData.pose]();
+    return GF(sWarioWaterPoseTable[gWarioData.pose])();
 }
 
 u8 UpdateWarioWaterLanding(void)
@@ -28,7 +28,7 @@ u8 UpdateWarioSwimmingHorizontal(void)
 {
     struct WarioData *wario;
     const struct WarioAnimationFrame *animation;
-    register u8 frame asm("r2");
+    register u8 frame PIN("r2");
 
     if (!(gButtonsHeld & 2))
         return 5;
@@ -68,7 +68,7 @@ u8 UpdateWarioSwimmingVertical(void)
 {
     struct WarioData *wario;
     const struct WarioAnimationFrame *animation;
-    register u8 frame asm("r2");
+    register u8 frame PIN("r2");
 
     if (!(gButtonsHeld & 3))
         return 5;
@@ -107,11 +107,11 @@ u8 UpdateWarioSwimmingVertical(void)
 u8 UpdateWarioSwimmingFreely(void)
 {
     u32 temp;
-    register u32 value asm("r1");
+    register u32 value PIN("r1");
     struct WarioData *wario;
     u16 *heldPointer;
-    register u32 opposite asm("r4");
-    register u32 zero asm("r5");
+    register u32 opposite PIN("r4");
+    register u32 zero PIN("r5");
     const struct WarioAnimationFrame *animation;
 
     temp = (u32)&gButtonsPressed;
@@ -146,7 +146,7 @@ u8 UpdateWarioSwimmingFreely(void)
     heldPointer = &gButtonsHeld;
     wario = &gWarioData;
     value = wario->horizontalDirection;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     temp = 0x30;
     opposite = value;
     opposite ^= temp;
@@ -218,8 +218,8 @@ u8 UpdateWarioFloating(void)
     u32 temp;
     u32 value;
     u32 buttons;
-    register u32 direction asm("r3");
-    register u32 moving asm("r4");
+    register u32 direction PIN("r3");
+    register u32 moving PIN("r4");
     struct WarioData *wario;
     const struct WarioAnimationFrame *animation;
     u32 frame;
@@ -305,7 +305,7 @@ u8 UpdateWarioFloating(void)
     }
 
     /* Prevent agbcc from hoisting the animation-frame load across the state update. */
-    asm volatile("" ::: "memory");
+    ASM_BARRIER_VOLATILE(::: "memory");
     animation = sWarioFloatingAnimation;
     frame = wario->unk_1F;
     value = frame << 1;
@@ -373,7 +373,7 @@ u8 UpdateWarioFloating(void)
 u8 UpdateWarioJumpingOutOfWater(void)
 {
     u32 temp;
-    register u32 buttons asm("r1");
+    register u32 buttons PIN("r1");
     u32 value;
     struct WarioData *callWario;
     struct WarioData *wario;
@@ -482,11 +482,11 @@ u8 UpdateWarioWaterDamage(void)
 u8 UpdateWarioWaterSuperGroundPound(void)
 {
     u32 temp;
-    register u32 value asm("r1");
+    register u32 value PIN("r1");
     struct WarioData *wario;
     u32 held;
-    register u32 direction asm("r2");
-    register u32 moving asm("r5");
+    register u32 direction PIN("r2");
+    register u32 moving PIN("r5");
     const struct WarioAnimationFrame *animation;
     struct WarioAfterimage *afterimage;
     const struct WarioEffectFrame *afterimageAnimation;
@@ -514,7 +514,7 @@ u8 UpdateWarioWaterSuperGroundPound(void)
         temp = value;
         temp &= held;
         temp <<= 16;
-        asm("" : "+r"(temp));
+        ASM_BARRIER(: "+r"(temp));
         if (temp != 0)
             wario->horizontalDirection = value;
         wario->xVelocity = moving;
@@ -616,9 +616,9 @@ u8 UpdateFatWarioFallingInWater(void)
 {
     u32 temp;
     struct WarioData *wario;
-    register u32 held asm("r2");
-    register u32 direction asm("r1");
-    register u32 moving asm("r3");
+    register u32 held PIN("r2");
+    register u32 direction PIN("r1");
+    register u32 moving PIN("r3");
 
     if (gWarioDustEffect2.unk0 == 0)
         gWarioDustEffect2.unk0 = 1;
@@ -673,10 +673,10 @@ u8 UpdateFatWarioLandingInWater(void)
 
 u8 UpdateBubbleWarioInWater(void)
 {
-    register u32 temp asm("r0");
-    register u32 value asm("r1");
+    register u32 temp PIN("r0");
+    register u32 value PIN("r1");
     struct WarioData *wario;
-    register u32 aux asm("r3");
+    register u32 aux PIN("r3");
     struct WarioData *initialWario;
     const struct WarioAnimationFrame *animation;
 
@@ -690,7 +690,7 @@ u8 UpdateBubbleWarioInWater(void)
     } else {
         wario = (struct WarioData *)&gButtonsHeld;
         value = initialWario->horizontalDirection;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         temp = 0x30;
         aux = value;
         aux ^= temp;
@@ -813,7 +813,7 @@ void SetWarioWaterPose(u8 pose)
 {
     struct WarioData *wario;
     struct WarioData *copy;
-    register struct WarioData *current asm("r0");
+    register struct WarioData *current PIN("r0");
     s16 velocity;
 
     PrepareWarioUpdate();
@@ -825,7 +825,7 @@ void SetWarioWaterPose(u8 pose)
             m4aSongNumStart(SE_WARIO_WATER_GROUND_POUND_LAND);
             VoiceSetPlay(0);
         } else {
-            MPlayStop(gMPlayTable[3].info);
+            MPlayStop(GP(gMPlayTable[3].info));
         }
     }
 
@@ -1012,9 +1012,9 @@ void UpdateWarioWaterPhysics(void)
         }
     }
     {
-        register struct WarioData *updatedWario asm("r1");
+        register struct WarioData *updatedWario PIN("r1");
         s32 currentYVelocity;
-        register s32 minimumVelocity asm("r0");
+        register s32 minimumVelocity PIN("r0");
 
         updatedWario = &gWarioData;
         updatedWario->yPosition -= movement;
@@ -1074,7 +1074,7 @@ void ProcessWarioWaterCollision(void)
 {
     struct WarioCollisionData *collisionData;
     const u8 *poseData;
-    register const u8 *fieldData asm("r1");
+    register const u8 *fieldData PIN("r1");
     u32 poseOffset;
     struct WarioData *wario;
     u16 collisionResult;
@@ -1083,15 +1083,15 @@ void ProcessWarioWaterCollision(void)
     struct WarioData *updatedWario;
     struct WarioData *filterWario;
     s32 poseValue;
-    register struct WarioData *collisionWario asm("r4");
+    register struct WarioData *collisionWario PIN("r4");
     u32 groundResult;
     u32 activePose;
     struct WarioData *alignWario;
-    register u32 alignedY asm("r1");
-    register u32 alignMask asm("r2");
-    register s32 negativeMask asm("r3");
-    register s32 holdR1 asm("r1");
-    register s32 holdR2 asm("r2");
+    register u32 alignedY PIN("r1");
+    register u32 alignMask PIN("r2");
+    register s32 negativeMask PIN("r3");
+    register s32 holdR1 PIN("r1");
+    register s32 holdR2 PIN("r2");
 
     collisionData = &gWarioCollisionData;
     poseData = sWarioWaterPoseProperties;
@@ -1175,9 +1175,9 @@ void ProcessWarioWaterCollision(void)
         case 3:
         case 5:
             if (result == 0xFF) {
-                asm volatile("" : "=r"(holdR1), "=r"(holdR2));
+                ASM_BARRIER_VOLATILE(: "=r"(holdR1), "=r"(holdR2));
                 if (gWarioTileHorizontalSpeed == 0) {
-                    asm volatile("" : : "r"(holdR1), "r"(holdR2));
+                    ASM_BARRIER_VOLATILE(: : "r"(holdR1), "r"(holdR2));
                     if (gWarioTileVerticalSpeed == 0)
                         result = CheckWarioTileMovement();
                 }
@@ -1231,7 +1231,7 @@ processCollision:
     negativeMask = 0x40;
     negativeMask = -negativeMask;
     alignMask = negativeMask;
-    asm("" : "+r"(alignMask), "+r"(negativeMask));
+    ASM_BARRIER(: "+r"(alignMask), "+r"(negativeMask));
     alignedY &= alignMask;
     alignedY += 0x60;
     alignWario->yPosition = alignedY;
@@ -1252,18 +1252,18 @@ u8 ResolveWarioWaterCollision(void)
     u16 collision;
     u32 result;
     s16 offset;
-    register u32 index asm("r5");
+    register u32 index PIN("r5");
     struct WarioData **warioPointer;
     u32 point;
     u32 indexOffset;
     int firstProbeX;
     s32 probeOffset;
     u32 tableOffset;
-    register u32 rawIndexOffset asm("r1");
+    register u32 rawIndexOffset PIN("r1");
     u8 alternatePoint;
-    register unsigned short storedY asm("r0");
-    register struct WarioData *storedWarioR2 asm("r2");
-    register struct WarioData *storedWarioR1 asm("r1");
+    register unsigned short storedY PIN("r0");
+    register struct WarioData *storedWarioR2 PIN("r2");
+    register struct WarioData *storedWarioR1 PIN("r1");
     collisionData = &gWarioCollisionData;
     index = collisionData->unk_08;
     point = collisionData->unk_04;
@@ -1299,10 +1299,10 @@ u8 ResolveWarioWaterCollision(void)
     tableOffset <<= 16;
     index = tableOffset >> 16;
     point = wario->yPosition;
-    asm volatile("" : : "r"(index));
+    ASM_BARRIER_VOLATILE(: : "r"(index));
     firstProbeX = index;
     newYPointer = &newY;
-    result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(firstProbeX, point, &newX, newYPointer, &collision);
+    result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(firstProbeX, point, &newX, newYPointer, &collision);
     if (collision != 0)
     {
         if (result != 0)
@@ -1315,7 +1315,7 @@ u8 ResolveWarioWaterCollision(void)
         if (gPreviousYPosition < newY)
         {
             point = gPreviousYPosition;
-            result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(firstProbeX, point, &newX, &newY, &collision);
+            result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(firstProbeX, point, &newX, &newY, &collision);
             if (result != 0)
             {
                 storedY = newY;
@@ -1323,7 +1323,7 @@ u8 ResolveWarioWaterCollision(void)
                 goto storeYWithR1;
             }
             wario->yPosition = newY + 0x3F;
-            asm volatile("" : : "r"(wario), "r"(result));
+            ASM_BARRIER_VOLATILE(: : "r"(wario), "r"(result));
             goto returnFD;
         }
         if (collision == 0x10)
@@ -1332,7 +1332,7 @@ u8 ResolveWarioWaterCollision(void)
         }
         wario->xPosition = (newX - probeOffset) + offset;
         index = wario->xPosition;
-        result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(index, point, &newX, &newY, &collision);
+        result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(index, point, &newX, &newY, &collision);
         wario->unk_1C = result;
         if (result != 0)
         {
@@ -1342,7 +1342,7 @@ u8 ResolveWarioWaterCollision(void)
         }
         if (collision == 0)
         {
-            register struct WarioData *poseWario asm("r2");
+            register struct WarioData *poseWario PIN("r2");
             poseWario = wario;
             poseWario->xVelocity = 0;
             gWarioCollisionData.unk_12++;
@@ -1362,11 +1362,11 @@ collisionType16:
     goto storeYWithR1;
 secondProbe:
     {
-        register u32 secondValue asm("r2");
+        register u32 secondValue PIN("r2");
         const u8 *tableBase;
         struct WarioData *positionWario;
         secondValue = alternatePoint;
-        asm volatile("" : "+r"(secondValue));
+        ASM_BARRIER_VOLATILE(: "+r"(secondValue));
         tableOffset = secondValue << 1;
         tableOffset += indexOffset;
         /* Preserve the original pointer lifetime across the second collision probe. */
@@ -1375,26 +1375,26 @@ secondProbe:
         tableOffset += (u32) tableBase;
         tableOffset = *((const u16 *) tableOffset);
         {
-            register struct WarioData *xWario asm("r2");
+            register struct WarioData *xWario PIN("r2");
             xWario = wario;
-            asm volatile("" : "+r"(xWario));
+            ASM_BARRIER_VOLATILE(: "+r"(xWario));
             secondValue = xWario->xPosition;
         }
         tableOffset += secondValue;
         tableOffset <<= 16;
         index = tableOffset >> 16;
         positionWario = wario;
-        asm volatile("" : "+r"(positionWario));
+        ASM_BARRIER_VOLATILE(: "+r"(positionWario));
         point = positionWario->yPosition;
     }
 
-    result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(index, point, &newX, &newY, &collision);
+    result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(index, point, &newX, &newY, &collision);
     if (collision != 0)
     {
         secondProbeX = index;
         if (result != 0)
         {
-            register struct WarioData *resultWario asm("r2");
+            register struct WarioData *resultWario PIN("r2");
             resultWario = wario;
             resultWario->unk_1C = result;
             storedY = newY;
@@ -1402,14 +1402,14 @@ secondProbe:
             goto storeYWithR2;
         }
         {
-            register u16 *previousYPointer asm("r1");
-            register u32 previousY asm("r0");
+            register u16 *previousYPointer PIN("r1");
+            register u32 previousY PIN("r0");
             previousYPointer = &gPreviousYPosition;
             previousY = *previousYPointer;
             if (previousY < newY)
             {
                 point = previousY;
-                result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(secondProbeX, point, &newX, &newY, &collision);
+                result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(secondProbeX, point, &newX, &newY, &collision);
                 wario->unk_1C = result;
                 if (result != 0)
                 {
@@ -1430,7 +1430,7 @@ storeYWithR2:
         if ((*((const s16 *) ((((const u8 *) sWarioCollisionPointTable) + indexOffset) + 2))) > 0x1F)
         {
             index = wario->xPosition;
-            result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(index, point, &newX, &newY, &collision);
+            result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(index, point, &newX, &newY, &collision);
             if (collision != 0)
             {
                 wario->unk_1C = result;
@@ -1460,7 +1460,7 @@ u8 ResolveWarioWaterSurfaceCollision(void)
     u16 newY;
     u16 collision;
     u32 result;
-    register u32 index asm("r9");
+    register u32 index PIN("r9");
     u32 point;
     {
         struct WarioCollisionData *collisionData;
@@ -1473,14 +1473,19 @@ u8 ResolveWarioWaterSurfaceCollision(void)
         collisionData = &gWarioCollisionData;
         index = collisionData->unk_08;
         status = collisionData->unk_09;
-        asm volatile("" : : "r"(status));
+        ASM_BARRIER_VOLATILE(: : "r"(status));
         point = collisionData->unk_04;
         offsetData = (const u8 *) sWarioCollisionPointTable;
         tableIndex = index << 1;
         tableIndex += index;
         tableOffset = tableIndex << 1;
         entry = offsetData + 4;
+#ifdef PORTABLE
+        /* Keep the GBA's address addition from becoming a 64-bit pointer subtraction. */
+        entry += tableOffset;
+#else
         entry = ((const u8 *) tableOffset) - (-((u32) entry));
+#endif
         offset = *((const u16 *) entry);
         result = ((int (*)(u8, u16, u8))CheckWarioVerticalCollision)(status, offset, 0);
         if (0 == collisionData->unk_0F)
@@ -1511,7 +1516,11 @@ u8 ResolveWarioWaterSurfaceCollision(void)
                     u32 xPosition;
                     wario = &gWarioData;
                     probe = offsetData + 2;
+#ifdef PORTABLE
+                    probe += tableOffset;
+#else
                     probe = ((const u8 *)tableOffset) - (-((u32)probe));
+#endif
                     probeOffset = *((const u16 *) probe);
                     xPosition = wario->xPosition;
                     sum = probeOffset + xPosition;
@@ -1523,9 +1532,9 @@ u8 ResolveWarioWaterSurfaceCollision(void)
                     if ((result & 6) != 0)
                     {
                         struct WarioData *wario;
-                        register u32 sum asm("r0");
-                        register u32 aligned asm("r4");
-                        register u32 output asm("r0");
+                        register u32 sum PIN("r0");
+                        register u32 aligned PIN("r4");
+                        register u32 output PIN("r0");
                         wario = &gWarioData;
                         sum = wario->yPosition + offset;
                         aligned = (u16) sum;
@@ -1539,9 +1548,9 @@ u8 ResolveWarioWaterSurfaceCollision(void)
         else
         {
             struct WarioData *wario;
-            register u32 sum asm("r0");
-            register u32 aligned asm("r4");
-            register u32 output asm("r0");
+            register u32 sum PIN("r0");
+            register u32 aligned PIN("r4");
+            register u32 output PIN("r0");
             wario = &gWarioData;
             sum = wario->yPosition + offset;
             aligned = (u16) sum;
@@ -1556,11 +1565,11 @@ u8 ResolveWarioWaterSurfaceCollision(void)
         struct WarioCollisionData *collisionData;
         struct WarioData *wario;
         u32 x;
-        register u32 y asm("r4");
+        register u32 y PIN("r4");
         {
             struct WarioCollisionData *address;
             address = &gWarioCollisionData;
-            asm("" : : "r"(address));
+            ASM_BARRIER(: : "r"(address));
             collisionData = address;
         }
         if (collisionData->unk_00 != 0)
@@ -1570,11 +1579,11 @@ u8 ResolveWarioWaterSurfaceCollision(void)
                 wario = &gWarioData;
                 {
                     const s16 *table;
-                    register u32 indexTemp asm("r2");
-                    register u32 tableIndex asm("r0");
+                    register u32 indexTemp PIN("r2");
+                    register u32 tableIndex PIN("r0");
                     table = (const s16 *)sWarioCollisionPointTable;
                     indexTemp = index;
-                    asm("" : : "r"(indexTemp));
+                    ASM_BARRIER(: : "r"(indexTemp));
                     tableIndex = indexTemp << 1;
                     tableIndex += index;
                     tableIndex += point;
@@ -1582,11 +1591,11 @@ u8 ResolveWarioWaterSurfaceCollision(void)
                     tableIndex += (u32)table;
                     point = *(u16 *)tableIndex;
                 }
-                { register u32 xTemp asm("r0"); xTemp = wario->xPosition + point; xTemp <<= 16; xTemp >>= 16; x = xTemp; }
+                { register u32 xTemp PIN("r0"); xTemp = wario->xPosition + point; xTemp <<= 16; xTemp >>= 16; x = xTemp; }
                 y = wario->yPosition;
-                asm volatile("" : "+r"(collisionData), "+r"(wario) : "r"(y));
-                asm volatile("" : : : "r0", "r1", "r2", "r5");
-                result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(x, y, &newX, &newY, &collision);
+                ASM_BARRIER_VOLATILE(: "+r"(collisionData), "+r"(wario) : "r"(y));
+                ASM_BARRIER_ARM_VOLATILE(: : : "r0", "r1", "r2", "r5");
+                result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(x, y, &newX, &newY, &collision);
                 if (collision != 0)
                 {
                     do
@@ -1613,9 +1622,9 @@ u8 ResolveWarioWaterSurfaceCollision(void)
                                 point = (u16)value;
                             }
                             {
-                                register u32 secondX asm("r3");
+                                register u32 secondX PIN("r3");
                                 secondX = wario->xPosition;
-                                result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(secondX, y, &newX, &newY, &collision);
+                                result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(secondX, y, &newX, &newY, &collision);
                             }
                             if (result != 0)
                             {
@@ -1629,7 +1638,7 @@ u8 ResolveWarioWaterSurfaceCollision(void)
                                 goto noCollision;
                             }
                         }
-                        asm volatile("" : : "r"(&collision));
+                        ASM_BARRIER_VOLATILE(: : "r"(&collision));
                         wario->yPosition = newY;
                         return 0xFD;
                     }
@@ -1668,11 +1677,11 @@ noCollision:
             wario = &gWarioData;
             if (((u8) (wario->pose - 1)) <= 1)
             {
-                register u32 reserve asm("r2");
+                register u32 reserve PIN("r2");
                 s32 velocity;
-                asm("" : "=r"(reserve));
+                ASM_BARRIER(: "=r"(reserve));
                 velocity = wario->yVelocity;
-                asm("" : : "r"(reserve));
+                ASM_BARRIER(: : "r"(reserve));
                 if (velocity > 0xF)
                     return 10;
             }
@@ -1704,7 +1713,7 @@ u8 ResolveWarioWaterCollisionContinuation(void)
     u32 flagValue;
     s32 movement;
     u16 directionMask;
-    register u32 collisionFlags asm("r6");
+    register u32 collisionFlags PIN("r6");
     u32 index;
     u32 point;
     u8 alternatePoint;
@@ -1736,7 +1745,7 @@ u8 ResolveWarioWaterCollisionContinuation(void)
         pointOffset += (u32)offsetData;
         x = wario->xPosition + *(const s16 *)pointOffset;
         y = wario->yPosition;
-        result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(x, y, &newX, &newY, &collision);
+        result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(x, y, &newX, &newY, &collision);
         if (collision != 0) {
             if (result != 0) {
                 wario->unk_1C = result;
@@ -1752,7 +1761,7 @@ u8 ResolveWarioWaterCollisionContinuation(void)
         flagValue += (u32)offsetData;
         x = wario->xPosition + *(const s16 *)flagValue;
         y++;
-        result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(x, y, &newX, &newY, &collision);
+        result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(x, y, &newX, &newY, &collision);
         if (collision != 0 && result == 0) {
             if (collision == 0x10)
                 wario->unk_1C = 0x8000;
@@ -1782,7 +1791,7 @@ u8 ResolveWarioWaterCollisionContinuation(void)
             x = wario->xPosition + *(const s16 *)tableIndex;
         }
         y = wario->yPosition;
-        result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(x, y, &newX, &newY, &collision);
+        result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(x, y, &newX, &newY, &collision);
         if (result != 0) {
             wario->unk_1C = result;
             wario->yPosition = newY;
@@ -1790,7 +1799,7 @@ u8 ResolveWarioWaterCollisionContinuation(void)
         }
         if (collision != 0) {
             y -= 0x40;
-            result = ((u32 (*)(u32, u32, u16 *, u16 *, u16 *))CheckWarioTileCollision)(x, y, &newX, &newY, &collision);
+            result = GBA_CALL_AS(CheckWarioTileCollision, u32 (*)(u32, u32, u16 *, u16 *, u16 *))(x, y, &newX, &newY, &collision);
             wario->unk_1C = result;
             if (result != 0)
                 wario->yPosition = newY;
@@ -1807,8 +1816,8 @@ void UpdateWarioWaterAnimation(u8 direction)
 {
     u32 directionValue;
     u8 *damageFlag;
-    register struct WarioData *earlyWario asm("r1");
-    register struct WarioData *loadedWario asm("r0");
+    register struct WarioData *earlyWario PIN("r1");
+    register struct WarioData *loadedWario PIN("r0");
     struct WarioData *wario;
     const struct WarioAnimationFrame *animation;
     const u8 *graphics;
@@ -1820,7 +1829,7 @@ void UpdateWarioWaterAnimation(u8 direction)
     u32 historyDestination;
     u32 tempR0;
     u32 tempR1;
-    register u32 tempR2 asm("r2");
+    register u32 tempR2 PIN("r2");
     u32 poseValue;
     s32 palettePose;
     u8 damageTimer;
@@ -1891,7 +1900,7 @@ poseTen:
 
 loadAnimationR0:
     tempR0 += tempR1;
-    animation = *(const struct WarioAnimationFrame **)tempR0;
+    animation = GP(*(GBA_PTR(const struct WarioAnimationFrame *) *)tempR0);
     goto animationSelected;
 
 defaultAnimation:
@@ -1903,18 +1912,18 @@ defaultAnimation:
     tempR1 += tempR2;
 
 loadAnimationR1:
-    animation = *(const struct WarioAnimationFrame **)tempR1;
+    animation = GP(*(GBA_PTR(const struct WarioAnimationFrame *) *)tempR1);
 
 animationSelected:
     animation += wario->unk_1F;
-    graphics = (const u8 *)animation->objData;
+    graphics = (const u8 *)GP(animation->objData);
     wario->objData1Size = *graphics << 5;
     graphics++;
     wario->objData2Size = *graphics << 5;
     graphics++;
-    wario->pObjData1 = (u8 *)graphics;
-    wario->pObjData2 = (u8 *)graphics + wario->objData1Size;
-    wario->pOamData = animation->oamData;
+    GP_SET(wario->pObjData1, (u8 *)graphics);
+    GP_SET(wario->pObjData2, (u8 *)graphics + wario->objData1Size);
+    GP_SET(wario->pOamData, GP(animation->oamData));
 
     palettePose = *(volatile u8 *)&wario->pose;
     if (palettePose == 6 && (gMainTimer & 7) <= 3) {
@@ -1926,7 +1935,7 @@ animationSelected:
             case 7:
             case 8:
                 gWarioPaletteSize = 0x60;
-                palette = sWarioGroundPoundPaletteFrames[wario->unk_1F];
+                palette = GP(sWarioGroundPoundPaletteFrames[wario->unk_1F]);
                 CopyWarioPalette(palette, 0, 0x10);
                 palette = sWarioGroundPoundSecondaryPalette;
                 CopyWarioPalette(palette, 0x10, 0x10);
@@ -1953,10 +1962,10 @@ animationSelected:
 
 void UpdateBubbleWarioMusic(void)
 {
-    register u32 tableOrMask asm("r4");
+    register u32 tableOrMask PIN("r4");
     struct MusicPlayerInfo *player0;
     struct MusicPlayerInfo *player1;
-    register struct MusicPlayerInfo *normalPlayer0 asm("r8");
+    register struct MusicPlayerInfo *normalPlayer0 PIN("r8");
     struct MusicPlayerInfo *callPlayer;
     u32 callMask;
     s8 *state;
@@ -1968,9 +1977,9 @@ void UpdateBubbleWarioMusic(void)
             return;
 
         tableOrMask = (u32)gMPlayTable;
-        player0 = ((const struct MusicPlayer *)tableOrMask)[0].info;
+        player0 = GP(((const struct MusicPlayer *)tableOrMask)[0].info);
         m4aMPlayTempoControl(player0, 200);
-        player1 = ((const struct MusicPlayer *)tableOrMask)[1].info;
+        player1 = GP(((const struct MusicPlayer *)tableOrMask)[1].info);
         m4aMPlayTempoControl(player1, 200);
         tableOrMask = 0xFFFF;
         callPlayer = player0;
@@ -1998,10 +2007,10 @@ void UpdateBubbleWarioMusic(void)
             return;
 
         tableOrMask = (u32)gMPlayTable;
-        normalPlayer0 = ((const struct MusicPlayer *)tableOrMask)[0].info;
+        normalPlayer0 = GP(((const struct MusicPlayer *)tableOrMask)[0].info);
         tempo = 0x100;
         m4aMPlayTempoControl(normalPlayer0, tempo);
-        player1 = ((const struct MusicPlayer *)tableOrMask)[1].info;
+        player1 = GP(((const struct MusicPlayer *)tableOrMask)[1].info);
         m4aMPlayTempoControl(player1, tempo);
         tableOrMask = 0xFFFF;
         callPlayer = normalPlayer0;

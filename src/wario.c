@@ -5,6 +5,10 @@
 #include "voice_set.h"
 #include "wario_palette.h"
 
+#ifdef PORTABLE
+#include <string.h>
+#endif
+
 void PrepareWarioUpdate(void)
 {
     struct WarioData* wario;
@@ -44,7 +48,7 @@ void CopyWarioPalette(const void* source, int destinationIndex, int size)
     const u16* src;
     int start;
     int end;
-    register u16* dst asm("r1");
+    register u16* dst PIN("r1");
     int byteOffset;
 
     src = source;
@@ -73,7 +77,7 @@ s32 GetAdjustedWarioXVelocity(void)
     originalVelocity = velocity;
     if ((gCurrentCarriedSprite.unk1 & 0xF) > 1) {
         s32 value;
-        register s32 limit asm("r1");
+        register s32 limit PIN("r1");
 
         value = (s16)velocity;
         if (value > 40) {
@@ -88,7 +92,7 @@ s32 GetAdjustedWarioXVelocity(void)
 
     {
         u16 direction;
-        register u16 flags asm("r2");
+        register u16 flags PIN("r2");
 
         direction = wario->horizontalDirection;
         flags = (u16)wario->unk_1C;
@@ -191,7 +195,7 @@ void UpdateWarioHorizontalCollisionOffset(void)
 void UpdateCarriedSpriteOffsets(void)
 {
     struct CarriedSprite* carried;
-    register const u16* offsets asm("r2");
+    register const u16* offsets PIN("r2");
     s32 index;
     s32 xOffset;
 
@@ -209,7 +213,7 @@ void UpdateCarriedSpriteOffsets(void)
     carried->xOffset = xOffset;
 
     {
-        register struct CarriedSprite* current asm("r2");
+        register struct CarriedSprite* current PIN("r2");
         const u16* yOffsets;
         s32 yIndex;
 
@@ -225,7 +229,7 @@ void UpdateWarioPositionHistory(void)
     struct WarioAfterimage* afterimage;
     u8 timer;
     u16* indexPtr;
-    register u16 index asm("r2");
+    register u16 index PIN("r2");
     u16* history;
     u16* slot;
     u32 offset;
@@ -265,7 +269,7 @@ void UpdateWarioPositionHistory(void)
 void WarioProcessControls(void)
 {
     struct WarioData* wario;
-    register struct WarioData* current asm("r4");
+    register struct WarioData* current PIN("r4");
     struct WarioCollisionData* collision;
     s32 zero;
     s32 mode;
@@ -291,13 +295,13 @@ void WarioProcessControls(void)
     gPreviousXPosition = current->xPosition;
     gPreviousYPosition = current->yPosition;
 
-    poseRequest = sWarioPoseHandlerTable[current->reaction]();
+    poseRequest = GF(sWarioPoseHandlerTable[current->reaction])();
     if (poseRequest != 0xFF) {
-        sWarioPoseRequestFuncTable[current->reaction](poseRequest);
+        GF(sWarioPoseRequestFuncTable[current->reaction])(poseRequest);
     }
 
-    sUnk_82DED90[wario->reaction]();
-    sUnk_82DECD0[wario->reaction]();
+    GF(sUnk_82DED90[wario->reaction])();
+    GF(sUnk_82DECD0[wario->reaction])();
 
     if (gCurrentCarriedSprite.state != 0) {
         UpdateCarriedSpriteOffsets();
@@ -306,12 +310,12 @@ void WarioProcessControls(void)
 
 void WarioProcessCollision(void)
 {
-    register struct WarioCollisionData* initialCollision asm("r1");
+    register struct WarioCollisionData* initialCollision PIN("r1");
     struct WarioCollisionData* collision;
     struct WarioData* initialWario;
     struct WarioData* wario;
     u32 currentX;
-    register u8 zero asm("r5");
+    register u8 zero PIN("r5");
     u16* previousXPointer;
     u32 previousX;
     u32 currentY;
@@ -323,7 +327,7 @@ void WarioProcessCollision(void)
     initialCollision->unk_00 = 0;
     initialCollision->flags = 0;
     /* Preserve the dedicated byte-clear register used by the original schedule. */
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     initialCollision->unk_12 = zero;
     initialCollision->unk_13 = zero;
     initialCollision->unk_14 = zero;
@@ -366,14 +370,14 @@ horizontalDone:
         collision->flags = 0x40;
     }
 
-    sUnk_82DED00[wario->reaction]();
-    sUnk_82DED90[wario->reaction]();
+    GF(sUnk_82DED00[wario->reaction])();
+    GF(sUnk_82DED90[wario->reaction])();
 }
 
 void ProcessWarioInteraction(void)
 {
     struct WarioData* wario;
-    register struct WarioData* current asm("r4");
+    register struct WarioData* current PIN("r4");
     struct CarriedSprite* carried;
     u8 value;
     u8 direction;
@@ -396,7 +400,7 @@ void ProcessWarioInteraction(void)
     } else {
         direction = 1;
     }
-    sUnk_82DED30[current->reaction](direction);
+    GF(sUnk_82DED30[current->reaction])(direction);
 
     if (current->reaction == REACTION_WATER) {
         if (gWarioWaterCollisionActive == 0) {
@@ -410,7 +414,7 @@ void ProcessWarioInteraction(void)
 void FinalizeWarioUpdate(void)
 {
     if (gSwitchPressed == 0 || gWarioData.reaction == REACTION_NORMAL) {
-        sUnk_82DED60[gWarioData.reaction]();
+        GF(sUnk_82DED60[gWarioData.reaction])();
     }
 
     switch (gPreviousReaction) {
@@ -446,7 +450,7 @@ void ResetWarioState(void)
         case WPOSE_NORMAL_SUPER_GROUND_POUND:
         case WPOSE_NORMAL_CHARGING_THROW_2:
         case WPOSE_NORMAL_TURNING_WHILE_CHARING_THROW:
-            MPlayStop(gMPlayTable[3].info);
+            MPlayStop(GP(gMPlayTable[3].info));
             break;
     }
 }

@@ -38,13 +38,13 @@ void UpdateCuckooCondorPendulumOrbit(void)
     u32 angle;
     int slot;
     u16 radius;
-    register u32 temp asm("r0");
+    register u32 temp PIN("r0");
     u32 adjustmentR1;
-    register u32 adjustmentR2 asm("r2");
-    register u32 adjustmentR4 asm("r4");
+    register u32 adjustmentR2 PIN("r2");
+    register u32 adjustmentR4 PIN("r4");
     struct PrimarySpriteData *parentBase;
     struct PrimarySpriteData *parent;
-    register u32 index asm("r1");
+    register u32 index PIN("r1");
     u16 baseY;
     register u16 savedY;
     u16 baseX;
@@ -52,18 +52,18 @@ void UpdateCuckooCondorPendulumOrbit(void)
     const s16 *tableSource;
     s32 value;
     s32 product;
-    register u32 work asm("r0");
+    register u32 work PIN("r0");
     s32 secondTrig;
-    register s32 result asm("r1");
+    register s32 result PIN("r1");
     struct PrimarySpriteData *current;
     s32 xResult;
     u32 angleShifted;
-    register s32 shifted asm("r1");
-    register s32 xOffset asm("r1");
+    register s32 shifted PIN("r1");
+    register s32 xOffset PIN("r1");
 
     sprite = &gCurrentSprite;
     work = sprite->work0;
-    asm("" : "+r"(work));
+    ASM_BARRIER(: "+r"(work));
     angle = work;
     angle += 0x40;
     angle &= 0xFF;
@@ -80,13 +80,13 @@ void UpdateCuckooCondorPendulumOrbit(void)
     case 2:
         temp = radius << 16;
         adjustmentR2 = 0xFF980000;
-        asm("" : "+r"(adjustmentR2));
+        ASM_BARRIER(: "+r"(adjustmentR2));
         temp += adjustmentR2;
         goto finishRadius;
     case 3:
         temp = radius << 16;
         adjustmentR4 = 0xFF780000;
-        asm("" : "+r"(adjustmentR4));
+        ASM_BARRIER(: "+r"(adjustmentR4));
         temp += adjustmentR4;
         goto finishRadius;
     case 4:
@@ -121,7 +121,7 @@ radiusReady:
     angle = angleShifted;
 
     if (value < 0) {
-        register s32 trigAbs asm("r2");
+        register s32 trigAbs PIN("r2");
         trigAbs = -value;
         shifted = radius << 16;
         product = (shifted >> 16) * trigAbs;
@@ -218,12 +218,12 @@ void UpdateCuckooCondorPendulumHeight(void)
     u32 roomSlot;
     u32 currentY;
     u32 targetY;
-    register u32 speed asm("r2");
+    register u32 speed PIN("r2");
     u32 offset;
-    register struct PrimarySpriteData *sprites asm("r3");
+    register struct PrimarySpriteData *sprites PIN("r3");
     u32 temp;
-    register u32 base asm("r2");
-    register u32 distance asm("r0");
+    register u32 base PIN("r2");
+    register u32 distance PIN("r0");
 
     current = &gCurrentSprite;
     roomSlot = current->roomSlot;
@@ -241,7 +241,7 @@ void UpdateCuckooCondorPendulumHeight(void)
     temp -= offset;
     base = 0x80;
     base <<= 2;
-    asm("" : "+r"(base));
+    ASM_BARRIER(: "+r"(base));
     targetY = base;
     temp += targetY;
     currentY = (u16)temp;
@@ -275,7 +275,7 @@ void UpdateCuckooCondorPendulumHeight(void)
             speed = 1;
     }
 
-    asm("" ::: "memory");
+    ASM_BARRIER(::: "memory");
     if (currentY > targetY) {
         temp = sprite->yPosition;
         temp -= speed;
@@ -296,11 +296,11 @@ void UpdateCuckooCondorCapturedWario(void)
     u32 zero;
     u32 address;
     s32 signedDelta;
-    register u8 *work3Ptr asm("r12");
+    register u8 *work3Ptr PIN("r12");
     u8 *flag;
     int slot;
     struct WarioData *wario;
-    register struct PrimarySpriteData *sprites asm("r1");
+    register struct PrimarySpriteData *sprites PIN("r1");
     struct PrimarySpriteData *other;
     u16 yPosition;
 
@@ -382,7 +382,7 @@ void InitCuckooCondor(void)
     sprite->hitboxExtentDown = 4;
     sprite->hitboxExtentLeft = 4;
     sprite->hitboxExtentRight = 4;
-    sprite->pOamData = sCuckooCondorClockIntroOam;
+    GP_SET(sprite->pOamData, sCuckooCondorClockIntroOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->pose = 1;
@@ -424,7 +424,7 @@ void CuckooCondorWaitForIntro(void)
         if (value != 0)
             return;
         {
-            register u8 *state asm("r1");
+            register u8 *state PIN("r1");
             state = &gCuckooCondorColorFadingState;
             value = 7;
             *state = value;
@@ -444,7 +444,7 @@ void CuckooCondorStartBattle(void)
     struct PrimarySpriteData *sprite;
     u8 *timer;
     u32 value;
-    register u32 zero asm("r4");
+    register u32 zero PIN("r4");
 
     sprite = &gCurrentSprite;
     timer = &sprite->work2;
@@ -457,7 +457,7 @@ void CuckooCondorStartBattle(void)
         zero = value;
         if (zero == 0) {
             SpriteUtilStartBossTimer();
-            sprite->pOamData = sCuckooCondorClockIdleOam;
+            GP_SET(sprite->pOamData, sCuckooCondorClockIdleOam);
             sprite->currentAnimationFrame = zero;
             sprite->animationTimer = zero;
             m4aSongNumStart(SOUND_A2);
@@ -480,7 +480,7 @@ void CuckooCondorEnterArena(void)
 {
     struct PrimarySpriteData *sprite;
     u32 spriteY;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 bgY;
     u32 zero;
     int slot;
@@ -515,7 +515,7 @@ void CuckooCondorEnterArena(void)
         offset *= size;
         value = (u32)sprites + 4;
         value = offset + value;
-        *(const struct AnimationFrame **)value = sCuckooCondorClawOpenOam;
+        GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)value, sCuckooCondorClawOpenOam);
         other = (struct PrimarySpriteData *)(offset + (u32)sprites);
         other->currentAnimationFrame = zero;
         other->animationTimer = zero;
@@ -564,7 +564,7 @@ int TryStartCuckooCondorGrab(void)
     }
 after_check:
     if (flag == 0)
-        return;
+        RETURN_NO_VALUE(0);
 trigger:
     slot = SpriteUtilFindSprite(0xE8, 0);
     sprites = gSpriteData;
@@ -573,7 +573,7 @@ trigger:
     offset *= size;
     value = (u32)sprites + 4;
     value = offset + value;
-    *(const struct AnimationFrame **)value = sCuckooCondorClawGrabOam;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)value, sCuckooCondorClawGrabOam);
     offset += (u32)sprites;
     zero = 0;
     *(u8 *)(offset + 0x16) = zero;
@@ -585,11 +585,12 @@ trigger:
     current->work2 = 0x10;
     m4aSongNumStart(SOUND_A2);
     keep = 0;
+    RETURN_NO_VALUE(0);
 }
 
 void CuckooCondorMoveClock(void)
 {
-    register u32 temp asm("r0");
+    register u32 temp PIN("r0");
     u32 value;
     u32 flagPtr;
     struct PrimarySpriteData *sprite;
@@ -655,7 +656,7 @@ storeWarioX:
 
 updateTimer:
     temp = (u32)&gCurrentSprite;
-    asm("" : "+r"(temp));
+    ASM_BARRIER(: "+r"(temp));
     value = temp;
     value += 0x29;
     temp = *(u8 *)value;
@@ -681,9 +682,9 @@ void CuckooCondorLowerPendulum(void)
     struct PrimarySpriteData *sprite;
     u8 *timer;
     u32 temp;
-    register u32 base asm("r1");
+    register u32 base PIN("r1");
     u32 slot;
-    register u32 base3 asm("r3");
+    register u32 base3 PIN("r3");
 
     if (gCuckooCondorHasCapturedWario != 0)
         goto setDone;
@@ -759,10 +760,10 @@ void CuckooCondorRaisePendulum(void)
     u32 zero;
     u32 timer;
     s32 slot;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 offset;
-    register struct PrimarySpriteData *other asm("r3");
+    register struct PrimarySpriteData *other PIN("r3");
     u8 *timerPtr;
     u8 *verticalOffset;
     struct PrimarySpriteData *sprite;
@@ -787,7 +788,7 @@ void CuckooCondorRaisePendulum(void)
             timer = (u8)value;
             if (timer != 0) {
                 value = timer;
-                asm("" : "+r"(value));
+                ASM_BARRIER(: "+r"(value));
                 if (value != 0x30)
                     return;
                 slot = SpriteUtilFindSprite(0xE8, 0);
@@ -886,14 +887,14 @@ void CuckooCondorSinkAfterHit(void)
 
 void CuckooCondorHandleClockDamage(void)
 {
-    register u32 reg6 asm("r6");
+    register u32 reg6 PIN("r6");
     u32 timer;
     u32 zero;
     u32 pose41;
     u32 savedTimer;
-    register u8 *savedTimerPtr asm("r10");
+    register u8 *savedTimerPtr PIN("r10");
     u32 raw;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 mask;
     u8 *workPtr;
     u8 *laterPtr;
@@ -920,7 +921,7 @@ void CuckooCondorHandleClockDamage(void)
                     raw--;
                     *(u8 *)(reg6 + 0x1D) = raw;
                     UpdateBossHealthGauge();
-                    *(const struct AnimationFrame **)(reg6 + 4) = sCuckooCondorHurtOam;
+                    GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(reg6 + 4), sCuckooCondorHurtOam);
                     *(u8 *)(reg6 + 0x16) = zero;
                     *(u16 *)(reg6 + 0x14) = zero;
                     VoiceSetPlay(13);
@@ -1054,7 +1055,7 @@ void CuckooCondorBreakClock(void)
         sprite->hitboxExtentDown = 0x38;
         sprite->hitboxExtentLeft = 0x28;
         sprite->hitboxExtentRight = 0x28;
-        sprite->pOamData = sCuckooCondorBodyOam;
+        GP_SET(sprite->pOamData, sCuckooCondorBodyOam);
         sprite->currentAnimationFrame = 0;
         sprite->animationTimer = 0;
         sprite->warioCollision = 0x47;
@@ -1068,19 +1069,19 @@ void CuckooCondorBreakClock(void)
 
 void CuckooCondorFlyAndBob(void)
 {
-    register u32 spriteBase asm("r2");
-    register u32 workPtr asm("r12");
+    register u32 spriteBase PIN("r2");
+    register u32 workPtr PIN("r12");
     u32 index;
     u32 table;
     u32 delta;
     u32 sprite;
     u32 temp;
     u32 value;
-    register u32 x asm("r2");
+    register u32 x PIN("r2");
 
     spriteBase = (u32)&gCurrentSprite;
     temp = 0x2A;
-    asm("" : "+r"(temp));
+    ASM_BARRIER(: "+r"(temp));
     temp += spriteBase;
     workPtr = temp;
     index = *(u8 *)temp;
@@ -1144,7 +1145,7 @@ void CuckooCondorFlyAndBob(void)
         temp = ((volatile struct PrimarySpriteData *)sprite)->yPosition;
         x = 0x80;
         x <<= 1;
-        asm("" : "+r"(x));
+        ASM_BARRIER(: "+r"(x));
         value = x;
         x = ((struct PrimarySpriteData *)sprite)->xPosition;
         value += x;
@@ -1172,7 +1173,7 @@ void CuckooCondorFlyAndBob(void)
         }
         temp = ((volatile struct PrimarySpriteData *)sprite)->yPosition;
         x = (u32)-0x100;
-        asm("" : "+r"(x));
+        ASM_BARRIER(: "+r"(x));
         value = x;
         x = ((struct PrimarySpriteData *)sprite)->xPosition;
         value += x;
@@ -1219,13 +1220,13 @@ void CuckooCondorLayEgg(void)
 void CuckooCondorHandleCondorDamage(void)
 {
     struct PrimarySpriteData *sprite;
-    register u8 *timer asm("r12");
-    register u32 value asm("r0");
+    register u8 *timer PIN("r12");
+    register u32 value PIN("r0");
     u32 mask;
     u32 work;
     s32 other;
     s32 end;
-    register u32 one asm("r5");
+    register u32 one PIN("r5");
     u32 pose;
 
     sprite = &gCurrentSprite;
@@ -1293,7 +1294,7 @@ void CuckooCondorHandleCondorDamage(void)
             *timer = value;
             m4aSongNumStart(SOUND_A1);
         } else {
-            sprite->pOamData = sCuckooCondorBodyOam;
+            GP_SET(sprite->pOamData, sCuckooCondorBodyOam);
             sprite->currentAnimationFrame = mask;
             sprite->animationTimer = mask;
             sprite->pose = 20;
@@ -1311,7 +1312,7 @@ void CuckooCondorExplode(void)
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *base;
     u8 *timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     base = &gCurrentSprite;
     timer = &base->work2;
@@ -1437,7 +1438,7 @@ void CuckooCondorTakeShopItemHit(void)
     }
     sprite = &gCurrentSprite;
     sprite->work2 = timer;
-    sprite->pOamData = sCuckooCondorHurtOam;
+    GP_SET(sprite->pOamData, sCuckooCondorHurtOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     gBossSequenceState = 0x20;
@@ -1455,10 +1456,10 @@ void CuckooCondorHandleShopItemHit(void)
 {
     u32 timerPtr;
     u32 temp;
-    register u32 value asm("r1");
+    register u32 value PIN("r1");
     u32 health;
-    register u32 sprite asm("r3");
-    register u32 healthCopy asm("r4");
+    register u32 sprite PIN("r3");
+    register u32 healthCopy PIN("r4");
 
     timerPtr = (u32)&gBossSequenceState;
     temp = *(u8 *)timerPtr;
@@ -1475,7 +1476,7 @@ void CuckooCondorHandleShopItemHit(void)
 
         temp = 8;
         temp &= value;
-        asm("" : "+r"(temp));
+        ASM_BARRIER(: "+r"(temp));
         temp <<= 24;
         value = temp >> 24;
         if (value != 0) {
@@ -1501,7 +1502,7 @@ void CuckooCondorHandleShopItemHit(void)
         temp = 3;
         ((struct PrimarySpriteData *)sprite)->pose = temp;
         temp = (u32)sCuckooCondorClockIdleOam;
-        (u32)((struct PrimarySpriteData *)sprite)->pOamData = temp;
+        GP_SET(((struct PrimarySpriteData *)sprite)->pOamData, (const struct AnimationFrame *)temp);
         ((struct PrimarySpriteData *)sprite)->currentAnimationFrame = value;
         ((struct PrimarySpriteData *)sprite)->animationTimer = value;
         SpriteUtilStartBossTimer();
@@ -1525,11 +1526,11 @@ void CuckooCondorHandleShopItemHit(void)
 
 void InitCuckooCondorClockPiece(void)
 {
-    register struct PrimarySpriteData *sprite asm("r12");
+    register struct PrimarySpriteData *sprite PIN("r12");
     struct PrimarySpriteData *ptr;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 status;
-    register u32 zeroByte asm("r2");
+    register u32 zeroByte PIN("r2");
     u32 zeroHalf;
     u8 *bytePtr;
     u8 *bytePtr2;
@@ -1537,7 +1538,7 @@ void InitCuckooCondorClockPiece(void)
     sprite = &gCurrentSprite;
     status = sprite->status;
     zeroByte = 0x8408;
-    asm("" : "+r"(zeroByte));
+    ASM_BARRIER(: "+r"(zeroByte));
     value = zeroByte;
     zeroByte = 0;
     zeroHalf = 0;
@@ -1572,7 +1573,7 @@ void InitCuckooCondorClockPiece(void)
         goto commonSmall;
     case 1:
         value = (u32)sCuckooCondorClockPieceUpperLeftOam;
-        ptr->pOamData = (const struct AnimationFrame *)value;
+        GP_SET(ptr->pOamData, (const struct AnimationFrame *)value);
         bytePtr = (u8 *)ptr;
         bytePtr += 0x20;
         status = 0x30;
@@ -1590,7 +1591,7 @@ void InitCuckooCondorClockPiece(void)
     case 2:
         value = (u32)sCuckooCondorClockPieceLowerRightOam;
 commonSmall:
-        ptr->pOamData = (const struct AnimationFrame *)value;
+        GP_SET(ptr->pOamData, (const struct AnimationFrame *)value);
         bytePtr = (u8 *)ptr;
         bytePtr += 0x20;
         status = 0x10;
@@ -1604,7 +1605,7 @@ commonSmall:
         break;
     case 3:
         value = (u32)sCuckooCondorClockPieceUpperRightOam;
-        ptr->pOamData = (const struct AnimationFrame *)value;
+        GP_SET(ptr->pOamData, (const struct AnimationFrame *)value);
         bytePtr = (u8 *)ptr;
         bytePtr += 0x20;
         status = 0x10;
@@ -1616,7 +1617,7 @@ commonSmall:
         break;
     case 4:
         value = (u32)sCuckooCondorClockPieceTopOam;
-        ptr->pOamData = (const struct AnimationFrame *)value;
+        GP_SET(ptr->pOamData, (const struct AnimationFrame *)value);
         bytePtr2 = (u8 *)ptr;
         bytePtr2 += 0x20;
         value = 0x10;
@@ -1645,11 +1646,9 @@ commonSmall:
 void UpdateCuckooCondorClockPiece(void)
 {
     struct PrimarySpriteData *sprite;
-    u32 size;
     struct PrimarySpriteData *sprites;
     struct PrimarySpriteData *parent;
     u32 value;
-    u8 *timer;
 
     sprite = &gCurrentSprite;
     if (sprite->roomSlot == 1)
@@ -1660,14 +1659,9 @@ void UpdateCuckooCondorClockPiece(void)
 
 room1:
     sprites = gSpriteData;
-    value = sprite->work3;
-    size = sizeof(struct PrimarySpriteData);
-    value *= size;
-    parent = (struct PrimarySpriteData *)(value + (u32)sprites);
-    value = parent->pose;
-    /* agbcc lengthens this in C by four bytes when the final label is just
-     * outside its conservative range estimate; the original uses one cmp/bls. */
-    asm("cmp %0, #15\n\tbls .LCuckooCondorClockPieceUpdateEnd" : : "r"(value));
+    parent = &sprites[sprite->work3];
+    if (parent->pose <= 15)
+        goto end;
     if (gTimerState != 1)
         goto end;
     if (parent->health > 10)
@@ -1676,43 +1670,24 @@ room1:
         goto end;
     if (*(u8 *)&gBossState != 0)
         goto end;
-    timer = &sprite->work1;
-    if (*timer != 0) {
-        (*timer)--;
+    if (sprite->work1 != 0) {
+        sprite->work1--;
         goto end;
     }
     func_8023BFC(sprite->yPosition, (u16)(sprite->xPosition - 0x20));
     if (gSpriteCollisionTileType == 0x11)
         goto end;
     value = SpriteUtilFindSprite(0xE7, 4);
-    value *= size;
-    value += (u32)sprites;
-    if (((struct PrimarySpriteData *)value)->pose != 16)
+    if (sprites[value].pose != 16)
         goto end;
     sprite->pose = 0x6E;
     goto end;
 
 room4:
-    {
-        u8 *work0Ptr;
-        u32 value;
-        u32 zero;
-        register u8 *work2Ptr asm("r0");
-        work0Ptr = &sprite->work0;
-        value = *work0Ptr;
-        value--;
-        zero = 0;
-        *work0Ptr = value;
-        work2Ptr = &sprite->work2;
-        *work2Ptr = zero;
-        sprites = gSpriteData;
-        work2Ptr++;
-        asm("" : "+r"(work2Ptr));
-        value = *work2Ptr;
-        size = sizeof(struct PrimarySpriteData);
-        value *= size;
-        parent = (struct PrimarySpriteData *)(value + (u32)sprites);
-    }
+    sprite->work0--;
+    sprite->work2 = 0;
+    sprites = gSpriteData;
+    parent = &sprites[sprite->work3];
     if (parent->pose <= 15)
         goto end;
     if (gTimerState != 1)
@@ -1723,22 +1698,18 @@ room4:
         goto end;
     if (*(u8 *)&gBossState != 0)
         goto end;
-    timer = &sprite->work1;
-    if (*timer != 0) {
-        (*timer)--;
+    if (sprite->work1 != 0) {
+        sprite->work1--;
         goto end;
     }
     func_8023BFC(sprite->yPosition, (u16)(sprite->xPosition + 0x80));
     if (gSpriteCollisionTileType == 0x11)
         goto end;
     value = SpriteUtilFindSprite(0xE7, 1);
-    value *= size;
-    value += (u32)sprites;
-    if (((struct PrimarySpriteData *)value)->pose != 16)
+    if (sprites[value].pose != 16)
         goto end;
     sprite->pose = 0x11;
-end:
-    asm(".LCuckooCondorClockPieceUpdateEnd:");
+end:;
 }
 
 void CuckooCondorClockPieceStartSpin(void)
@@ -1753,10 +1724,10 @@ void CuckooCondorClockPieceSpinUp(void)
     struct PrimarySpriteData *baseSprite;
     struct PrimarySpriteData *sprite;
     u8 *timer;
-    register u32 value asm("r1");
-    register u32 newValue asm("r2");
+    register u32 value PIN("r1");
+    register u32 newValue PIN("r2");
     u8 *work0;
-    register u32 temp asm("r0");
+    register u32 temp PIN("r0");
     u32 y;
 
     baseSprite = &gCurrentSprite;
@@ -1768,7 +1739,7 @@ void CuckooCondorClockPieceSpinUp(void)
     sprite = baseSprite;
     if (value != 0) {
         temp = value;
-        asm("" : "+r"(temp));
+        ASM_BARRIER(: "+r"(temp));
         temp >>= 24;
         if (temp > 0x32) {
             work0 = &sprite->work0;
@@ -1814,8 +1785,8 @@ void CuckooCondorClockPieceFlash(void)
 {
     struct PrimarySpriteData *sprite;
     u16 status;
-    register u32 four asm("r4");
-    register u32 value asm("r0");
+    register u32 four PIN("r4");
+    register u32 value PIN("r0");
     u8 *timer;
 
     sprite = &gCurrentSprite;
@@ -1855,7 +1826,7 @@ void CuckooCondorClockPieceSpin(void)
 
 void CuckooCondorClockPieceStartDebrisDrop(void)
 {
-    gCurrentSprite.pOamData = sCuckooCondorClockPieceUpperLeftWindupOam;
+    GP_SET(gCurrentSprite.pOamData, sCuckooCondorClockPieceUpperLeftWindupOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 0x6F;
@@ -1907,14 +1878,14 @@ spawnCheck:
     }
     value = (u32)sCuckooCondorClockPieceUpperLeftOam;
 setAnim:
-    sprite->pOamData = (const struct AnimationFrame *)value;
+    GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
     sprite->currentAnimationFrame = zero;
     sprite->animationTimer = zero;
     goto end;
 
 finish:
     value = (u32)sCuckooCondorClockPieceUpperLeftOam;
-    sprite->pOamData = (const struct AnimationFrame *)value;
+    GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
     sprite->currentAnimationFrame = zero;
     sprite->animationTimer = zero;
     value = 0x10;
@@ -1946,15 +1917,15 @@ void CuckooCondorClockPieceFallLeft(void)
 void InitCuckooCondorPendulumPart(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 status;
-    register u32 zero asm("r2");
+    register u32 zero PIN("r2");
     u8 *ptr;
 
     sprite = &gCurrentSprite;
     status = sprite->status;
     zero = 0x8408;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = zero;
     zero = 0;
     value |= status;
@@ -1980,7 +1951,7 @@ void InitCuckooCondorPendulumPart(void)
 
     switch (value) {
     case 0:
-        sprite->pOamData = sCuckooCondorClawIdleOam;
+        GP_SET(sprite->pOamData, sCuckooCondorClawIdleOam);
         ptr = (u8 *)sprite + 0x20;
         zero = 0;
         value = 0x20;
@@ -1994,7 +1965,7 @@ void InitCuckooCondorPendulumPart(void)
         sprite->warioCollision = value;
         break;
     case 1:
-        sprite->pOamData = sCuckooCondorPendulumLinkOam;
+        GP_SET(sprite->pOamData, sCuckooCondorPendulumLinkOam);
         ptr = (u8 *)sprite + 0x20;
         zero = 0;
         value = 8;
@@ -2006,7 +1977,7 @@ void InitCuckooCondorPendulumPart(void)
         sprite->animationTimer = zero;
         break;
     case 2:
-        sprite->pOamData = sCuckooCondorPendulumLinkOam;
+        GP_SET(sprite->pOamData, sCuckooCondorPendulumLinkOam);
         ptr = (u8 *)sprite + 0x20;
         value = 8;
         *ptr = value;
@@ -2018,7 +1989,7 @@ void InitCuckooCondorPendulumPart(void)
         sprite->animationTimer = value;
         break;
     case 3:
-        sprite->pOamData = sCuckooCondorPendulumLinkOam;
+        GP_SET(sprite->pOamData, sCuckooCondorPendulumLinkOam);
         ptr = (u8 *)sprite + 0x20;
         value = 8;
         *ptr = value;
@@ -2030,7 +2001,7 @@ void InitCuckooCondorPendulumPart(void)
         sprite->animationTimer = value;
         break;
     case 4:
-        sprite->pOamData = sCuckooCondorPendulumLinkOam;
+        GP_SET(sprite->pOamData, sCuckooCondorPendulumLinkOam);
         ptr = (u8 *)sprite + 0x20;
         value = 8;
         *ptr = value;
@@ -2083,11 +2054,11 @@ void CuckooCondorPendulumStartClockwiseSwing(void)
     struct PrimarySpriteData *end;
     u32 zero;
     u32 one;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 status;
     u8 *ptr0;
-    register u16 *dst asm("r4");
-    register u32 ydiff asm("r2");
+    register u16 *dst PIN("r4");
+    register u32 ydiff PIN("r2");
 
     sprite = &gCurrentSprite;
     anim = sCuckooCondorClawIdleOam;
@@ -2123,7 +2094,7 @@ loop:
     ptr0 += 0x27;
     *ptr0 = status;
     value = (u32)anim;
-    sprite->pOamData = (const struct AnimationFrame *)value;
+    GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
     sprite->currentAnimationFrame = status;
     sprite->animationTimer = status;
     value = 0xE5;
@@ -2180,11 +2151,11 @@ void CuckooCondorPendulumStartCounterclockwiseSwing(void)
     struct PrimarySpriteData *end;
     u32 zero;
     u32 one;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 status;
     u8 *ptr0;
-    register u16 *dst asm("r4");
-    register u32 ydiff asm("r2");
+    register u16 *dst PIN("r4");
+    register u32 ydiff PIN("r2");
 
     sprite = &gCurrentSprite;
     anim = sCuckooCondorClawIdleOam;
@@ -2220,7 +2191,7 @@ loop:
     ptr0 += 0x27;
     *ptr0 = status;
     value = (u32)anim;
-    sprite->pOamData = (const struct AnimationFrame *)value;
+    GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
     sprite->currentAnimationFrame = status;
     sprite->animationTimer = status;
     value = 0xE5;
@@ -2329,19 +2300,19 @@ void CuckooCondorPendulumFallLeft(void)
 
 void InitCuckooCondorHead(void)
 {
-    register struct PrimarySpriteData *sprite asm("r12");
-    register u32 value asm("r0");
+    register struct PrimarySpriteData *sprite PIN("r12");
+    register u32 value PIN("r0");
     u32 status;
-    register u32 zeroByte asm("r2");
+    register u32 zeroByte PIN("r2");
     u32 zeroHalf;
     u8 *ptr;
     u8 *ptr2;
-    register u8 *hitbox asm("r4");
+    register u8 *hitbox PIN("r4");
 
     sprite = &gCurrentSprite;
     status = sprite->status;
     zeroByte = 0x8408;
-    asm("" : "+r"(zeroByte));
+    ASM_BARRIER(: "+r"(zeroByte));
     value = zeroByte;
     zeroByte = 0;
     zeroHalf = 0;
@@ -2369,7 +2340,7 @@ void InitCuckooCondorHead(void)
     *(volatile u8 *)ptr2 = status;
     value = (u32)sCuckooCondorHeadIdleOam;
     ptr = (u8 *)sprite;
-    *(const struct AnimationFrame **)(ptr + 4) = (const struct AnimationFrame *)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(ptr + 4), (const struct AnimationFrame *)value);
     *(ptr + 0x16) = zeroByte;
     *(u16 *)(ptr + 0x14) = zeroHalf;
     value = 0x10;
@@ -2380,10 +2351,10 @@ void InitCuckooCondorHead(void)
 void UpdateCuckooCondorHead(void)
 {
     u32 temp;
-    register u32 value asm("r1");
+    register u32 value PIN("r1");
     u32 timerPtr;
-    register u32 oam asm("r3");
-    register struct PrimarySpriteData *sprite asm("r4");
+    register u32 oam PIN("r3");
+    register struct PrimarySpriteData *sprite PIN("r4");
 
     temp = (u32)&gInitialHealth;
     value = *(u8 *)temp;
@@ -2393,7 +2364,7 @@ void UpdateCuckooCondorHead(void)
 
     if (value == 0x20) {
         temp = (u32)&gCurrentSprite;
-        oam = (u32)((struct PrimarySpriteData *)temp)->pOamData;
+        oam = (u32)GP(((struct PrimarySpriteData *)temp)->pOamData);
         value = (u32)sCuckooCondorHeadIdleOam;
         sprite = (struct PrimarySpriteData *)temp;
 
@@ -2423,7 +2394,7 @@ void UpdateCuckooCondorHead(void)
             }
         }
 
-        sprite->pOamData = sCuckooCondorHeadHurtOam;
+        GP_SET(sprite->pOamData, sCuckooCondorHeadHurtOam);
         temp = 0;
         ((struct PrimarySpriteData *)sprite)->currentAnimationFrame = temp;
         ((struct PrimarySpriteData *)sprite)->animationTimer = temp;
@@ -2442,9 +2413,9 @@ void UpdateCuckooCondorHead(void)
     sprite = (struct PrimarySpriteData *)timerPtr;
 
     if (temp != 0)
-        sprite->pOamData = sCuckooCondorHeadBlinkOam;
+        GP_SET(sprite->pOamData, sCuckooCondorHeadBlinkOam);
     else
-        sprite->pOamData = sCuckooCondorHeadIdleOam;
+        GP_SET(sprite->pOamData, sCuckooCondorHeadIdleOam);
 
     temp = 0;
     sprite->currentAnimationFrame = temp;
@@ -2487,9 +2458,9 @@ void CuckooCondorHeadAttack(void)
     u32 value;
     u32 child;
     u32 zero;
-    register u32 base asm("r4");
-    register struct PrimarySpriteData *sprite asm("r5");
-    register u32 zeroByte asm("r6");
+    register u32 base PIN("r4");
+    register struct PrimarySpriteData *sprite PIN("r5");
+    register u32 zeroByte PIN("r6");
 
     value = (u32)&gCurrentSprite;
     temp = ((struct PrimarySpriteData *)value)->pose;
@@ -2510,7 +2481,7 @@ void CuckooCondorHeadAttack(void)
     }
 
     temp = (u32)&gCurrentSprite;
-    child = (u32)((struct PrimarySpriteData *)temp)->pOamData;
+    child = (u32)GP(((struct PrimarySpriteData *)temp)->pOamData);
     value = (u32)sCuckooCondorHeadIdleOam;
     sprite = (struct PrimarySpriteData *)temp;
 
@@ -2540,7 +2511,7 @@ void CuckooCondorHeadAttack(void)
         }
     }
 
-    sprite->pOamData = sCuckooCondorHeadAttackOam;
+    GP_SET(sprite->pOamData, sCuckooCondorHeadAttackOam);
     zero = 0;
     sprite->currentAnimationFrame = zero;
     zeroByte = 0;
@@ -2572,7 +2543,7 @@ void CuckooCondorHeadAttack(void)
         temp = *(u16 *)child;
         base = 0x80;
         base <<= 3;
-        asm("" : "+r"(base));
+        ASM_BARRIER(: "+r"(base));
         value = base;
         temp |= value;
         *(u16 *)child = temp;
@@ -2596,11 +2567,11 @@ void CuckooCondorHeadAttack(void)
 void CuckooCondorHeadRecover(void)
 {
     struct PrimarySpriteData *sprite;
-    register struct PrimarySpriteData *body asm("r2");
-    register u8 *timer asm("r2");
+    register struct PrimarySpriteData *body PIN("r2");
+    register u8 *timer PIN("r2");
     u32 value;
     u32 status;
-    register u32 masked asm("r0");
+    register u32 masked PIN("r0");
 
     sprite = &gCurrentSprite;
     body = sprite;
@@ -2614,9 +2585,9 @@ void CuckooCondorHeadRecover(void)
         status = body->status;
         masked = status & 0x40;
         if (masked != 0)
-            body->pOamData = sCuckooCondorHeadBlinkOam;
+            GP_SET(body->pOamData, sCuckooCondorHeadBlinkOam);
         else
-            body->pOamData = sCuckooCondorHeadIdleOam;
+            GP_SET(body->pOamData, sCuckooCondorHeadIdleOam);
         body->currentAnimationFrame = 0;
         body->animationTimer = 2;
         status = *(volatile u16 *)&body->status;
@@ -2652,16 +2623,16 @@ void InitCuckooCondorClockBody(void)
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *ptr;
     u16 status;
-    register u32 value asm("r0");
-    register u32 constant asm("r2");
-    register u32 zero asm("r2");
+    register u32 value PIN("r0");
+    register u32 constant PIN("r2");
+    register u32 zero PIN("r2");
     u32 timer;
     const struct AnimationFrame *oam;
 
     sprite = &gCurrentSprite;
     status = sprite->status;
     constant = 0x8408;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     value = constant;
     zero = 0;
     timer = 0;
@@ -2679,7 +2650,7 @@ void InitCuckooCondorClockBody(void)
     sprite->hitboxExtentRight = 4;
     oam = sCuckooCondorClockBodyOam;
     ptr = sprite;
-    ptr->pOamData = oam;
+    GP_SET(ptr->pOamData, oam);
     ptr->currentAnimationFrame = zero;
     ptr->animationTimer = timer;
     ptr->pose = 0x10;
@@ -2692,7 +2663,7 @@ void CuckooCondorClockBodyStartFall(void)
     gCurrentSprite.pose = 0x28;
     gCurrentSprite.work2 = 1;
     gCurrentSprite.work3 = 0;
-    gCurrentSprite.pOamData = sCuckooCondorClockBodyFallingOam;
+    GP_SET(gCurrentSprite.pOamData, sCuckooCondorClockBodyFallingOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
 }
@@ -2700,9 +2671,9 @@ void CuckooCondorClockBodyStartFall(void)
 void InitCuckooCondorSmallDebris(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 status;
-    register u32 zeroByte asm("r2");
+    register u32 zeroByte PIN("r2");
     u32 zeroHalf;
     u8 *ptr;
     u8 *ptr2;
@@ -2711,7 +2682,7 @@ void InitCuckooCondorSmallDebris(void)
     status = sprite->status;
     zeroByte = 0x80;
     zeroByte <<= 3;
-    asm("" : "+r"(zeroByte));
+    ASM_BARRIER(: "+r"(zeroByte));
     value = zeroByte;
     zeroByte = 0;
     zeroHalf = 0;
@@ -2739,7 +2710,7 @@ void InitCuckooCondorSmallDebris(void)
     *ptr2 = status;
     value = (u32)sCuckooCondorSmallDebrisOam;
     ptr = (u8 *)sprite;
-    *(const struct AnimationFrame **)(ptr + 4) = (const struct AnimationFrame *)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(ptr + 4), (const struct AnimationFrame *)value);
     *(ptr + 0x16) = zeroByte;
     *(u16 *)(ptr + 0x14) = zeroHalf;
     value = 0x1C;
@@ -2756,7 +2727,7 @@ void UpdateCuckooCondorSmallDebrisFall(void)
 {
     struct PrimarySpriteData *sprite;
     u32 newY;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u8 *work3Ptr;
     u32 index;
     const s16 *table;
@@ -2810,8 +2781,8 @@ void UpdateCuckooCondorSmallDebris(void)
     struct PrimarySpriteData *sprite;
     u8 *timer;
     u32 value;
-    register u32 mask asm("r1");
-    register u32 status asm("r1");
+    register u32 mask PIN("r1");
+    register u32 status PIN("r1");
     struct PrimarySpriteData *sprite2;
 
     sprite = &gCurrentSprite;
@@ -2845,9 +2816,9 @@ void UpdateCuckooCondorSmallDebris(void)
 void InitCuckooCondorLargeDebris(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 status;
-    register u32 zeroByte asm("r2");
+    register u32 zeroByte PIN("r2");
     u32 zeroHalf;
     u8 *ptr;
     u8 *ptr2;
@@ -2856,7 +2827,7 @@ void InitCuckooCondorLargeDebris(void)
     status = sprite->status;
     zeroByte = 0x90;
     zeroByte <<= 3;
-    asm("" : "+r"(zeroByte));
+    ASM_BARRIER(: "+r"(zeroByte));
     value = zeroByte;
     zeroByte = 0;
     zeroHalf = 0;
@@ -2884,7 +2855,7 @@ void InitCuckooCondorLargeDebris(void)
     *ptr2 = status;
     value = (u32)sCuckooCondorClockPieceTopOam;
     ptr = (u8 *)sprite;
-    *(const struct AnimationFrame **)(ptr + 4) = (const struct AnimationFrame *)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(ptr + 4), (const struct AnimationFrame *)value);
     *(ptr + 0x16) = zeroByte;
     *(u16 *)(ptr + 0x14) = zeroHalf;
     value = 0x1C;
@@ -2902,7 +2873,7 @@ void UpdateCuckooCondorLargeDebrisFall(void)
 {
     struct PrimarySpriteData *sprite;
     u32 newY;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u8 *work3Ptr;
     u32 index;
     const s16 *table;
@@ -2970,12 +2941,12 @@ void InitCuckooCondorEgg(void)
 {
     struct PrimarySpriteData *sprite;
     u32 status;
-    register u32 zero asm("r3");
+    register u32 zero PIN("r3");
     u32 eight;
     u32 zero16;
     struct PrimarySpriteData *sp2;
-    register u32 tmp asm("r0");
-    register u8 *ptr asm("r1");
+    register u32 tmp PIN("r0");
+    register u8 *ptr PIN("r1");
 
     sprite = &gCurrentSprite;
     tmp = sprite->status;
@@ -3005,7 +2976,7 @@ void InitCuckooCondorEgg(void)
     *(volatile u8 *)ptr = tmp;
     tmp = (u32)sCuckooCondorEggOam;
     ptr = (u8 *)sprite;
-    ((struct PrimarySpriteData *)ptr)->pOamData = (const struct AnimationFrame *)tmp;
+    GP_SET(((struct PrimarySpriteData *)ptr)->pOamData, (const struct AnimationFrame *)tmp);
     ((struct PrimarySpriteData *)ptr)->currentAnimationFrame = zero;
     ((struct PrimarySpriteData *)ptr)->animationTimer = zero16;
     tmp = 64;
@@ -3022,7 +2993,7 @@ void InitCuckooCondorEgg(void)
     tmp = 10;
     *(u8 *)zero = tmp;
     zero += 2;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     tmp = 5;
     *(u8 *)zero = tmp;
     tmp = (u32)sp2;
@@ -3035,9 +3006,9 @@ void CuckooCondorEggStartHatching(void)
 {
     struct PrimarySpriteData *sprite;
     u32 zeroHalf;
-    register u32 zeroByte asm("r3");
+    register u32 zeroByte PIN("r3");
     u32 value;
-    register u32 mask asm("r1");
+    register u32 mask PIN("r1");
 
     sprite = &gCurrentSprite;
     zeroHalf = 0;
@@ -3045,14 +3016,14 @@ void CuckooCondorEggStartHatching(void)
     sprite->disableWarioCollisionTimer = value;
     mask = sprite->status;
     zeroByte = 0x400;
-    asm("" : "+r"(zeroByte));
+    ASM_BARRIER(: "+r"(zeroByte));
     value = zeroByte;
     zeroByte = 0;
     value |= mask;
     mask = 0xFEF7;
     value &= mask;
     sprite->status = value;
-    sprite->pOamData = sCuckooCondorEggHatchOam;
+    GP_SET(sprite->pOamData, sCuckooCondorEggHatchOam);
     sprite->currentAnimationFrame = zeroByte;
     sprite->animationTimer = zeroHalf;
     value = 0x7B;
@@ -3184,15 +3155,15 @@ void InitCuckooCondorChick(void)
     struct PrimarySpriteData *sprite;
     u32 statusRaw;
     u32 status;
-    register u32 zero asm("r4");
+    register u32 zero PIN("r4");
     u16 zero16;
-    register u8 *ptr asm("r1");
+    register u8 *ptr PIN("r1");
     u8 *ptr0;
     struct WarioData *wario;
     u16 spriteX;
     u16 warioX;
     u32 newStatus;
-    register u32 flag asm("r1");
+    register u32 flag PIN("r1");
 
     sprite = &gCurrentSprite;
     statusRaw = sprite->status;
@@ -3216,7 +3187,7 @@ void InitCuckooCondorChick(void)
     *ptr = 0x18;
     ptr++;
     *ptr = 0x14;
-    sprite->pOamData = sCuckooCondorChickWalkOam;
+    GP_SET(sprite->pOamData, sCuckooCondorChickWalkOam);
     *((u8 *)&sprite->currentAnimationFrame) = zero;
     sprite->animationTimer = zero16;
     sprite->pose = 0x1C;
@@ -3271,18 +3242,18 @@ void UpdateCuckooCondorChickWalk(void)
     {
         struct PrimarySpriteData *sprite;
         u8 *work0;
-        register u8 *work3 asm("r6");
+        register u8 *work3 PIN("r6");
         const s16 *table;
         u32 workValue;
-        register u32 base asm("r0");
-        register u8 *workPtr asm("r1");
+        register u32 base PIN("r0");
+        register u8 *workPtr PIN("r1");
         u32 index;
         s16 delta;
 
         base = (u32)&gCurrentSprite;
         workPtr = (u8 *)0x27;
         /* Prevent agbcc from folding the offset into a copy-plus-immediate pair. */
-        asm("" : "+r"(workPtr));
+        ASM_BARRIER(: "+r"(workPtr));
         workPtr += base;
         work0 = workPtr;
         workValue = *workPtr;
@@ -3329,7 +3300,7 @@ void UpdateCuckooCondorChickWalk(void)
 }
 void ResetCuckooCondorChickMotion(void)
 {
-    gCurrentSprite.pOamData = sCuckooCondorChickWalkOam;
+    GP_SET(gCurrentSprite.pOamData, sCuckooCondorChickWalkOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.health = 0;
@@ -3380,7 +3351,7 @@ void CuckooCondorChickFallLeft(void)
 
 void PrepareCuckooCondorChickDash(void)
 {
-    gCurrentSprite.pOamData = sCuckooCondorChickDashOam;
+    GP_SET(gCurrentSprite.pOamData, sCuckooCondorChickDashOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work0 = 0x20;
@@ -3396,12 +3367,12 @@ void CuckooCondorChickStartDashRight(void)
 
 void UpdateCuckooCondorChickDashRight(void)
 {
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
     u8 *timer;
     struct PrimarySpriteData *current;
     u16 yPosition;
     u32 value;
-    register u32 zero asm("r1");
+    register u32 zero PIN("r1");
     u32 zero2;
 
     sprite = &gCurrentSprite;
@@ -3417,7 +3388,7 @@ void UpdateCuckooCondorChickDashRight(void)
         value <<= 24;
         zero = value >> 24;
         if (zero == 0) {
-            current->pOamData = sCuckooCondorChickWalkOam;
+            GP_SET(current->pOamData, sCuckooCondorChickWalkOam);
             current->currentAnimationFrame = 0;
             current->animationTimer = zero;
         }
@@ -3439,7 +3410,7 @@ void UpdateCuckooCondorChickDashRight(void)
         zero2 = 0;
         current->status = value;
         current->pose = 0x10;
-        current->pOamData = sCuckooCondorChickWalkOam;
+        GP_SET(current->pOamData, sCuckooCondorChickWalkOam);
         current->currentAnimationFrame = zero;
         current->animationTimer = zero2;
     }
@@ -3454,13 +3425,13 @@ void CuckooCondorChickStartDashLeft(void)
 
 void UpdateCuckooCondorChickDashLeft(void)
 {
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
     u8 *timer;
     struct PrimarySpriteData *current;
     u16 yPosition;
     u32 value;
-    register u32 arg asm("r1");
-    register u32 zero asm("r2");
+    register u32 arg PIN("r1");
+    register u32 zero PIN("r2");
     u32 zero2;
 
     sprite = &gCurrentSprite;
@@ -3476,7 +3447,7 @@ void UpdateCuckooCondorChickDashLeft(void)
         value <<= 24;
         arg = value >> 24;
         if (arg == 0) {
-            current->pOamData = sCuckooCondorChickWalkOam;
+            GP_SET(current->pOamData, sCuckooCondorChickWalkOam);
             current->currentAnimationFrame = 0;
             current->animationTimer = arg;
         }
@@ -3499,7 +3470,7 @@ void UpdateCuckooCondorChickDashLeft(void)
         value |= arg;
         current->status = value;
         current->pose = 0x10;
-        current->pOamData = sCuckooCondorChickWalkOam;
+        GP_SET(current->pOamData, sCuckooCondorChickWalkOam);
         current->currentAnimationFrame = zero;
         current->animationTimer = zero2;
     }
@@ -3507,7 +3478,7 @@ void UpdateCuckooCondorChickDashLeft(void)
 
 void CuckooCondorChickStartChase(void)
 {
-    gCurrentSprite.pOamData = sCuckooCondorChickChaseOam;
+    GP_SET(gCurrentSprite.pOamData, sCuckooCondorChickChaseOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 1;
     gCurrentSprite.pose = 0x6F;
@@ -3522,8 +3493,8 @@ void UpdateCuckooCondorChickChase(void)
     u32 status;
     u16 yPosition;
     struct PrimarySpriteData *sprite2;
-    register u8 *timer asm("r3");
-    register u32 zero asm("r4");
+    register u8 *timer PIN("r3");
+    register u32 zero PIN("r4");
 
     sprite = &gCurrentSprite;
     status = sprite->status;
@@ -3586,7 +3557,7 @@ afterCollision:
     if (value == 20) {
         value = (u32)sCuckooCondorChickAttackEndOam;
 setAnim:
-        sprite2->pOamData = (const struct AnimationFrame *)value;
+        GP_SET(sprite2->pOamData, (const struct AnimationFrame *)value);
         sprite2->currentAnimationFrame = zero;
         value = 1;
         sprite2->animationTimer = value;
@@ -3601,12 +3572,12 @@ done:
 
 void CuckooCondorChickStartExplosion(void)
 {
-    register struct PrimarySpriteData *sprite asm("r12");
+    register struct PrimarySpriteData *sprite PIN("r12");
     struct PrimarySpriteData *ptr;
     struct PrimarySpriteData *ptr2;
-    register u32 value asm("r0");
-    register u32 status asm("r1");
-    register u32 zeroByte asm("r2");
+    register u32 value PIN("r0");
+    register u32 status PIN("r1");
+    register u32 zeroByte PIN("r2");
     u32 zeroHalf;
 
     value = (u32)&gCurrentSprite;
@@ -3615,7 +3586,7 @@ void CuckooCondorChickStartExplosion(void)
     status = ptr->status;
     zeroByte = 0x80;
     zeroByte <<= 3;
-    asm("" : "+r"(zeroByte));
+    ASM_BARRIER(: "+r"(zeroByte));
     value = zeroByte;
     zeroByte = 0;
     zeroHalf = 0;
@@ -3623,7 +3594,7 @@ void CuckooCondorChickStartExplosion(void)
     ptr = sprite;
     ptr->status = value;
     value = (u32)sCuckooCondorChickExplodeOam;
-    ptr->pOamData = (const struct AnimationFrame *)value;
+    GP_SET(ptr->pOamData, (const struct AnimationFrame *)value);
     ptr->currentAnimationFrame = zeroByte;
     ptr->animationTimer = zeroHalf;
     ptr = (struct PrimarySpriteData *)((u8 *)ptr + 0x27);
@@ -3789,7 +3760,7 @@ void SpriteCuckooCondorClockPiece(void)
         case 0:
         {
             struct PrimarySpriteData *sprites;
-            register u32 index asm("r1");
+            register u32 index PIN("r1");
             u32 size;
 
             sprites = gSpriteData;
@@ -3805,7 +3776,7 @@ void SpriteCuckooCondorClockPiece(void)
         case 1:
         {
             struct PrimarySpriteData *sprites;
-            register u32 index asm("r1");
+            register u32 index PIN("r1");
             u32 size;
 
             sprites = gSpriteData;
@@ -3821,7 +3792,7 @@ void SpriteCuckooCondorClockPiece(void)
         case 2:
         {
             struct PrimarySpriteData *sprites;
-            register u32 index asm("r1");
+            register u32 index PIN("r1");
             u32 size;
 
             sprites = gSpriteData;
@@ -3837,7 +3808,7 @@ void SpriteCuckooCondorClockPiece(void)
         case 3:
         {
             struct PrimarySpriteData *sprites;
-            register u32 index asm("r1");
+            register u32 index PIN("r1");
             u32 size;
 
             sprites = gSpriteData;
@@ -3852,16 +3823,16 @@ void SpriteCuckooCondorClockPiece(void)
         }
         case 4:
         {
-            register u32 r5Value asm("r5");
+            register u32 r5Value PIN("r5");
             register u32 r6Value;
-            register u8 *workPtr asm("r8");
+            register u8 *workPtr PIN("r8");
             register s32 trig;
             u32 sinIndex;
             s32 inverse;
 
             {
                 struct PrimarySpriteData *sprites;
-                register u32 index asm("r1");
+                register u32 index PIN("r1");
                 u32 size;
 
                 sprites = gSpriteData;
@@ -3884,7 +3855,7 @@ void SpriteCuckooCondorClockPiece(void)
                 sinIndex += r5Value;
                 trig = *(const s16 *)sinIndex;
                 {
-                    register u8 *scaleRead asm("r2");
+                    register u8 *scaleRead PIN("r2");
 
                     scaleRead = workPtr;
                     inverse = FixedInverse(*scaleRead);
@@ -3898,13 +3869,13 @@ void SpriteCuckooCondorClockPiece(void)
                     /* Keep r2 live across each C signed-halfword load so agbcc uses
                      * r1 for the zero offset. Both ASM constraints emit no instructions.
                      * All seven paired lifetimes are required for an exact object match. */
-                    register u32 r2Live asm("r2");
-                    asm("" : "=r"(r2Live));
+                    register u32 r2Live PIN("r2");
+                    ASM_BARRIER(: "=r"(r2Live));
                     trig = *(const s16 *)sinIndex;
-                    asm("" : : "r"(r2Live));
+                    ASM_BARRIER(: : "r"(r2Live));
                 }
                 {
-                    register u8 *scaleRead asm("r2");
+                    register u8 *scaleRead PIN("r2");
 
                     scaleRead = workPtr;
                     inverse = FixedInverse(*scaleRead);
@@ -3915,14 +3886,14 @@ void SpriteCuckooCondorClockPiece(void)
                 sinIndex <<= 1;
                 sinIndex += r5Value;
                 {
-                    register u32 r2Live asm("r2");
-                    asm("" : "=r"(r2Live));
+                    register u32 r2Live PIN("r2");
+                    ASM_BARRIER(: "=r"(r2Live));
                     trig = *(const s16 *)sinIndex;
-                    asm("" : : "r"(r2Live));
+                    ASM_BARRIER(: : "r"(r2Live));
                     trig = -trig;
                 }
                 {
-                    register u8 *scaleRead asm("r2");
+                    register u8 *scaleRead PIN("r2");
 
                     scaleRead = workPtr;
                     inverse = FixedInverse(*scaleRead);
@@ -3934,13 +3905,13 @@ void SpriteCuckooCondorClockPiece(void)
                 sinIndex <<= 1;
                 sinIndex += r5Value;
                 {
-                    register u32 r2Live asm("r2");
-                    asm("" : "=r"(r2Live));
+                    register u32 r2Live PIN("r2");
+                    ASM_BARRIER(: "=r"(r2Live));
                     trig = *(const s16 *)sinIndex;
-                    asm("" : : "r"(r2Live));
+                    ASM_BARRIER(: : "r"(r2Live));
                 }
                 {
-                    register u8 *scaleRead asm("r2");
+                    register u8 *scaleRead PIN("r2");
 
                     scaleRead = workPtr;
                     inverse = FixedInverse(*scaleRead);
@@ -3952,7 +3923,7 @@ void SpriteCuckooCondorClockPiece(void)
                     register u32 angleValue;
 
                     angleValue = 39;
-                    asm("" : "+r"(angleValue));
+                    ASM_BARRIER(: "+r"(angleValue));
                     angleValue += (u32)sprite;
                     workPtr = (u8 *)angleValue;
                     angleValue = *(u8 *)angleValue;
@@ -3960,10 +3931,10 @@ void SpriteCuckooCondorClockPiece(void)
                     angleValue <<= 1;
                     angleValue += r6Value;
                     {
-                        register u32 r2Live asm("r2");
-                        asm("" : "=r"(r2Live));
+                        register u32 r2Live PIN("r2");
+                        ASM_BARRIER(: "=r"(r2Live));
                         trig = *(const s16 *)angleValue;
-                        asm("" : : "r"(r2Live));
+                        ASM_BARRIER(: : "r"(r2Live));
                     }
                 }
                 r5Value = 0x100;
@@ -3971,7 +3942,7 @@ void SpriteCuckooCondorClockPiece(void)
                 sprite->affinePA = FixedMul(trig, inverse);
 
                 {
-                    register u8 *angleRead asm("r2");
+                    register u8 *angleRead PIN("r2");
 
                     angleRead = workPtr;
                     sinIndex = *angleRead;
@@ -3979,16 +3950,16 @@ void SpriteCuckooCondorClockPiece(void)
                 sinIndex <<= 1;
                 sinIndex += r6Value;
                 {
-                    register u32 r2Live asm("r2");
-                    asm("" : "=r"(r2Live));
+                    register u32 r2Live PIN("r2");
+                    ASM_BARRIER(: "=r"(r2Live));
                     trig = *(const s16 *)sinIndex;
-                    asm("" : : "r"(r2Live));
+                    ASM_BARRIER(: : "r"(r2Live));
                 }
                 inverse = FixedInverse(r5Value);
                 sprite->affinePB = FixedMul(trig, inverse);
 
                 {
-                    register u8 *angleRead asm("r2");
+                    register u8 *angleRead PIN("r2");
 
                     angleRead = workPtr;
                     sinIndex = *angleRead;
@@ -3996,17 +3967,17 @@ void SpriteCuckooCondorClockPiece(void)
                 sinIndex <<= 1;
                 sinIndex += r6Value;
                 {
-                    register u32 r2Live asm("r2");
-                    asm("" : "=r"(r2Live));
+                    register u32 r2Live PIN("r2");
+                    ASM_BARRIER(: "=r"(r2Live));
                     trig = *(const s16 *)sinIndex;
-                    asm("" : : "r"(r2Live));
+                    ASM_BARRIER(: : "r"(r2Live));
                     trig = -trig;
                 }
                 inverse = FixedInverse(r5Value);
                 sprite->affinePC = FixedMul(trig, inverse);
 
                 {
-                    register u8 *angleRead asm("r2");
+                    register u8 *angleRead PIN("r2");
 
                     angleRead = workPtr;
                     sinIndex = *angleRead;
@@ -4015,10 +3986,10 @@ void SpriteCuckooCondorClockPiece(void)
                 sinIndex <<= 1;
                 sinIndex += r6Value;
                 {
-                    register u32 r2Live asm("r2");
-                    asm("" : "=r"(r2Live));
+                    register u32 r2Live PIN("r2");
+                    ASM_BARRIER(: "=r"(r2Live));
                     trig = *(const s16 *)sinIndex;
-                    asm("" : : "r"(r2Live));
+                    ASM_BARRIER(: : "r"(r2Live));
                 }
                 inverse = FixedInverse(r5Value);
                 sprite->affinePD = FixedMul(trig, inverse);
@@ -4092,11 +4063,11 @@ void SpriteCuckooCondorHead(void)
     s32 pose;
     struct PrimarySpriteData *current;
     u32 slot;
-    register struct PrimarySpriteData *sprites asm("r3");
+    register struct PrimarySpriteData *sprites PIN("r3");
     u32 size;
-    register u32 base asm("r3");
-    register u32 out asm("r0");
-    register u32 yoff asm("r3");
+    register u32 base PIN("r3");
+    register u32 out PIN("r0");
+    register u32 yoff PIN("r3");
 
     sprite = &gCurrentSprite;
     sprite->disableWarioCollisionTimer = 1;
@@ -4133,7 +4104,7 @@ void SpriteCuckooCondorHead(void)
     slot *= size;
     slot += (u32)sprites;
     base = 0xFF68;
-    asm("" : "+r"(base));
+    ASM_BARRIER(: "+r"(base));
     out = base;
     yoff = ((struct PrimarySpriteData *)slot)->yPosition;
     out += yoff;
@@ -4220,7 +4191,7 @@ end:
 void SpriteCuckooCondorLargeDebris(void)
 {
     const s16 *table;
-    register s32 trig asm("r4");
+    register s32 trig PIN("r4");
     s32 scale;
     struct PrimarySpriteData *sprite;
     u8 *anglePtr;
@@ -4416,9 +4387,9 @@ void SpriteCuckooCondorChick(void)
     struct PrimarySpriteData *sprite;
     const s16 *table;
     u8 *anglePtr;
-    register s32 trig asm("r4");
+    register s32 trig PIN("r4");
     s32 scale;
-    register u32 sinIndex asm("r0");
+    register u32 sinIndex PIN("r0");
     s32 inverse;
     struct PrimarySpriteData *current;
     u8 *timer;

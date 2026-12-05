@@ -33,9 +33,9 @@ void m4aMPlayFadeOutTemporarily();
 
 #define SE_HURRY_UP_SWITCH 0xD9
 
-struct DmaRegisters {
-    const void* source;
-    void* destination;
+struct AGB_ALIGN DmaRegisters {
+    GBA_PTR(const void*) source;
+    GBA_PTR(void*) destination;
     vu32 control;
 };
 
@@ -64,7 +64,7 @@ void ConfigureRoomDisplay(void)
         *drawFlag = 0;
     }
     if (gCurrentRoomHeader.bg0Param & 0x20) {
-        backgroundControl[0] = GetBackgroundScreenSize(*gCurrentRoomHeader.pBg0Data) | 8;
+        backgroundControl[0] = GetBackgroundScreenSize(*GP(gCurrentRoomHeader.pBg0Data)) | 8;
     } else {
         backgroundControl[0] = 0x4004;
     }
@@ -77,7 +77,7 @@ void ConfigureRoomDisplay(void)
     } else {
         backgroundControl[3] |= 4;
     }
-    backgroundControl[3] |= GetBackgroundScreenSize(*gCurrentRoomHeader.pBg3Data);
+    backgroundControl[3] |= GetBackgroundScreenSize(*GP(gCurrentRoomHeader.pBg3Data));
     switch (gCurrentRoomHeader.bgPriorityAlpha) {
         case 0:
 
@@ -292,7 +292,7 @@ void ConfigureRoomDisplay(void)
             }
         }
         {
-            register s32 yPosition asm("r1");
+            register s32 yPosition PIN("r1");
             yPosition = gWarioData.yPosition;
             backgroundY = gBg1YPosition + 63;
             yPosition = (yPosition - backgroundY) >> 2;
@@ -372,28 +372,28 @@ void LoadRoom(void)
     u32 dmaEnable;
     struct TilesetLoadData tileset;
     const struct RoomHeader* roomTable;
-    const struct RoomHeader* const* roomTableBase;
-    const struct RoomHeader* const* roomTablePointer;
+    GBA_TYPEOF(const struct RoomHeader* const*, &(sRoomHeaderTables)[0]) roomTableBase;
+    GBA_PTR(const struct RoomHeader*) const * roomTablePointer;
     const void* selectedData;
     u32 roomIndex;
-    register u16 tileAttribute asm("r3");
-    register const u16* tileAttributes asm("r1");
-    register const u16* tilePointer asm("r0");
+    register u16 tileAttribute PIN("r3");
+    register const u16* tileAttributes PIN("r1");
+    register const u16* tilePointer PIN("r0");
 
     InitializeRoomState();
     roomHeader = &gCurrentRoomHeader;
     roomTableBase = sRoomHeaderTables;
-    roomTablePointer = (const struct RoomHeader* const*)(gStageRoomTableIndex * 4);
-    roomTablePointer = (const struct RoomHeader* const*)((u32)roomTablePointer + (u32)roomTableBase);
+    roomTablePointer = (GBA_TYPEOF(const struct RoomHeader* const*, roomTablePointer))(gStageRoomTableIndex * 4);
+    roomTablePointer = (GBA_TYPEOF(const struct RoomHeader* const*, roomTablePointer))((u32)roomTablePointer + (u32)roomTableBase);
     roomIndex = gCurrentRoom;
-    roomTable = *roomTablePointer;
+    roomTable = GP(*roomTablePointer);
     *roomHeader = roomTable[roomIndex];
     tileset = sTilesetLoadData[roomHeader->tileset];
     UpdateBossRoomState();
     if (gDifficulty == DIFFICULTY_NORMAL) {
-        roomHeader->pHardSpriteData = roomHeader->pNormalSpriteData;
+        GP_SET(roomHeader->pHardSpriteData, GP(roomHeader->pNormalSpriteData));
     } else if (gDifficulty == DIFFICULTY_SUPER_HARD) {
-        roomHeader->pHardSpriteData = roomHeader->pSHardSpriteData;
+        GP_SET(roomHeader->pHardSpriteData, GP(roomHeader->pSHardSpriteData));
     }
     if (gUnk_300001C != 0) {
         struct RoomHeader* musicRoomHeader;
@@ -401,44 +401,44 @@ void LoadRoom(void)
         musicRoomHeader = &gCurrentRoomHeader;
         musicRoomHeader->musicVolume = 0;
     }
-    gBackgroundTileTables.top = tileset.metatileTop;
-    gBackgroundTileTables.bottom = tileset.metatileBottom;
-    gBackgroundTileTables.attributes = tileset.metatileAttributes;
+    GP_SET(gBackgroundTileTables.top, GP(tileset.metatileTop));
+    GP_SET(gBackgroundTileTables.bottom, GP(tileset.metatileBottom));
+    GP_SET(gBackgroundTileTables.attributes, GP(tileset.metatileAttributes));
     InitializeRoomEffects();
     if (gStageEntryPauseMenuDisabled == 0 || gHasTemporarySave != 0) {
         PreloadStageRoomBackgrounds();
     }
 
     dma = (struct DmaRegisters*)0x040000D4;
-    dma->source = tileset.backgroundGraphics;
-    dma->destination = (void*)0x06004820;
+    GP_SET(dma->source, GP(tileset.backgroundGraphics));
+    GP_SET(dma->destination, (void*)0x06004820);
     dma->control = (tileset.backgroundGraphicsSize >> 1) | (dmaEnable = 0x80000000);
     WaitForDma3Transfer(dma->control);
     blankTiles = sBlankBackgroundTiles;
-    dma->source = blankTiles;
-    dma->destination = (void*)0x06004800;
+    GP_SET(dma->source, blankTiles);
+    GP_SET(dma->destination, (void*)0x06004800);
     dmaFillControl = 0x80000010;
     dma->control = dmaFillControl;
     dma->control;
-    dma->source = tileset.palette;
-    dma->destination = (void*)0x05000000;
+    GP_SET(dma->source, GP(tileset.palette));
+    GP_SET(dma->destination, (void*)0x05000000);
     dma->control = 0x80000100;
     WaitForDma3Transfer(dma->control);
     if (gCurrentStageNumber != STAGE_BOSS) {
-        dma->source = tileset.extraPalette;
-        dma->destination = (void*)0x05000260;
+        GP_SET(dma->source, GP(tileset.extraPalette));
+        GP_SET(dma->destination, (void*)0x05000260);
         dma->control = dmaFillControl;
         dma->control;
     }
-    gHBlankPaletteFadeColors[0] = *(const u16*)tileset.palette;
+    gHBlankPaletteFadeColors[0] = *(const u16*)GP(tileset.palette);
     *(vu16*)0x05000000 = 0;
     gHBlankPaletteFadeColors[1] = 0;
-    dma->source = tileset.animatedGraphics;
-    dma->destination = (void*)(0x0600FFE0 - tileset.animatedGraphicsSize);
+    GP_SET(dma->source, GP(tileset.animatedGraphics));
+    GP_SET(dma->destination, (void*)(0x0600FFE0 - tileset.animatedGraphicsSize));
     dma->control = dmaEnable | (tileset.animatedGraphicsSize >> 1);
     WaitForDma3Transfer(dma->control);
-    dma->source = blankTiles;
-    dma->destination = (void*)0x0600FFE0;
+    GP_SET(dma->source, blankTiles);
+    GP_SET(dma->destination, (void*)0x0600FFE0);
     dma->control = dmaFillControl;
     dma->control;
 
@@ -466,19 +466,19 @@ void LoadRoom(void)
             selectedData = sBossRoomOverlayTilemap;
         }
         {
-            register s32 transferSize asm("r3");
+            register s32 transferSize PIN("r3");
             volatile struct DmaRegisters* overlayDma;
             u8* overlayBuffer;
-            register s32 halfSize asm("r0");
-            register u32 overlayDmaEnable asm("r1");
+            register s32 halfSize PIN("r0");
+            register u32 overlayDmaEnable PIN("r1");
 
             overlayBuffer = (u8*)0x0201F840;
-            asm volatile("" : "+r"(overlayBuffer));
+            ASM_BARRIER_VOLATILE(: "+r"(overlayBuffer));
             transferSize = DecompressRoomBackground(0, selectedData, overlayBuffer);
-            asm("" : "+r"(transferSize));
+            ASM_BARRIER(: "+r"(transferSize));
             overlayDma = (struct DmaRegisters*)0x040000D4;
-            overlayDma->source = (void*)0x0201F840;
-            overlayDma->destination = (void*)0x06003800;
+            GP_SET(overlayDma->source, (void*)0x0201F840);
+            GP_SET(overlayDma->destination, (void*)0x06003800);
             halfSize = transferSize / 2;
             overlayDmaEnable = 0x80000000;
             overlayDma->control = halfSize | overlayDmaEnable;
@@ -500,8 +500,8 @@ void LoadRoom(void)
         }
         gPreviousYPosition = gWarioData.yPosition;
     }
-    tileAttribute = *(const u16*)gBackgroundInfo.pBg1Data;
-    tileAttributes = gBackgroundTileTables.attributes;
+    tileAttribute = *(const u16*)GP(gBackgroundInfo.pBg1Data);
+    tileAttributes = GP(gBackgroundTileTables.attributes);
     tilePointer = (const u16*)((tileAttribute * 2) + (u32)tileAttributes);
     tileAttribute = *tilePointer;
     if (tileAttribute == 0xA0) {
@@ -523,32 +523,32 @@ void LoadRoomBackgrounds(void)
     const u8* data;
     const u8* source;
 
-    source = (const u8*)gCurrentRoomHeader.pBg3Data;
+    source = (const u8*)GP(gCurrentRoomHeader.pBg3Data);
     buffer = (u8*)0x0201F040;
     size = DecompressRoomBackground(0, source, buffer);
     dma = (struct DmaRegisters*)0x040000D4;
-    dma->source = buffer;
-    dma->destination = (void*)0x06003000;
+    GP_SET(dma->source, buffer);
+    GP_SET(dma->destination, (void*)0x06003000);
     halfSize = (s32)size / 2;
     dmaEnable = 0x80000000;
     dma->control = dmaEnable | halfSize;
     dma->control;
 
     roomDataBase = 0x02000000;
-    data = *(const u8**)(roomDataBase + gCurrentRoom * 4);
+    data = GP(*(GBA_PTR(const u8*) *)(roomDataBase + gCurrentRoom * 4));
     backgroundInfo = &gBackgroundInfo;
     backgroundInfo->bg1Width = *(const u16*)data;
     data += 2;
     backgroundInfo->bg1Height = *(const u16*)data;
     data += 2;
-    backgroundInfo->pBg1Data = (void*)data;
+    GP_SET(backgroundInfo->pBg1Data, (void*)data);
 
     if (gCurrentRoomHeader.bg2Param & 0x10) {
         u8* destination;
 
-        source = (const u8*)gCurrentRoomHeader.pBg2Data;
+        source = (const u8*)GP(gCurrentRoomHeader.pBg2Data);
         destination = (u8*)0x0201A040;
-        backgroundInfo->pBg2Data = (void*)destination;
+        GP_SET(backgroundInfo->pBg2Data, (void*)destination);
         size = DecompressRoomBackground(1, source, destination);
         backgroundInfo->bg2Width = (s32)size >> 16;
         backgroundInfo->bg2Height = size & 0xFF;
@@ -557,18 +557,18 @@ void LoadRoomBackgrounds(void)
     if (gCurrentRoomHeader.bg0Param & 0x10) {
         u8* destination;
 
-        source = (const u8*)gCurrentRoomHeader.pBg0Data;
+        source = (const u8*)GP(gCurrentRoomHeader.pBg0Data);
         destination = (u8*)0x0201C840;
-        backgroundInfo->pBg0Data = (void*)destination;
+        GP_SET(backgroundInfo->pBg0Data, (void*)destination);
         size = DecompressRoomBackground(1, source, destination);
         backgroundInfo->bg0Width = (s32)size >> 16;
         backgroundInfo->bg0Height = size & 0xFF;
     } else if (gCurrentRoomHeader.bg0Param & 0x20) {
-        source = (const u8*)gCurrentRoomHeader.pBg0Data;
+        source = (const u8*)GP(gCurrentRoomHeader.pBg0Data);
         buffer = (u8*)0x0201C840;
         size = DecompressRoomBackground(0, source, buffer);
-        dma->source = buffer;
-        dma->destination = (void*)0x06000000;
+        GP_SET(dma->source, buffer);
+        GP_SET(dma->destination, (void*)0x06000000);
         dma->control = dmaEnable | ((s32)size / 2);
         dma->control;
     }
@@ -604,8 +604,8 @@ void RestoreTemporarySaveRoomTiles(void)
 
 void InitializeRoomState(void)
 {
-    register struct ColorFading* colorBase asm("r2");
-    register struct ColorFading* colorFading asm("r5");
+    register struct ColorFading* colorBase PIN("r2");
+    register struct ColorFading* colorFading PIN("r5");
     s8* pauseFlag;
     s32 initialize;
     const struct RoomStartData* roomData;
@@ -657,7 +657,7 @@ void InitializeRoomState(void)
             gUnk_300003A = 0;
             gGoldenBossTransitionBg0Y = 0;
             {
-                register u32 switchZero asm("r3");
+                register u32 switchZero PIN("r3");
 
                 switchStateStart = (s32)gSwitchStates;
                 switchZero = 0;
@@ -675,7 +675,7 @@ void InitializeRoomState(void)
     }
 
     gUnk_3000046 = 0;
-    roomData = sRoomStartDataTables[gStageRoomTableIndex];
+    roomData = GP(sRoomStartDataTables[gStageRoomTableIndex]);
     roomIndex = gUnk_3000025;
     roomData += roomIndex;
     gCurrentRoom = roomData->room;
@@ -696,11 +696,11 @@ void InitializeRoomState(void)
 
     {
         u16* tile;
-        register u32 index asm("r1");
+        register u32 index PIN("r1");
         u8* stageFlags;
-        register struct WarioData* wario asm("r4");
+        register struct WarioData* wario PIN("r4");
         u16 zero;
-        register u16 nextIndex asm("r0");
+        register u16 nextIndex PIN("r0");
         u16 music;
         u32 xPosition;
         u32 yOffset;
@@ -772,7 +772,7 @@ void InitializeRoomState(void)
 void InitializeRoomEffects(void)
 {
     struct RoomHeader* roomHeader;
-    register u32 zeroType asm("r4");
+    register u32 zeroType PIN("r4");
 
     roomHeader = &gCurrentRoomHeader;
     if (roomHeader->cameraControl == 3) {
@@ -782,7 +782,7 @@ void InitializeRoomEffects(void)
     {
         u16* effectValues;
         u32 zeroValue;
-        register u32 defaultValue asm("r2");
+        register u32 defaultValue PIN("r2");
 
         effectValues = gRoomCameraBounds;
         zeroType = 0;
@@ -809,7 +809,7 @@ void InitializeRoomEffects(void)
 
     {
         struct RoomEffectState* effect;
-        register u32 zeroType2 asm("r2");
+        register u32 zeroType2 PIN("r2");
         u32 zeroValue2;
 
         effect = &gBg0ScrollEffect;
@@ -839,7 +839,7 @@ void DrawRoomBackgroundLayer(u8 layer)
     s32 rows;
     struct BackgroundInfo* savedBackground;
     u32 nextStartY;
-    register s32 nextRow asm("sl");
+    register s32 nextRow PIN("sl");
     s32 row;
     u32 column;
     u16 sourceIndex;
@@ -847,15 +847,15 @@ void DrawRoomBackgroundLayer(u8 layer)
     u32 screenBlockOffset;
     u16 metatile;
     u16 tileIndex;
-    register u16 screenColumn asm("r1");
+    register u16 screenColumn PIN("r1");
     layerValue = layer;
     {
         u32 yPosition;
 
         {
-            register struct BackgroundInfo* background asm("r6");
-            register u32 width asm("r4");
-            register u32 calculation asm("r0");
+            register struct BackgroundInfo* background PIN("r6");
+            register u32 width PIN("r4");
+            register u32 calculation PIN("r0");
             u32 startRegister;
 
             {
@@ -877,7 +877,7 @@ void DrawRoomBackgroundLayer(u8 layer)
 
                 {
                     u32 mask;
-                    register u32 parameter asm("r3");
+                    register u32 parameter PIN("r3");
 
                     mask = 0x10;
                     parameter = backgroundParameter;
@@ -888,7 +888,7 @@ void DrawRoomBackgroundLayer(u8 layer)
 
                 calculation = xPosition >> 6;
                 width = 21;
-                asm("" : "+r"(width));
+                ASM_BARRIER(: "+r"(width));
                 columns = width;
                 calculation -= 3;
                 calculation <<= 16;
@@ -897,8 +897,8 @@ void DrawRoomBackgroundLayer(u8 layer)
                     startRegister = 0;
                 }
                 {
-                    register u8* base asm("r1");
-                    register u32 layerIndex asm("r5");
+                    register u8* base PIN("r1");
+                    register u32 layerIndex PIN("r5");
 
                     base = (u8*)&gBackgroundInfo;
                     layerIndex = layerValue;
@@ -963,16 +963,16 @@ void DrawRoomBackgroundLayer(u8 layer)
                 pointer = startX;
                 calculation = pointer + calculation;
                 calculation <<= 1;
-                pointer = (u32)background->pBg0Data;
+                pointer = (u32)GP(background->pBg0Data);
                 pointer += calculation;
                 source = (u16*)pointer;
             }
 
             row = 0;
             {
-                register s32 rowLimit asm("r3");
+                register s32 rowLimit PIN("r3");
                 rowLimit = rows;
-                asm("" : "+r"(rowLimit));
+                ASM_BARRIER(: "+r"(rowLimit));
                 if (row >= rowLimit) {
                     goto RenderComplete;
                 }
@@ -981,13 +981,13 @@ void DrawRoomBackgroundLayer(u8 layer)
         }
 
         do {
-            register s32 remainingColumns asm("r5");
-            register struct BackgroundInfo* rowBackground asm("r4");
-            register u32 nextY asm("r5");
-            register u32 columnCount asm("r0");
+            register s32 remainingColumns PIN("r5");
+            register struct BackgroundInfo* rowBackground PIN("r4");
+            register u32 nextY PIN("r5");
+            register u32 columnCount PIN("r0");
 
             rowBackground = savedBackground;
-            asm("" : "+r"(rowBackground));
+            ASM_BARRIER(: "+r"(rowBackground));
             sourceIndex = rowBackground->bg0Width * row;
             {
                 u32 columnRegister;
@@ -997,7 +997,7 @@ void DrawRoomBackgroundLayer(u8 layer)
             }
             nextRow = row + 1;
             nextY = yPosition + 1;
-            asm("" : "+r"(nextY));
+            ASM_BARRIER(: "+r"(nextY));
             nextStartY = nextY;
             columnCount = columns;
             if (columnCount != 0) {
@@ -1009,7 +1009,7 @@ void DrawRoomBackgroundLayer(u8 layer)
                 screenBlockRegister = layerForOffset << 12;
                 screenBlockOffset = screenBlockRegister;
                 {
-                    register u32 rowMask asm("r3");
+                    register u32 rowMask PIN("r3");
                     rowMask = 0xF;
                     yPosition &= rowMask;
                 }
@@ -1017,17 +1017,17 @@ void DrawRoomBackgroundLayer(u8 layer)
                 rowOffset = yPosition;
                 remainingColumns = columnCount;
                 do {
-                    register u32 destinationBase asm("r4");
-                    register u32 vramBase asm("r0");
-                    register u32 tileOffset asm("r0");
-                    register u32 indexValue asm("r3");
-                    register u32 sourceOffset asm("r0");
-                    register u16* sourcePointer asm("r4");
+                    register u32 destinationBase PIN("r4");
+                    register u32 vramBase PIN("r0");
+                    register u32 tileOffset PIN("r0");
+                    register u32 indexValue PIN("r3");
+                    register u32 sourceOffset PIN("r0");
+                    register u16* sourcePointer PIN("r4");
 
                     vramBase = 0x06000000;
-                    asm("" : "+r"(vramBase));
+                    ASM_BARRIER(: "+r"(vramBase));
                     destinationBase = screenBlockOffset;
-                    asm("" : "+r"(destinationBase));
+                    ASM_BARRIER(: "+r"(destinationBase));
                     destination = (vu16*)(destinationBase + vramBase);
                     screenColumn = column & 0x1F;
                     if ((screenColumn & 0x10) != 0) {
@@ -1035,27 +1035,27 @@ void DrawRoomBackgroundLayer(u8 layer)
                     }
                     {
                         u32 mask;
-                        register u32 columnOffset asm("r1");
-                        register u32 rowBase asm("r2");
+                        register u32 columnOffset PIN("r1");
+                        register u32 rowBase PIN("r2");
                         mask = screenColumn & 0xF;
                         columnOffset = mask << 1;
                         rowBase = rowOffset;
-                        asm("" : "+r"(rowBase));
+                        ASM_BARRIER(: "+r"(rowBase));
                         tileOffset = rowBase + columnOffset;
-                        asm("" : "+r"(tileOffset));
+                        ASM_BARRIER(: "+r"(tileOffset));
                     }
                     destination += tileOffset;
                     indexValue = sourceIndex;
-                    asm("" : "+r"(indexValue));
+                    ASM_BARRIER(: "+r"(indexValue));
                     sourceOffset = indexValue << 1;
                     sourcePointer = source;
                     sourceOffset = sourceOffset + (u32)sourcePointer;
                     metatile = *(u16*)sourceOffset;
                     tileIndex = metatile * 4;
-                    destination[0] = gBackgroundTileTables.top[tileIndex++];
-                    destination[1] = gBackgroundTileTables.top[tileIndex++];
-                    destination[32] = gBackgroundTileTables.top[tileIndex++];
-                    destination[33] = gBackgroundTileTables.top[tileIndex++];
+                    destination[0] = GP(gBackgroundTileTables.top)[tileIndex++];
+                    destination[1] = GP(gBackgroundTileTables.top)[tileIndex++];
+                    destination[32] = GP(gBackgroundTileTables.top)[tileIndex++];
+                    destination[33] = GP(gBackgroundTileTables.top)[tileIndex++];
                     sourceIndex++;
                     remainingColumns--;
                     column = (u16)(column + 1);
@@ -1063,15 +1063,15 @@ void DrawRoomBackgroundLayer(u8 layer)
             }
             row = nextRow;
             {
-                register u32 nextYRaw asm("r2");
-                register u32 normalizedY asm("r0");
-                register s32 rowLimit asm("r3");
+                register u32 nextYRaw PIN("r2");
+                register u32 normalizedY PIN("r0");
+                register s32 rowLimit PIN("r3");
                 nextYRaw = nextStartY;
-                asm("" : "+r"(nextYRaw));
+                ASM_BARRIER(: "+r"(nextYRaw));
                 normalizedY = nextYRaw << 16;
                 yPosition = normalizedY >> 16;
                 rowLimit = rows;
-                asm("" : "+r"(rowLimit));
+                ASM_BARRIER(: "+r"(rowLimit));
                 if (row >= rowLimit) {
                     break;
                 }
@@ -1080,7 +1080,7 @@ void DrawRoomBackgroundLayer(u8 layer)
     }
 
 RenderComplete: {
-    register u32 parameter asm("r4");
+    register u32 parameter PIN("r4");
     parameter = backgroundParameter;
     if (parameter == 0) {
         u8* bufferRegister;
@@ -1088,9 +1088,9 @@ RenderComplete: {
         u32 layerOffset;
         u32 controlRegister;
         const u8* compressedData;
-        register u32 layerTemporary asm("r0");
+        register u32 layerTemporary PIN("r0");
         u32 controlValue;
-        register u32 finalControl asm("r2");
+        register u32 finalControl PIN("r2");
         u32 vramBase;
         u32 secondVramBase;
 
@@ -1098,20 +1098,20 @@ RenderComplete: {
         bufferRegister = (u8*)0x0201F040;
         DecompressRoomBackground(0, compressedData, bufferRegister);
         dmaRegister = (struct DmaRegisters*)0x040000D4;
-        dmaRegister->source = bufferRegister;
+        GP_SET(dmaRegister->source, bufferRegister);
         layerTemporary = layerValue;
         layerOffset = layerTemporary << 12;
         vramBase = 0x06000000;
-        asm("" : "+r"(vramBase));
-        dmaRegister->destination = (void*)(layerOffset + vramBase);
+        ASM_BARRIER(: "+r"(vramBase));
+        GP_SET(dmaRegister->destination, (void*)(layerOffset + vramBase));
         controlValue = 0x80000400;
         controlRegister = controlValue;
         dmaRegister->control = controlValue;
         WaitForDma3Transfer(dmaRegister->control);
-        dmaRegister->source = bufferRegister;
+        GP_SET(dmaRegister->source, bufferRegister);
         secondVramBase = 0x06000800;
         layerOffset += secondVramBase;
-        dmaRegister->destination = (void*)layerOffset;
+        GP_SET(dmaRegister->destination, (void*)layerOffset);
         finalControl = controlRegister;
         dmaRegister->control = finalControl;
         dmaRegister->control;
@@ -1126,25 +1126,25 @@ void PreloadStageRoomBackgrounds(void)
     s32 index;
     const u8* stageCountBase;
     const u8* stageCountTable;
-    u8** destinationTable;
+    GBA_PTR(u8*) * destinationTable;
     const u8* graphics;
     u32 size;
     s32 stageOffset;
 
     destination = (u8*)0x02000040;
-    entry = sRoomHeaderTables[gStageRoomTableIndex];
+    entry = GP(sRoomHeaderTables[gStageRoomTableIndex]);
     index = 0;
     stageCountBase = sStageRoomCounts;
     stageOffset = gCurrentStageID * 12;
     stageCountBase++;
     if (index < stageCountBase[stageOffset]) {
         stageCountTable = stageCountBase;
-        destinationTable = (u8**)0x02000000;
+        destinationTable = (GBA_TYPEOF(u8**, destinationTable))0x02000000;
         do {
-            graphics = (const u8*)entry->pBg1Data;
+            graphics = (const u8*)GP(entry->pBg1Data);
             size = (graphics[0] * graphics[1] + 2) * 2;
             DecompressRoomBackground(2, graphics, destination);
-            *destinationTable++ = destination;
+            GP_SET(*destinationTable++, destination);
             destination += size;
             entry++;
             index++;
@@ -1156,7 +1156,7 @@ u32 DecompressRoomBackground(u8 type, const u8* sourceArg, u8* destinationArg)
 {
     const u8* source;
     u8* destination;
-    register u32 result asm("r5");
+    register u32 result PIN("r5");
     u8* base;
     s32 pass;
     u32 count;
@@ -1262,12 +1262,12 @@ u32 LoadBossPauseBackgroundTiles(u8 useAlternateTiles)
 
     if (useAlternateTiles != 0) {
         dma = (struct DmaRegisters*)0x040000D4;
-        dma->source = sBossPauseAlternateBackgroundTiles;
+        GP_SET(dma->source, sBossPauseAlternateBackgroundTiles);
     } else {
         dma = (struct DmaRegisters*)0x040000D4;
-        dma->source = sBossPauseBackgroundTiles;
+        GP_SET(dma->source, sBossPauseBackgroundTiles);
     }
-    dma->destination = (void*)0x0600FE40;
+    GP_SET(dma->destination, (void*)0x0600FE40);
     dma->control = 0x800000D0;
     return dma->control;
 }
@@ -1313,7 +1313,7 @@ void InitializeRoomMusic(void)
         musicPlayers = gMPlayTable;
         songs = gSongTable;
         playerId = songs[gGameMusicState.songId].ms;
-        musicPlayer = musicPlayers[playerId].info;
+        musicPlayer = GP(musicPlayers[playerId].info);
         m4aMPlayVolumeControl(musicPlayer, 0xFFFF, gCurrentRoomHeader.musicVolume);
         gGameMusicState.previousSongId = gGameMusicState.songId;
         if (gHasTemporarySave != 0) {
@@ -1333,7 +1333,7 @@ void InitializeRoomMusic(void)
                 musicPlayers = gMPlayTable;
                 songs = gSongTable;
                 playerId = songs[gGameMusicState.songId].ms;
-                m4aMPlayFadeIn(musicPlayers[playerId].info, 1);
+                m4aMPlayFadeIn(GP(musicPlayers[playerId].info), 1);
             } else {
                 m4aSongNumStart(gGameMusicState.songId);
             }
@@ -1383,7 +1383,7 @@ void ProcessRoomMusic(void)
                 musicPlayers = gMPlayTable;
                 songs = gSongTable;
                 playerId = songs[gGameMusicState.songId].ms;
-                musicPlayer = musicPlayers[playerId].info;
+                musicPlayer = GP(musicPlayers[playerId].info);
                 m4aMPlayVolumeControl(musicPlayer, 0xFFFF, gCurrentRoomHeader.musicVolume);
                 gGameMusicState.state = 0;
             } else {
@@ -1400,11 +1400,11 @@ void ProcessRoomMusic(void)
             if (gGameMusicState.memoryAccessState != gMPlayMemAccArea[0]) {
                 musicPlayers = gMPlayTable;
                 playerId = gGameMusicState.playerId;
-                m4aMPlayFadeOut(musicPlayers[playerId].info, 12);
+                m4aMPlayFadeOut(GP(musicPlayers[playerId].info), 12);
                 m4aSongNumStart(gGameMusicState.songId);
                 songs = gSongTable;
                 playerId = songs[gGameMusicState.songId].ms;
-                musicPlayer = musicPlayers[playerId].info;
+                musicPlayer = GP(musicPlayers[playerId].info);
                 m4aMPlayVolumeControl(musicPlayer, 0xFFFF, gCurrentRoomHeader.musicVolume);
                 gGameMusicState.previousSongId = gGameMusicState.songId;
                 gGameMusicState.playerId = gSongTable[gGameMusicState.previousSongId].ms;
@@ -1431,7 +1431,7 @@ void ProcessWarioTransformationMusic(void)
                 m4aSongNumStart(gGameMusicState.specialSongId);
                 musicPlayers = gMPlayTable;
                 playerId = gGameMusicState.playerId;
-                musicPlayer = musicPlayers[playerId].info;
+                musicPlayer = GP(musicPlayers[playerId].info);
                 m4aMPlayFadeOutTemporarily(musicPlayer, 38);
                 gGameMusicState.specialState++;
             }
@@ -1444,7 +1444,7 @@ void ProcessWarioTransformationMusic(void)
         case 2:
             musicPlayers = gMPlayTable;
             playerId = gGameMusicState.playerId;
-            m4aMPlayFadeIn(musicPlayers[playerId].info, 1);
+            m4aMPlayFadeIn(GP(musicPlayers[playerId].info), 1);
             m4aSongNumStop(gGameMusicState.specialSongId);
             gGameMusicState.specialState = 0;
             gGameMusicState.specialSongId = 0;
@@ -1454,7 +1454,7 @@ void ProcessWarioTransformationMusic(void)
 
 void SelectWarioTransformationMusic(void)
 {
-    register const u8* musicIndexPointer asm("r1");
+    register const u8* musicIndexPointer PIN("r1");
     u32 currentMusicIndex;
     u32 index;
     struct GameMusicState* musicState;
@@ -1477,8 +1477,8 @@ void SelectWarioTransformationMusic(void)
 
 void FadeOutMusicForPause(void)
 {
-    m4aMPlayFadeOutTemporarily(gMPlayTable[0].info, 2);
-    m4aMPlayFadeOutTemporarily(gMPlayTable[1].info, 2);
+    m4aMPlayFadeOutTemporarily(GP(gMPlayTable[0].info), 2);
+    m4aMPlayFadeOutTemporarily(GP(gMPlayTable[1].info), 2);
     m4aSongNumStop(gGameMusicState.specialSongId);
 }
 
@@ -1659,7 +1659,7 @@ void ProcessRoomBackgrounds(void)
 void ProcessRoomWindowEffect(void)
 {
     u8* statePointer;
-    register u32 state asm("r4");
+    register u32 state PIN("r4");
 
     statePointer = &gShopItemState;
     state = *statePointer;
@@ -1714,7 +1714,7 @@ void ProcessRoomWindowEffect(void)
         timer = timerValue;
         if (timer == 0) {
             struct Window* window;
-            register u32 nextState asm("r1");
+            register u32 nextState PIN("r1");
 
             window = &gWindow;
             window->top = 0;
@@ -1727,7 +1727,7 @@ void ProcessRoomWindowEffect(void)
             } else {
                 *timerPointer = 2;
                 {
-                    register u32 highBit asm("r0");
+                    register u32 highBit PIN("r0");
                     highBit = 0x80;
                     nextState |= highBit;
                 }

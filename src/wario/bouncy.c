@@ -6,13 +6,14 @@
 #include "sound.h"
 #include "voice_set.h"
 #include "wario.h"
+#include "wario/normal.h"
 #include "wario/swimming.h"
 #include "wario_palette.h"
 #include "gba/m4a.h"
 
 u8 UpdateBouncyWario(void)
 {
-    return sBouncyWarioPoseTable[gWarioData.pose]();
+    return GF(sBouncyWarioPoseTable[gWarioData.pose])();
 }
 
 u8 BouncyWarioTransforming(void)
@@ -36,9 +37,9 @@ u8 BouncyWarioUnknown1(void)
 u8 BouncyWarioJumping(void)
 {
     struct WarioData* movementWario;
-    register u16 held asm("r2");
-    register u16 direction asm("r1");
-    register u16 common asm("r4");
+    register u16 held PIN("r2");
+    register u16 direction PIN("r1");
+    register u16 common PIN("r4");
 
     if (gWarioData.pose == WPOSE_BOUNCY_TRANSFORMING_2) {
         if (gWarioData.unk_0C > 299)
@@ -67,7 +68,7 @@ u8 BouncyWarioJumping(void)
         else
             movementWario->xVelocity = -32;
     } else {
-        register u32 temp asm("r0");
+        register u32 temp PIN("r0");
 
         direction ^= 0x30;
         temp = direction & held;
@@ -229,9 +230,9 @@ void UpdateBouncyWarioMovement(void)
     u16 xMovement;
 
     {
-        register struct WarioCollisionData* collision asm("r4");
+        register struct WarioCollisionData* collision PIN("r4");
         const u8* properties;
-        register const u8* property asm("r1");
+        register const u8* property PIN("r1");
         u32 offset;
 
         collision = &gWarioCollisionData;
@@ -268,7 +269,7 @@ void UpdateBouncyWarioMovement(void)
         }
     }
     {
-        register struct WarioData* wario2 asm("r2");
+        register struct WarioData* wario2 PIN("r2");
 
         wario2 = wario;
         if (wario2->yVelocity < -128)
@@ -288,7 +289,7 @@ void ProcessBouncyWarioCollision(void)
         struct WarioCollisionData* collision;
         const u8* properties;
         struct WarioData* wario;
-        register const u8* property asm("r1");
+        register const u8* property PIN("r1");
         u32 offset;
 
         collision = &gWarioCollisionData;
@@ -369,16 +370,16 @@ void UpdateBouncyWarioGraphics(u8 variant)
     const u16* palette;
 
     UpdateWarioPositionHistory();
-    frames = sUnk_82DDB10[gWarioData.pose][variant];
+    frames = GP(sUnk_82DDB10[gWarioData.pose][variant]);
     frame = &frames[gWarioData.unk_1F];
-    data = frame->objData;
+    data = GP(frame->objData);
     gWarioData.objData1Size = *data << 5;
     data++;
     gWarioData.objData2Size = *data << 5;
     data++;
-    gWarioData.pObjData1 = (u8*)data;
-    gWarioData.pObjData2 = (u8*)(data + gWarioData.objData1Size);
-    gWarioData.pOamData = frame->oamData;
+    GP_SET(gWarioData.pObjData1, (u8*)data);
+    GP_SET(gWarioData.pObjData2, (u8*)(data + gWarioData.objData1Size));
+    GP_SET(gWarioData.pOamData, GP(frame->oamData));
     gWarioPaletteSize = 0x40;
 
     if (gWarioData.unk_0C > 240) {
@@ -400,7 +401,7 @@ void UpdateBouncyWarioGraphics(u8 variant)
 
     CopyWarioPalette(palette, 0, 16);
     {
-        register const u16* secondPalette asm("r2");
+        register const u16* secondPalette PIN("r2");
 
         secondPalette = sBouncyWarioPalette;
         CopyWarioPalette(secondPalette, 16, 16);
@@ -415,9 +416,9 @@ void ApplyBouncyWarioMusicEffect(void)
     if (gWarioMusicState == 11)
         return;
 
-    player0 = gMPlayTable[0].info;
+    player0 = GP(gMPlayTable[0].info);
     m4aMPlayTempoControl(player0, 300);
-    player3 = gMPlayTable[1].info;
+    player3 = GP(gMPlayTable[1].info);
     m4aMPlayTempoControl(player3, 300);
     m4aMPlayPitchControl(player0, 0xFFFF, 150);
     m4aMPlayPitchControl(player3, 0xFFFF, 150);

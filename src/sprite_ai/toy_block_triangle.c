@@ -20,14 +20,14 @@ s32 ToyBlockTriangleUnlockTouchedLock(void)
     {
         struct PrimarySpriteData* current;
         u32 value;
-        register u32 currentY asm("r1");
-        register u32 currentX asm("r2");
+        register u32 currentY PIN("r1");
+        register u32 currentX PIN("r2");
 
         current = &gCurrentSprite;
         {
-            register u32 bias asm("r0");
+            register u32 bias PIN("r0");
             bias = 0x1000;
-            asm("" : "=r"(currentX) : "0"(bias));
+            ASM_BARRIER(: "=r"(currentX) : "0"(bias));
         }
         value = current->yPosition;
         currentY = currentX + value;
@@ -67,7 +67,7 @@ s32 ToyBlockTriangleUnlockTouchedLock(void)
     do
     {
         struct PrimarySpriteData* sprites;
-        register u32 value asm("r0");
+        register u32 value PIN("r0");
 
         sprites = gSpriteData;
         value = sizeof(struct PrimarySpriteData);
@@ -76,15 +76,15 @@ s32 ToyBlockTriangleUnlockTouchedLock(void)
         if ((sprite->status & SPRITE_STATUS_EXISTS) &&
             sprite->globalID == PSPRITE_TOY_BLOCK_TRIANGLE_LOCK && sprite->pose == 16)
         {
-            register u32 spriteY asm("r3");
-            register u32 spriteX asm("r2");
-            register u32 top asm("r4");
+            register u32 spriteY PIN("r3");
+            register u32 spriteX PIN("r2");
+            register u32 top PIN("r4");
             u32 left;
-            register u8* extent asm("r0");
+            register u8* extent PIN("r0");
 
             value = 0x1000;
             /* Keep the position bias in r0 before copying it to r2. */
-            asm("" : "=r"(spriteX) : "0"(value));
+            ASM_BARRIER(: "=r"(spriteX) : "0"(value));
             value = sprite->yPosition;
             spriteY = spriteX + value;
             spriteY = (u16)spriteY;
@@ -105,7 +105,7 @@ s32 ToyBlockTriangleUnlockTouchedLock(void)
             left = (u16)left;
 
             extent++;
-            { register u8 loaded asm("r0");
+            { register u8 loaded PIN("r0");
               loaded = *(volatile u8 *)extent;
               spriteX += loaded;
             }
@@ -136,7 +136,7 @@ void InitToyBlockTriangle(void)
     struct PrimarySpriteData* temp;
     u8* drawPtr;
     u16 zero16;
-    register u8 zero asm("r2");
+    register u8 zero PIN("r2");
     u8 value;
     u16 status;
     u16 x;
@@ -173,7 +173,7 @@ void InitToyBlockTriangle(void)
         const struct AnimationFrame* oam;
         oam = sToyBlockTriangleOam;
         temp = sprite;
-        temp->pOamData = oam;
+        GP_SET(temp->pOamData, oam);
     }
     temp->currentAnimationFrame = zero;
     temp->animationTimer = zero16;
@@ -319,8 +319,8 @@ void InitToyBlockTriangleLock(void)
     u8* ptr;
     u8* temp;
     u16 oldStatus;
-    register u16 status asm("r0");
-    register u8 zero asm("r2");
+    register u16 status PIN("r0");
+    register u8 zero PIN("r2");
     u16 zero16;
     u16 x;
 
@@ -354,7 +354,7 @@ void InitToyBlockTriangleLock(void)
         const struct AnimationFrame* oam;
         oam = sToyBlockTriangleOam;
         ptr = (u8*)sprite;
-        ((struct PrimarySpriteData*)ptr)->pOamData = oam;
+        GP_SET(((struct PrimarySpriteData*)ptr)->pOamData, oam);
     }
     ptr[22] = zero;
     *(u16*)(ptr + 20) = zero16;
@@ -380,9 +380,9 @@ void UnlockMatchingToyBlockTriangleLock(void)
     u32 y;
     s32 found;
     s32 i;
-    register u8* data asm("r3");
+    register u8* data PIN("r3");
     s32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
 
     {
         struct PrimarySpriteData* sprite;
@@ -390,15 +390,15 @@ void UnlockMatchingToyBlockTriangleLock(void)
         sprite = &gCurrentSprite;
         sprite->pose = 24;
         {
-            register u32 yValue asm("r0");
+            register u32 yValue PIN("r0");
             yValue = sprite->yPosition;
-            asm("" : "=r"(temp) : "0"(yValue));
+            ASM_BARRIER(: "=r"(temp) : "0"(yValue));
         }
         temp += 252;
         y = temp >> 6;
         temp = sprite->xPosition;
         /* Preserve the target's copy from r1 to r0 before subtracting. */
-        asm("" : "=r"(value) : "0"(temp));
+        ASM_BARRIER(: "=r"(value) : "0"(temp));
         value -= 32;
     }
 
@@ -409,10 +409,10 @@ void UnlockMatchingToyBlockTriangleLock(void)
     found = FALSE;
     i = 0;
     {
-        register u8* rawData asm("r0");
+        register u8* rawData PIN("r0");
 
         rawData = &gRoomSpriteData[0][0];
-        asm("" : "=r"(data) : "0"(rawData));
+        ASM_BARRIER(: "=r"(data) : "0"(rawData));
     }
 
     value = data[0];
@@ -434,7 +434,7 @@ void UnlockMatchingToyBlockTriangleLock(void)
             if (y != value)
                 continue;
             {
-                register u8* entry asm("r0");
+                register u8* entry PIN("r0");
 
                 entry = data + 1;
                 entry = (u8*)((u32)temp + (u32)entry);
@@ -485,7 +485,7 @@ void UnlockMatchingToyBlockTriangleLock(void)
                         continue;
                     /* Keep the short-lived pose materialization in r0 without instruction ASM. */
                     {
-                        register u8 poseValue asm("r0");
+                        register u8 poseValue PIN("r0");
                         poseValue = 17;
                         current->pose = poseValue;
                     }
@@ -502,8 +502,8 @@ void InitToyBlockTriangleDoor(void)
     u8* ptr;
     u8* temp;
     u16 oldStatus;
-    register u16 status asm("r0");
-    register u8 zero asm("r2");
+    register u16 status PIN("r0");
+    register u8 zero PIN("r2");
     u16 zero16;
 
     sprite = &gCurrentSprite;
@@ -549,7 +549,7 @@ void InitClosedToyBlockTriangleDoor(void)
 {
     gCurrentSprite.pose = 16;
     gCurrentSprite.work0 = 30;
-    gCurrentSprite.pOamData = sToyBlockTriangleDoorClosedOam;
+    GP_SET(gCurrentSprite.pOamData, sToyBlockTriangleDoorClosedOam);
     InitToyBlockTriangleDoor();
 }
 
@@ -557,7 +557,7 @@ void InitOpenToyBlockTriangleDoor(void)
 {
     gCurrentSprite.pose = 24;
     gCurrentSprite.work0 = 180;
-    gCurrentSprite.pOamData = sToyBlockTriangleDoorOpenOam;
+    GP_SET(gCurrentSprite.pOamData, sToyBlockTriangleDoorOpenOam);
     InitToyBlockTriangleDoor();
 }
 
@@ -569,7 +569,7 @@ void ToyBlockTriangleDoorWaitToOpen(void)
     if (value == 0)
     {
         gCurrentSprite.pose = 18;
-        gCurrentSprite.pOamData = sToyBlockTriangleDoorOpeningOam;
+        GP_SET(gCurrentSprite.pOamData, sToyBlockTriangleDoorOpeningOam);
         gCurrentSprite.currentAnimationFrame = value;
         gCurrentSprite.animationTimer = value;
         gCurrentSprite.work0 = 29;
@@ -591,7 +591,7 @@ void ToyBlockTriangleDoorOpen(void)
     truncated = (u8)value;
     if (truncated == 0)
     {
-        sprite->pOamData = sToyBlockTriangleDoorOpenOam;
+        GP_SET(sprite->pOamData, sToyBlockTriangleDoorOpenOam);
         sprite->currentAnimationFrame = truncated;
         sprite->animationTimer = truncated;
         *timerPtr = 180;
@@ -612,7 +612,7 @@ void ToyBlockTriangleDoorStartOpenIdleAnimation(void)
     if (value == 0)
     {
         gCurrentSprite.pose = 20;
-        gCurrentSprite.pOamData = sToyBlockTriangleDoorOpenIdleAnimationOam;
+        GP_SET(gCurrentSprite.pOamData, sToyBlockTriangleDoorOpenIdleAnimationOam);
         gCurrentSprite.currentAnimationFrame = value;
         gCurrentSprite.animationTimer = value;
         gCurrentSprite.work0 = 14;
@@ -626,7 +626,7 @@ void ToyBlockTriangleDoorFinishOpenIdleAnimation(void)
     value = --gCurrentSprite.work0;
     if (value == 0)
     {
-        gCurrentSprite.pOamData = sToyBlockTriangleDoorOpenOam;
+        GP_SET(gCurrentSprite.pOamData, sToyBlockTriangleDoorOpenOam);
         gCurrentSprite.currentAnimationFrame = value;
         gCurrentSprite.animationTimer = value;
         gCurrentSprite.work0 = 180;

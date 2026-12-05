@@ -30,9 +30,9 @@ extern const u32 sMinigameCursorYPositions[];
 extern const u32 sMinigameNavigationTable[];
 extern const struct AnimationFrame sMinigameCursorConfirmAnimation[];
 extern u8 gMinigameCursorAnimationState[];
-extern const struct AnimationFrame* gMinigameCursorAnimation;
+extern GBA_PTR(const struct AnimationFrame*) gMinigameCursorAnimation;
 extern u8 gMinigameSparkleAnimationState[];
-extern const struct AnimationFrame* const sMinigameItemAnimationTable[3][6];
+extern GBA_PTR(const struct AnimationFrame*) const sMinigameItemAnimationTable[3][6];
 extern const u32 sMinigameSparkleXOffsets[];
 extern const u32 sMinigameSparkleYOffsets[];
 extern const struct AnimationFrame sMinigameSparkleAnimation[];
@@ -287,13 +287,13 @@ void DrawMinigameHighScore(u32 value, const u16* tiles, u32 destination)
     u32 currentValue;
     const u16* tileBase;
     u32 destinationBase;
-    register s32 hundreds asm("r4");
+    register s32 hundreds PIN("r4");
     s32 tens;
     s32 ones;
     vu32* dma;
     u32 control;
     u32 busy;
-    register u32 source asm("r0");
+    register u32 source PIN("r0");
 
     currentValue = value;
     tileBase = tiles;
@@ -401,7 +401,13 @@ u32 PrepareMinigameSave(void)
     u8 value;
     u32 result;
 
+#ifdef PORTABLE
+    // The GBA reads whatever BuildMainSaveWorkingBuffer leaves in r0. The only caller ignores it.
+    BuildMainSaveWorkingBuffer();
+    result = 0;
+#else
     result = ((u32 (*)(void))BuildMainSaveWorkingBuffer)();
+#endif
     flag = &gSaveFlag;
     value = 1;
     *flag = value;
@@ -433,7 +439,7 @@ s32 UpdateMinigameMenu(void)
                     songOffset = 0x15EC;
                     songAddress += songOffset;
                     playerIndex = *(const u16*)songAddress;
-                    m4aMPlayFadeOut(players[playerIndex].info, 8);
+                    m4aMPlayFadeOut(GP(players[playerIndex].info), 8);
                     gMinigameState = selected;
                 } else {
                     const struct MusicPlayer* players;
@@ -447,7 +453,7 @@ s32 UpdateMinigameMenu(void)
                     songOffset = 0x15EC;
                     songAddress += songOffset;
                     playerIndex = *(const u16*)songAddress;
-                    m4aMPlayFadeOut(players[playerIndex].info, 12);
+                    m4aMPlayFadeOut(GP(players[playerIndex].info), 12);
                     gMinigameState++;
                 }
             }
@@ -520,17 +526,17 @@ void InitMinigameMenu(void)
 {
     const u8* graphicsBase;
     const u8* tilesA;
-    register const u8* tilesB asm("r5");
-    register const u8* tilesC asm("r6");
-    register const u8* totalScoreTiles asm("r8");
-    register const u8* scoreLabelTiles asm("r9");
+    register const u8* tilesB PIN("r5");
+    register const u8* tilesC PIN("r6");
+    register const u8* totalScoreTiles PIN("r8");
+    register const u8* scoreLabelTiles PIN("r9");
     const u8* medalTiles;
-    register const u8* medalCopy asm("r3");
+    register const u8* medalCopy PIN("r3");
     u8* messageDuration;
-    register vu32* dma asm("r1");
+    register vu32* dma PIN("r1");
     u32 control;
-    register u32 busy asm("r2");
-    register vu16* bgControl asm("r2");
+    register u32 busy PIN("r2");
+    register vu16* bgControl PIN("r2");
     u16* scores;
     s32 i;
     u32 destination;
@@ -675,7 +681,7 @@ void InitMinigameMenu(void)
             goto setDuration50;
         }
         *messageDuration = 20;
-        asm volatile(""
+        ASM_BARRIER_VOLATILE(
                      :
                      : "r"(collectionFlags),
                        "r"(busy),
@@ -701,7 +707,7 @@ durationDone:;
         u32 keepR1;
         u32 keepR2;
         u32 totalScore;
-        asm volatile("" : "=r"(keepR1), "=r"(keepR2));
+        ASM_BARRIER_VOLATILE(: "=r"(keepR1), "=r"(keepR2));
         totalScore = gTotalScore;
         UploadTallFiveDigitNumberTiles(totalScore, totalScoreTiles, 0x59A0);
     }
@@ -719,7 +725,7 @@ durationDone:;
 
     {
         vu16* scroll;
-        register u16 zero asm("r2");
+        register u16 zero PIN("r2");
 
         scroll = (vu16*)0x04000012;
         zero = 0;
@@ -750,7 +756,7 @@ durationDone:;
         u16* smallData;
         u16 entryZero;
         u16* selectionData;
-        register const u32* table asm("r2");
+        register const u32* table PIN("r2");
         u8* selected;
         u32 index;
 
@@ -770,7 +776,7 @@ durationDone:;
         selectionData[1] = entryZero;
     }
 
-    gMinigameCursorAnimation = sMinigameCursorIdleAnimation;
+    GP_SET(gMinigameCursorAnimation, sMinigameCursorIdleAnimation);
     {
         u16* timer;
         u16 loopZero;
@@ -885,7 +891,7 @@ void InitMinigameResultsMenu(void)
             *(u16*)entry = value;
             *(u16*)(entry + 2) = selectedY;
         } else {
-            register u32 value asm("r0");
+            register u32 value PIN("r0");
             value = 0;
             entry[4] = value;
             value = *positions;
@@ -922,7 +928,7 @@ void InitMinigameResultsMenu(void)
 void ApplyMinigameMenuVBlank(void)
 {
     vu16* window;
-    const u16* const* table;
+    GBA_PTR(const u16*) const * table;
     u32 index;
 
     window = (vu16*)0x04000040;
@@ -932,23 +938,23 @@ void ApplyMinigameMenuVBlank(void)
 
     switch (gLanguage) {
         case 0:
-            table = (const u16* const*)sMinigameEnglishMessageTable;
+            table = (GBA_TYPEOF(const u16* const*, table))sMinigameEnglishMessageTable;
             index = gMinigameMessageId;
-            Shop_DrawText(table[index], 0x7800, 26);
+            Shop_DrawText(GP(table[index]), 0x7800, 26);
             break;
         case 1:
-            table = (const u16* const*)sMinigameJapaneseMessageTable;
+            table = (GBA_TYPEOF(const u16* const*, table))sMinigameJapaneseMessageTable;
             index = gMinigameMessageId;
-            Shop_DrawText(table[index], 0x7800, 26);
+            Shop_DrawText(GP(table[index]), 0x7800, 26);
             break;
     }
 }
 
 s32 HandleMinigameMenuInput(void)
 {
-    register u32 direction asm("r4");
+    register u32 direction PIN("r4");
     u16* buttonsPointer;
-    register u16 buttons asm("r2");
+    register u16 buttons PIN("r2");
     u16* savedButtonsPointer;
 
     direction = 4;
@@ -982,7 +988,7 @@ s32 HandleMinigameMenuInput(void)
                 requiredScore *= 2;
                 scoreValue = *score;
                 if (scoreValue >= (s32)requiredScore) {
-                    const u8** animation;
+                    GBA_PTR(const u8*)* animation;
                     const u8* animationTable;
                     u8* coords;
                     u32 zero;
@@ -992,9 +998,9 @@ s32 HandleMinigameMenuInput(void)
                     u8* entry;
 
                     m4aSongNumStart(0x126);
-                    animation = (const u8**)&gMinigameCursorAnimation;
+                    animation = (GBA_TYPEOF(const u8**, animation))&gMinigameCursorAnimation;
                     animationTable = (const u8*)sMinigameCursorConfirmAnimation;
-                    *animation = animationTable;
+                    GP_SET(*animation, animationTable);
                     coords = gMinigameCursorAnimationState;
                     direction = 0;
                     zero = 0;
@@ -1038,7 +1044,7 @@ s32 HandleMinigameMenuInput(void)
     if (direction != 4) {
         const u32* navigation;
         u32 navigationIndex;
-        register u8* selected asm("r4");
+        register u8* selected PIN("r4");
         u8 selectedValue;
         u32 nextSelection;
 
@@ -1050,7 +1056,7 @@ s32 HandleMinigameMenuInput(void)
         nextSelection = navigation[navigationIndex / 4];
         if (nextSelection != 4) {
             u8* coords;
-            register const u32* positions asm("r1");
+            register const u32* positions PIN("r1");
             u32 index;
             u32 position;
             s32 i;
@@ -1179,7 +1185,7 @@ s32 UpdateMinigameStartSequence(void)
                 u8* base;
                 u32 index;
                 u32 zero;
-                register u8* item asm("r0");
+                register u8* item PIN("r0");
 
                 songTable = (const u8*)sMinigameStartSongIds;
                 selected = &gSelectedMinigame;
@@ -1204,7 +1210,7 @@ s32 UpdateMinigameStartSequence(void)
             u8* base;
             u8* selected;
             u8 selectedIndex;
-            register u32 index asm("r1");
+            register u32 index PIN("r1");
             u8* item;
             s32 offset;
 
@@ -1308,7 +1314,7 @@ void DrawMinigameMenuSprites(void)
 
     processed = 0;
     {
-        register u8* slotsPointer asm("r3");
+        register u8* slotsPointer PIN("r3");
         u32 offset;
         u8* oamBase;
         u8* entries;
@@ -1329,7 +1335,7 @@ void DrawMinigameMenuSprites(void)
             const u8* collection;
             collection = (const u8*)gCurrentCollection;
             if ((collection[16] & 0x20) == 0) {
-                source = *(const u16* const*)sMinigameLockedIconAnimation;
+                source = GP(*(GBA_PTR(const u16*) const *)sMinigameLockedIconAnimation);
                 slots += *source++;
                 if (slots > 128) {
                     return;
@@ -1338,7 +1344,7 @@ void DrawMinigameMenuSprites(void)
                 if (processed < slots) {
                     u8* firstAdjust;
                     u32 xMask;
-                    register u32 attr1Mask asm("r10");
+                    register u32 attr1Mask PIN("r10");
                     s32 clearMask;
                     firstAdjust = (u8*)gOamBuffer;
                     xMask = 0x1FF;
@@ -1357,8 +1363,8 @@ void DrawMinigameMenuSprites(void)
                         value += 168;
                         value &= xMask;
                         {
-                            register u32 oldAttr asm("r2");
-                            register u32 maskedAttr asm("r0");
+                            register u32 oldAttr PIN("r2");
+                            register u32 maskedAttr PIN("r0");
                             oldAttr = ((u16*)adjust)[1];
                             maskedAttr = attr1Mask;
                             maskedAttr &= oldAttr;
@@ -1368,7 +1374,7 @@ void DrawMinigameMenuSprites(void)
 
                         *append = *source++;
                         {
-                            register u8 oldFlags asm("r1");
+                            register u8 oldFlags PIN("r1");
                             u32 newFlags;
                             oldFlags = adjust[5];
                             newFlags = clearMask;
@@ -1394,18 +1400,18 @@ void DrawMinigameMenuSprites(void)
 
             {
                 u8* coords;
-                const u8** animationPointer;
-                register const u8* currentAnimation asm("r4");
-                register u32 timer asm("r1");
-                register u16 frame asm("r0");
+                GBA_PTR(const u8*)* animationPointer;
+                register const u8* currentAnimation PIN("r4");
+                register u32 timer PIN("r1");
+                register u16 frame PIN("r0");
 
                 coords = gMinigameCursorAnimationState;
                 timer = *(u16*)(coords + 0);
                 timer++;
                 *(u16*)(coords + 0) = timer;
                 frame = *(u16*)(coords + 2);
-                animationPointer = (const u8**)&gMinigameCursorAnimation;
-                currentAnimation = *animationPointer;
+                animationPointer = (GBA_TYPEOF(const u8**, animationPointer))&gMinigameCursorAnimation;
+                currentAnimation = GP(*animationPointer);
                 {
                     u32 duration;
                     duration = ((const struct AnimationFrame*)currentAnimation)[frame].time;
@@ -1429,8 +1435,8 @@ void DrawMinigameMenuSprites(void)
                 frame = *(u16*)(coords + 2);
                 {
                     const u8* reloadedAnimation;
-                    reloadedAnimation = *animationPointer;
-                    source = ((const struct AnimationFrame*)reloadedAnimation)[frame].oam;
+                    reloadedAnimation = GP(*animationPointer);
+                    source = GP(((const struct AnimationFrame*)reloadedAnimation)[frame].oam);
                 }
                 slots += *source++;
                 if (slots > 128) {
@@ -1440,26 +1446,26 @@ void DrawMinigameMenuSprites(void)
                 if (processed < slots) {
                     u8* copyCoords;
                     u8* copyAdjust;
-                    register u8* oamBase asm("r1");
-                    register u32 maskTemp asm("r4");
-                    register u32 attrMaskTemp asm("r0");
+                    register u8* oamBase PIN("r1");
+                    register u32 maskTemp PIN("r4");
+                    register u32 attrMaskTemp PIN("r0");
                     s32 clearTemp;
-                    register u32 xMask asm("r10");
+                    register u32 xMask PIN("r10");
                     u32 attr1Mask;
                     s32 clearMask;
                     oamBase = (u8*)gOamBuffer;
                     copyCoords = coords;
                     maskTemp = 0x1FF;
-                    asm volatile("" : "+r"(maskTemp));
+                    ASM_BARRIER_VOLATILE(: "+r"(maskTemp));
                     xMask = maskTemp;
                     attrMaskTemp = 0xFFFFFE00;
                     attr1Mask = attrMaskTemp;
                     clearTemp = 13;
                     clearTemp = -clearTemp;
-                    asm volatile("" : "+r"(clearTemp));
+                    ASM_BARRIER_VOLATILE(: "+r"(clearTemp));
                     clearMask = clearTemp;
                     maskTemp = processed;
-                    asm volatile("" : "+r"(maskTemp));
+                    ASM_BARRIER_VOLATILE(: "+r"(maskTemp));
                     attrMaskTemp = maskTemp << 3;
                     copyAdjust = (u8*)((u32)attrMaskTemp + (u32)oamBase);
                     adjust = copyAdjust;
@@ -1476,13 +1482,13 @@ void DrawMinigameMenuSprites(void)
                         attr = *source++;
                         *append++ = attr;
                         {
-                            register s32 xOffset asm("r1");
+                            register s32 xOffset PIN("r1");
                             xOffset = *(s16*)(copyCoords + 4);
                             xOffset = attr + xOffset;
                             value = xOffset & xMask;
                         }
                         {
-                            register u32 oldAttr asm("r2");
+                            register u32 oldAttr PIN("r2");
                             u32 maskedAttr;
                             oldAttr = ((u16*)adjust)[1];
                             maskedAttr = attr1Mask;
@@ -1497,7 +1503,7 @@ void DrawMinigameMenuSprites(void)
                             u32 maskedFlags;
                             oldFlags = adjust[5];
                             maskedFlags = clearMask;
-                            asm volatile("" : "+r"(maskedFlags));
+                            ASM_BARRIER_VOLATILE(: "+r"(maskedFlags));
                             maskedFlags &= oldFlags;
                             adjust[5] = maskedFlags;
                         }
@@ -1522,14 +1528,14 @@ void DrawMinigameMenuSprites(void)
 
     {
         u32 index;
-        register u32 r0v asm("r0");
-        register u32 r1v asm("r1");
-        register u32 r2v asm("r2");
+        register u32 r0v PIN("r0");
+        register u32 r1v PIN("r1");
+        register u32 r2v PIN("r2");
         u32 r3v;
-        register u32 r4v asm("r4");
-        register u32 r6v asm("r6");
-        register u32 nextIndex asm("r9");
-        register u32 clearMask asm("r10");
+        register u32 r4v PIN("r4");
+        register u32 r6v PIN("r6");
+        register u32 nextIndex PIN("r9");
+        register u32 clearMask PIN("r10");
 
         r2v = 0;
         index = r2v;
@@ -1607,23 +1613,23 @@ void DrawMinigameMenuSprites(void)
         }
 
         r4v = 1;
-        asm volatile("" : "+r"(r4v));
+        ASM_BARRIER_VOLATILE(: "+r"(r4v));
         r4v += index;
         nextIndex = r4v;
         if (processed < slots) {
             r0v = r1v;
-            asm volatile("" : "+r"(r0v));
+            ASM_BARRIER_VOLATILE(: "+r"(r0v));
             r6v = r2v + r0v;
             r1v = processed;
-            asm volatile("" : "+r"(r1v));
+            ASM_BARRIER_VOLATILE(: "+r"(r1v));
             r0v = r1v << 3;
             r2v = (u32)gOamBuffer;
             r4v = r0v + r2v;
             r0v = 0x1FF;
-            asm volatile("" : "+r"(r0v));
+            ASM_BARRIER_VOLATILE(: "+r"(r0v));
             index = r0v;
             r1v = -13;
-            asm volatile("" : "+r"(r1v));
+            ASM_BARRIER_VOLATILE(: "+r"(r1v));
             clearMask = r1v;
             r2v = processed;
             r2v = slots - r2v;
@@ -1675,12 +1681,12 @@ void DrawMinigameMenuSprites(void)
     }
 
     {
-        register u32 index asm("r12");
+        register u32 index PIN("r12");
         u32 r0v;
-        register u32 r1v asm("r1");
-        register u32 r2v asm("r2");
+        register u32 r1v PIN("r1");
+        register u32 r2v PIN("r2");
         u32 r3v;
-        register u32 r4v asm("r4");
+        register u32 r4v PIN("r4");
         u32 r6v;
         u32 nextIndex;
         u32 statePointer;
@@ -1712,7 +1718,7 @@ void DrawMinigameMenuSprites(void)
         }
 
         r4v = 0;
-        asm volatile("" : "+r"(r4v));
+        ASM_BARRIER_VOLATILE(: "+r"(r4v));
         index = r4v;
     finalAnimationLoop:
         r1v = statePointer;
@@ -1729,7 +1735,7 @@ void DrawMinigameMenuSprites(void)
         }
 
         r4v = 1;
-        asm volatile("" : "+r"(r4v));
+        ASM_BARRIER_VOLATILE(: "+r"(r4v));
         r4v += index;
         nextIndex = r4v;
         if (processed < slots) {
@@ -1740,7 +1746,7 @@ void DrawMinigameMenuSprites(void)
             r0v = *(u32*)r0v;
             index = r0v;
             r4v = processed;
-            asm volatile("" : "+r"(r4v));
+            ASM_BARRIER_VOLATILE(: "+r"(r4v));
             r0v = r4v << 3;
             r2v = (u32)gOamBuffer;
             r4v = r0v + r2v;
@@ -1797,7 +1803,7 @@ void DrawMinigameMenuSprites(void)
     }
 
     {
-        register u8* slotsPointer asm("r2");
+        register u8* slotsPointer PIN("r2");
         slotsPointer = &gOamSlotsUsed;
         *slotsPointer = slots;
     }

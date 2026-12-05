@@ -1,5 +1,9 @@
 #include "transparency.h"
 
+#ifdef PORTABLE
+#include <string.h>
+#endif
+
 void TransparencyProcessTiles(s32 isMoving)
 {
     u8 alphaTable[7];
@@ -19,7 +23,7 @@ void TransparencyProcessTiles(s32 isMoving)
         } else {
             alpha = gPreviousXPosition - gWarioData.xPosition;
         }
-        asm volatile("" : : "r"(alpha));
+        ASM_BARRIER_VOLATILE(: : "r"(alpha));
 
         if (gUnk_30000D8.blendTimer < (temp = 1)) {
             gUnk_30000D8.blendTimer++;
@@ -33,9 +37,9 @@ void TransparencyProcessTiles(s32 isMoving)
     temp = ((gWarioData.hitboxOffsetTop >> 1) + gWarioData.yPosition) >> 6;
     alpha = (temp * gBackgroundInfo.bg1Width) + xTile;
     {
-        u8** bgTileLookupPointer = (u8**)&gBackgroundTileTables;
-        u32 tile = gBackgroundInfo.pBg0Data[alpha];
-        alpha = bgTileLookupPointer[1][tile];
+        GBA_PTR(u8*)* bgTileLookupPointer = (GBA_TYPEOF(u8**, bgTileLookupPointer))&gBackgroundTileTables;
+        u32 tile = GP(gBackgroundInfo.pBg0Data)[alpha];
+        alpha = GP(bgTileLookupPointer[1])[tile];
         alpha -= 0x80;
     }
 
@@ -71,8 +75,8 @@ void TransparencyProcessWater(void)
     u16 songId;
     s32 alphaDelta;
     s32 nextAlpha;
-    register s32 newTarget asm("r2");
-    register struct TransparencyState* p asm("r2") = &gUnk_30000D8;
+    register s32 newTarget PIN("r2");
+    register struct TransparencyState* p PIN("r2") = &gUnk_30000D8;
 
     if (p->blendTimer == 0) {
         if (gUnk_3000038 != 0) {

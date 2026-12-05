@@ -4,7 +4,7 @@
 #include "game_screen_helpers.h"
 #include "main.h"
 
-struct BgClipStack {
+struct AGB_ALIGN BgClipStack {
     u32 bg0Attribute;
     u32 attributes[2];
     s32 yPosition;
@@ -14,21 +14,21 @@ struct BgClipStack {
 s32 GetBackgroundCollisionAtPosition(u16 y, u16 x)
 {
     register struct BackgroundCollisionData* collision;
-    register struct BackgroundCollisionData* collisionInit asm("r1");
+    register struct BackgroundCollisionData* collisionInit PIN("r1");
     struct BackgroundInfo* background;
     struct BackgroundInfo* backgroundInit;
-    register struct RoomHeader* roomHeader asm("sl");
-    register struct RoomHeader* roomHeaderInit asm("r3");
+    register struct RoomHeader* roomHeader PIN("sl");
+    register struct RoomHeader* roomHeaderInit PIN("r3");
     u32 tileY;
-    register u32 tileX asm("ip");
+    register u32 tileX PIN("ip");
     u32 attribute;
     u32 shiftedY;
-    register u32 shiftedX asm("r4");
-    register s32 xTruncated asm("r1");
-    register s32 collisionType asm("r2");
+    register u32 shiftedX PIN("r4");
+    register s32 xTruncated PIN("r1");
+    register s32 collisionType PIN("r2");
     s32 overrideType;
     s32 one;
-    register s32 limit asm("r0");
+    register s32 limit PIN("r0");
     u32 parameter;
     struct BgClipStack stack;
     const u16* attributeTable;
@@ -59,15 +59,15 @@ s32 GetBackgroundCollisionAtPosition(u16 y, u16 x)
     tileY = shiftedY >> 22;
     tileX = shiftedX >> 22;
     roomHeaderInit = &gCurrentRoomHeader;
-    asm("" : "=r"(roomHeader) : "0"(roomHeaderInit));
-    attributeTable = gBackgroundTileTables.attributes;
+    ASM_BARRIER(: "=r"(roomHeader) : "0"(roomHeaderInit));
+    attributeTable = GP(gBackgroundTileTables.attributes);
     destination = stack.attributes;
     layer = (struct BackgroundInfo*)&background->pBg1Data;
     layerIndex = 1;
     do {
-        register u32 temporary asm("r0");
+        register u32 temporary PIN("r0");
         u32 product;
-        register u32 tileIndex asm("r2");
+        register u32 tileIndex PIN("r2");
         const u16* tileMap;
 
         temporary = layer->bg0Width;
@@ -76,7 +76,7 @@ s32 GetBackgroundCollisionAtPosition(u16 y, u16 x)
         temporary = product;
         product = tileX;
         tileIndex = temporary + product;
-        tileMap = layer->pBg0Data;
+        tileMap = GP(layer->pBg0Data);
         temporary = tileIndex << 1;
         temporary += (u32)tileMap;
         tileIndex = *(u16*)temporary;
@@ -117,7 +117,7 @@ s32 GetBackgroundCollisionAtPosition(u16 y, u16 x)
     }
 
     if (collisionType == 0) {
-        register struct RoomHeader* headerTemporary asm("r3");
+        register struct RoomHeader* headerTemporary PIN("r3");
 
         headerTemporary = roomHeader;
         if (headerTemporary->bg2Param != 16) {
@@ -155,7 +155,7 @@ s32 GetBackgroundCollisionAtPosition(u16 y, u16 x)
             rangeValue = value;
             rangeValue -= 152;
             if (rangeValue <= 3) {
-                register u32 switchState asm("r1");
+                register u32 switchState PIN("r1");
                 u32 maskedState;
 
                 overrideType = rangeValue;
@@ -210,9 +210,9 @@ process_bg0_collision:
         goto secondary_collision_done;
     }
     {
-        register struct BackgroundInfo* backgroundTemporary asm("r1");
+        register struct BackgroundInfo* backgroundTemporary PIN("r1");
         s32 bound;
-        register s32 coordinate asm("r3");
+        register s32 coordinate PIN("r3");
         u32 width;
 
         backgroundTemporary = background;
@@ -234,7 +234,7 @@ process_bg0_collision:
         return collision->primaryType << 16;
 
     bg0_in_bounds: {
-        register u32 tileIndex asm("r0");
+        register u32 tileIndex PIN("r0");
         struct BackgroundInfo* backgroundReload;
         const u16* tileMap;
         struct BackgroundTileTables* tables;
@@ -245,12 +245,12 @@ process_bg0_collision:
         tileIndex *= width;
         tileIndex += tileX;
         backgroundReload = background;
-        tileMap = backgroundReload->pBg0Data;
+        tileMap = GP(backgroundReload->pBg0Data);
         tileIndex <<= 1;
         tileIndex += (u32)tileMap;
         tileIndex = *(u16*)tileIndex;
         tables = &gBackgroundTileTables;
-        attributesReload = tables->attributes;
+        attributesReload = GP(tables->attributes);
         tileIndex <<= 1;
         tileIndex += (u32)attributesReload;
         bgAttribute = *(u16*)tileIndex;
@@ -315,20 +315,20 @@ secondary_collision_done:
 
 s32 GetBg2CollisionTypeAtTile(s32 y, s32 x)
 {
-    register u32 yCoord asm("r5");
+    register u32 yCoord PIN("r5");
     u32 xCoord;
     u16 xSaved;
     struct BackgroundCollisionData* collision;
     struct BackgroundCollisionData* collisionTemp;
-    register struct BackgroundInfo* background asm("r4");
+    register struct BackgroundInfo* background PIN("r4");
     s32 result;
     s32 zero;
     u32 indexTemporary;
-    register const u16* tileMap asm("r1");
+    register const u16* tileMap PIN("r1");
     u16 tile;
 
     y = (u16)y;
-    asm("" : "+r"(y));
+    ASM_BARRIER(: "+r"(y));
     yCoord = y;
     xCoord = (u16)x;
     xSaved = xCoord;
@@ -346,11 +346,11 @@ s32 GetBg2CollisionTypeAtTile(s32 y, s32 x)
     indexTemporary = background->bg2Width;
     indexTemporary *= yCoord;
     xCoord = indexTemporary + xSaved;
-    tileMap = background->pBg2Data;
+    tileMap = GP(background->pBg2Data);
     indexTemporary = xCoord << 1;
     indexTemporary += (u32)tileMap;
     tile = *(u16*)indexTemporary;
-    tile = gBackgroundTileTables.attributes[tile];
+    tile = GP(gBackgroundTileTables.attributes)[tile];
 
     if ((u32)(tile - 96) <= 7) {
         result = 1;
@@ -393,13 +393,13 @@ s32 TryTriggerRoomTransitionAtTile(s32 y, s32 x)
     s16* modeState;
 
     temporary = y;
-    asm("" : "+r"(temporary));
+    ASM_BARRIER(: "+r"(temporary));
     temporary <<= 16;
     yCoord = (u32)temporary >> 16;
     xCoord = (u16)x;
     result = 0;
     {
-        register s16* modePointer asm("r1");
+        register s16* modePointer PIN("r1");
         u16 offset;
 
         modePointer = &gSubGameMode;
@@ -412,7 +412,7 @@ s32 TryTriggerRoomTransitionAtTile(s32 y, s32 x)
         return y;
     }
 
-    entry = (const u8*)sRoomStartDataTables[gStageRoomTableIndex];
+    entry = (const u8*)GP(sRoomStartDataTables[gStageRoomTableIndex]);
     while (entry[0] != 0) {
         if (entry[0] == 2 && entry[1] == gCurrentRoom && entry[2] <= xCoord && xCoord <= entry[3] &&
             entry[4] <= yCoord && yCoord <= entry[5]) {
@@ -445,7 +445,7 @@ void CheckRoomTransitionAtPosition(u16 y, u16 x)
 
     tileY = y >> 6;
     tileX = x >> 6;
-    entry = (const u8*)sRoomStartDataTables[gStageRoomTableIndex];
+    entry = (const u8*)GP(sRoomStartDataTables[gStageRoomTableIndex]);
     while (entry[0] != 0) {
         s32 fadeMusic;
 
@@ -482,8 +482,8 @@ void ApplyRoomTransitionTileOffset(u8 value)
     struct BackgroundInfo* widthBackground;
     u16* loadedMap;
     s32 firstIndex;
-    register s32 secondIndex asm("r4");
-    register s32 temporary asm("r0");
+    register s32 secondIndex PIN("r4");
+    register s32 temporary PIN("r0");
     u16* data;
     u16* map;
     u16 tile;
@@ -496,7 +496,7 @@ void ApplyRoomTransitionTileOffset(u8 value)
     count = gRoomTransitionTileDataCount;
     if (count != 0) {
         background = &gBackgroundInfo;
-        loadedMap = background->pBg1Data;
+        loadedMap = GP(background->pBg1Data);
         map = loadedMap;
         data = (u16*)0x02039F80 + count;
         do {
@@ -560,7 +560,7 @@ void SetRoomTransitionTileValues(s32 value)
             index *= width;
             width = packed >> 24;
             index += width;
-            map = background->pBg1Data;
+            map = GP(background->pBg1Data);
             map[index] = tileValue;
         }
         data++;

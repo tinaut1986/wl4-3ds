@@ -11,6 +11,12 @@
 #include "wario.h"
 #include "wario/normal.h"
 
+#ifdef PORTABLE
+// agbcc calls func_8023BFC without a prototype here; with one, it narrows the arguments.
+#include "sprite_util.h"
+#include "port/rumble_snapshot.h"
+#endif
+
 extern const struct AnimationFrame sCuckooCondorClawOpenOam[];
 
 #define SpriteCollisionTransformWario(react)                                   \
@@ -27,24 +33,24 @@ void func_801E4B0(void)
         return;
     }
 
-    MPlayStop(gMPlayTable[3].info);
+    MPlayStop(GP(gMPlayTable[3].info));
     m4aSongNumStart(SOUND_28);
 }
 
 void func_801E4D4(void)
 {
     m4aSongNumStart(SOUND_1CD);
-    MPlayStop(gMPlayTable[3].info);
-    m4aMPlayFadeOut(gMPlayTable[0].info, 2);
-    m4aMPlayFadeOut(gMPlayTable[1].info, 2);
-    m4aMPlayFadeOut(gMPlayTable[2].info, 2);
+    MPlayStop(GP(gMPlayTable[3].info));
+    m4aMPlayFadeOut(GP(gMPlayTable[0].info), 2);
+    m4aMPlayFadeOut(GP(gMPlayTable[1].info), 2);
+    m4aMPlayFadeOut(GP(gMPlayTable[2].info), 2);
     m4aSongNumStop(SE_ESCAPE_SWITCH_COUNTDOWN);
     m4aSongNumStop(SOUND_1C2);
 }
 
 void func_801E518(void)
 {
-    m4aMPlayFadeOut(gMPlayTable[1].info, 4);
+    m4aMPlayFadeOut(GP(gMPlayTable[1].info), 4);
 }
 
 void SpriteCollisionMakeWarioDropCoins(s32 slot)
@@ -864,7 +870,7 @@ void SpriteCollisionProcess(void)
 {
     s32 slot;
 
-    register struct WarioData* collisionWario asm("r6");
+    register struct WarioData* collisionWario PIN("r6");
     u16 warioY;
     u16 warioX;
     u16 warioTop;
@@ -921,8 +927,8 @@ void SpriteCollisionProcess(void)
                 spriteBottom = spriteY - -(s32)hitboxDown;
             } else {
                 /* Both branches must leave the sum in r0 so they share one u16 truncation into r5. */
-                register u16 mask asm("r5") = hitboxDown & S8_MAX;
-                register u16 res asm("r0") = spriteY - mask;
+                register u16 mask PIN("r5") = hitboxDown & S8_MAX;
+                register u16 res PIN("r0") = spriteY - mask;
                 spriteBottom = res;
             }
 
@@ -953,6 +959,9 @@ void SpriteCollisionProcess(void)
                 gSpriteCollisionFlags |= SPRITE_COLLISION_RIGHT;
             }
 
+#ifdef PORTABLE
+            PortRumbleContactBegin(slot);
+#endif
             warioDirection = collisionWario->horizontalDirection;
             if (collisionWario->unk_1A != 3) {
                 switch (gSpriteData[slot].warioCollision) {
@@ -1526,6 +1535,9 @@ void SpriteCollisionProcess(void)
                 gIgnoreSpriteCollision = 1;
             }
 
+#ifdef PORTABLE
+            PortRumbleContactEnd(slot);
+#endif
             if (gIgnoreSpriteCollision) {
                 break;
             }
@@ -3052,7 +3064,7 @@ void func_80222D8(s32 slot, u16 bottom, u16 left, u16 right)
                     gWarioData.xPosition = left - gWarioData.hitboxOffsetRight;
                     {
                         /* Keep the explicit sprite-address multiply in agbcc's r0. */
-                        register u32 spriteStride asm("r0");
+                        register u32 spriteStride PIN("r0");
                         spriteStride = sizeof(gSpriteData[0]);
                         ((struct PrimarySpriteData*)((u8*)gSpriteData + spriteStride * slot))->pose =
                             SPOSE_TACKLED_RIGHT_INIT;
@@ -3074,7 +3086,7 @@ void func_80222D8(s32 slot, u16 bottom, u16 left, u16 right)
                     }
                     {
                         /* Keep the explicit sprite-address multiply in agbcc's r0. */
-                        register u32 spriteStride asm("r0");
+                        register u32 spriteStride PIN("r0");
                         spriteStride = sizeof(gSpriteData[0]);
                         ((struct PrimarySpriteData*)((u8*)gSpriteData + spriteStride * slot))->pose =
                             SPOSE_TACKLED_LEFT_INIT;
@@ -3215,7 +3227,7 @@ void func_8022724(s32 slot, u16 direction)
         gWarioData.yPosition = gSpriteData[slot].yPosition - gWarioData.hitboxOffsetTop;
         gWarioData.xPosition = gSpriteData[slot].xPosition;
         gCuckooCondorHasCapturedWario = 1;
-        gSpriteData[slot].pOamData = sCuckooCondorClawOpenOam;
+        GP_SET(gSpriteData[slot].pOamData, sCuckooCondorClawOpenOam);
         gSpriteData[slot].currentAnimationFrame = 0;
         gSpriteData[slot].animationTimer = 0;
         gSpriteData[slot].warioCollision = 0;

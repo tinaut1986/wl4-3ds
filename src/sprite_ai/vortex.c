@@ -9,6 +9,7 @@
 #include "voice_set.h"
 #include "wario.h"
 
+#ifndef PORTABLE
 const u16 sVortexLargePartOam_Frame1[] = {
     1,
     OAM_ENTRY(-32, -32, SPRITE_SIZE_64x64, 0, 512, 8, 0),
@@ -39,6 +40,19 @@ const struct AnimationFrame sVortexKeyzerOam[] = {{sVortexKeyzerOam_Frame1, 200}
 const u16 sVortexPal[] = {
 #include "data/sprites/vortex.pal.inc"
 };
+#else
+extern const u16 sVortexLargePartOam_Frame1[];
+extern const u16 sVortexMediumPartOam_Frame1[];
+extern const u16 sVortexSmallPartOam_Frame1[];
+extern const u16 sVortexWarioOam_Frame1[];
+extern const u16 sVortexKeyzerOam_Frame1[];
+extern const struct AnimationFrame sVortexLargePartOam[];
+extern const struct AnimationFrame sVortexMediumPartOam[];
+extern const struct AnimationFrame sVortexSmallPartOam[];
+extern const struct AnimationFrame sVortexWarioOam[];
+extern const struct AnimationFrame sVortexKeyzerOam[];
+extern const u16 sVortexPal[];
+#endif
 
 void VortexSetCommonProperties(void)
 {
@@ -60,7 +74,7 @@ void VortexInitSmallPart(void)
     gCurrentSprite.drawDistanceDown = BLOCK_SIZE_PIXELS;
     gCurrentSprite.drawDistanceUp = BLOCK_SIZE_PIXELS;
     gCurrentSprite.drawDistanceLeftRight = BLOCK_SIZE_PIXELS;
-    gCurrentSprite.pOamData = sVortexSmallPartOam;
+    GP_SET(gCurrentSprite.pOamData, sVortexSmallPartOam);
     VortexSetCommonProperties();
 }
 
@@ -70,7 +84,7 @@ void VortexInitMediumPart(void)
     gCurrentSprite.drawDistanceDown = 2 * BLOCK_SIZE_PIXELS;
     gCurrentSprite.drawDistanceUp = 2 * BLOCK_SIZE_PIXELS;
     gCurrentSprite.drawDistanceLeftRight = 2 * BLOCK_SIZE_PIXELS;
-    gCurrentSprite.pOamData = sVortexMediumPartOam;
+    GP_SET(gCurrentSprite.pOamData, sVortexMediumPartOam);
     VortexSetCommonProperties();
 }
 
@@ -80,7 +94,7 @@ void VortexInitLargePart(void)
     gCurrentSprite.drawDistanceDown = 2 * BLOCK_SIZE_PIXELS;
     gCurrentSprite.drawDistanceUp = 2 * BLOCK_SIZE_PIXELS;
     gCurrentSprite.drawDistanceLeftRight = 2 * BLOCK_SIZE_PIXELS;
-    gCurrentSprite.pOamData = sVortexLargePartOam;
+    GP_SET(gCurrentSprite.pOamData, sVortexLargePartOam);
     VortexSetCommonProperties();
 }
 
@@ -395,7 +409,7 @@ void SpriteWarioExitingVortex(void)
     switch (gCurrentSprite.pose) {
         case SPOSE_INIT:
             VortexInitWarioOrKeyzer();
-            gCurrentSprite.pOamData = sVortexWarioOam;
+            GP_SET(gCurrentSprite.pOamData, sVortexWarioOam);
             gCurrentSprite.work0 = CONVERT_SECONDS(1.0);
             gCurrentSprite.work1 = -ANGLE_PI / 8;
             gCurrentSprite.work2 = 0x100 / 16;
@@ -439,7 +453,7 @@ void SpriteWarioEnteringVortex(void)
     switch (gCurrentSprite.pose) {
         case SPOSE_INIT:
             VortexInitWarioOrKeyzer();
-            gCurrentSprite.pOamData = sVortexWarioOam;
+            GP_SET(gCurrentSprite.pOamData, sVortexWarioOam);
             gCurrentSprite.work0 = CONVERT_SECONDS(1.0);
             gCurrentSprite.work1 = -ANGLE_PI / 8;
             gCurrentSprite.work2 = 0;
@@ -485,7 +499,7 @@ void SpriteKeyzerEnteringVortex(void)
     switch (gCurrentSprite.pose) {
         case SPOSE_INIT:
             VortexInitWarioOrKeyzer();
-            gCurrentSprite.pOamData = sVortexKeyzerOam;
+            GP_SET(gCurrentSprite.pOamData, sVortexKeyzerOam);
             gCurrentSprite.work0 = CONVERT_SECONDS(1.0);
             gCurrentSprite.work1 = -ANGLE_PI / 8;
             gCurrentSprite.work2 = 0;

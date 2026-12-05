@@ -17,7 +17,7 @@ extern const s32 sStageEjectionParticleYVelocities[];
 extern const s32 sStageEjectionParticleXVelocities[];
 extern const s32 sStageEjectionParticleSpawnOffsets[];
 extern const s32 sStageEjectionTreasureSpawnYThresholds[];
-extern const u16* const sStageEjectionTreasureOamFrames[];
+extern GBA_PTR(const u16*) const sStageEjectionTreasureOamFrames[];
 extern const s32 sStageEjectionTreasureYVelocities[];
 extern const s32 sStageEjectionTreasureXVelocities[];
 extern const u16 sStageEjectionWarioOam[];
@@ -30,9 +30,9 @@ extern const u8 sStageEjectionBgPalette[];
 extern const u8 sStageEjectionBgTiles[];
 extern const u8 sStageEjectionBgTilemap[];
 
-struct Dma3RegsStageEjection {
-    const void* src;
-    void* dst;
+struct AGB_ALIGN Dma3RegsStageEjection {
+    GBA_PTR(const void*) src;
+    GBA_PTR(void*) dst;
     u32 control;
 };
 #define DMA3_STAGE_EJECTION ((volatile struct Dma3RegsStageEjection *)0x040000D4)
@@ -66,17 +66,17 @@ void InitializeStageEjection(void)
     *passageFlag = curveTimer;
     InitializeVideoMemory();
 
-    DMA3_STAGE_EJECTION->src = sStageEjectionObjPalette;
-    DMA3_STAGE_EJECTION->dst = (void*)0x05000200;
+    GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionObjPalette);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x05000200);
     DMA3_STAGE_EJECTION->control = 0x80000100;
     DMA3_STAGE_EJECTION->control;
 
-    DMA3_STAGE_EJECTION->src = sStageEjectionBgPalette;
-    DMA3_STAGE_EJECTION->dst = (void*)0x05000000;
+    GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionBgPalette);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x05000000);
     DMA3_STAGE_EJECTION->control = 0x80000100;
     DMA3_STAGE_EJECTION->control;
     {
-        register u32 mask asm("r1");
+        register u32 mask PIN("r1");
         volatile struct Dma3RegsStageEjection* dma;
         s32 control;
         dma = DMA3_STAGE_EJECTION;
@@ -89,8 +89,8 @@ void InitializeStageEjection(void)
         }
     }
 
-    DMA3_STAGE_EJECTION->src = sStageEjectionBgTiles;
-    DMA3_STAGE_EJECTION->dst = (void*)0x06000000;
+    GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionBgTiles);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x06000000);
     DMA3_STAGE_EJECTION->control = 0x80000500;
     DMA3_STAGE_EJECTION->control;
     {
@@ -108,8 +108,8 @@ void InitializeStageEjection(void)
         }
     }
 
-    DMA3_STAGE_EJECTION->src = sStageEjectionObjTiles;
-    DMA3_STAGE_EJECTION->dst = (void*)0x06010000;
+    GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionObjTiles);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x06010000);
     DMA3_STAGE_EJECTION->control = 0x80002000;
     DMA3_STAGE_EJECTION->control;
     {
@@ -128,8 +128,8 @@ void InitializeStageEjection(void)
     }
 
     if (gUnk_3003C4A == 0) {
-        DMA3_STAGE_EJECTION->src = &sStageEjectionPassageExtraPalettes[(gCurrentPassage - 1) << 5];
-        DMA3_STAGE_EJECTION->dst = (void*)0x050003C0;
+        GP_SET(DMA3_STAGE_EJECTION->src, &sStageEjectionPassageExtraPalettes[(gCurrentPassage - 1) << 5]);
+        GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x050003C0);
         DMA3_STAGE_EJECTION->control = 0x80000010;
         DMA3_STAGE_EJECTION->control;
         {
@@ -148,8 +148,8 @@ void InitializeStageEjection(void)
         }
     }
 
-    DMA3_STAGE_EJECTION->src = &sStageEjectionPassagePalettes[gCurrentPassage << 5];
-    DMA3_STAGE_EJECTION->dst = (void*)0x050003A0;
+    GP_SET(DMA3_STAGE_EJECTION->src, &sStageEjectionPassagePalettes[gCurrentPassage << 5]);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x050003A0);
     DMA3_STAGE_EJECTION->control = 0x80000010;
     DMA3_STAGE_EJECTION->control;
     {
@@ -167,8 +167,8 @@ void InitializeStageEjection(void)
         }
     }
 
-    DMA3_STAGE_EJECTION->src = sStageEjectionBgTilemap;
-    DMA3_STAGE_EJECTION->dst = (void*)0x0600C000;
+    GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionBgTilemap);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x0600C000);
     DMA3_STAGE_EJECTION->control = 0x80000400;
     DMA3_STAGE_EJECTION->control;
 
@@ -341,7 +341,7 @@ void UpdateStageEjectionTreasureParticles(void)
         do {
             u32 xraw_r3;
             u32 yraw_r2;
-            register s32 work_r0 asm("r0");
+            register s32 work_r0 PIN("r0");
 
             xraw_r3 = it_r1->x;
 
@@ -436,7 +436,7 @@ void DrawStageEjection(void)
     u16* state;
     u8* new_var2;
     const s16* sineTable;
-    register u16* stateCopy asm("r7");
+    register u16* stateCopy PIN("r7");
     long long pad;
     struct StageEjectionParticle* new_var7;
     u16 affine[4];
@@ -477,7 +477,7 @@ void DrawStageEjection(void)
             do {
                 u32 attr;
                 u32 work0;
-                register u32 work1 asm("r1");
+                register u32 work1 PIN("r1");
                 attr = *(frame++);
                 *(rawOut++) = attr;
                 work0 = ((s16)new_var3[5]) >> 4;
@@ -540,9 +540,9 @@ void DrawStageEjection(void)
             new_var2 = (u8*)obj;
             if (new_var2[12] != 0) {
                 {
-                    const u16* const* frameTable;
+                    GBA_TYPEOF(const u16* const*, &(sStageEjectionTreasureOamFrames)[0]) frameTable;
                     frameTable = sStageEjectionTreasureOamFrames;
-                    frame = frameTable[slot];
+                    frame = GP(frameTable[slot]);
                 }
                 next += *frame;
                 frame++;
@@ -554,7 +554,7 @@ void DrawStageEjection(void)
                     u8* oamBytes;
                     struct StageEjectionTreasureParticle* curObj;
                     s32 mask;
-                    register s32 remaining asm("r9");
+                    register s32 remaining PIN("r9");
                     curObj = obj;
                     {
                         u32 byteOffset;
@@ -610,7 +610,7 @@ void DrawStageEjection(void)
         } while (slot <= 4);
     }
     {
-        register s32 slot asm("r12");
+        register s32 slot PIN("r12");
         struct StageEjectionParticle* obj;
         s32 offset;
         slot = 0;
@@ -619,8 +619,8 @@ void DrawStageEjection(void)
         do {
             if (obj->active != 0) {
                 u32 timer;
-                register u32 frameValue asm("r1");
-                register u32 animationTable asm("r2");
+                register u32 frameValue PIN("r1");
+                register u32 animationTable PIN("r2");
                 u32 zero;
                 timer = obj->animationTimer + 1;
                 zero = 0;
@@ -648,7 +648,7 @@ void DrawStageEjection(void)
                 timer <<= 3;
                 zero = new_var9;
                 timer += zero;
-                frame = ((const struct AnimationFrame*)timer)->oam;
+                frame = GP(((const struct AnimationFrame*)timer)->oam);
                 next += *frame;
                 frame++;
                 if (next > 0x80) {
@@ -658,9 +658,9 @@ void DrawStageEjection(void)
                     u8* oamBytes;
                     struct StageEjectionParticle* curObj;
                     s32 mask;
-                    register s32 remaining asm("r9");
+                    register s32 remaining PIN("r9");
                     {
-                        register u32 objectBase asm("r0");
+                        register u32 objectBase PIN("r0");
                         u32 objectOffset;
                         objectBase = (u32)gStageEjectionParticles;
                         objectOffset = offset;

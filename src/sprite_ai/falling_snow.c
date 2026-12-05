@@ -29,7 +29,7 @@ void InitFallingSnow(void)
     s->hitboxExtentDown = 148;
     s->hitboxExtentLeft = 40;
     s->hitboxExtentRight = 36;
-    s->pOamData = sFallingSnowIdleOam;
+    GP_SET(s->pOamData, sFallingSnowIdleOam);
     s->currentAnimationFrame = 0;
     s->animationTimer = 0;
     s->work0 = 30;
@@ -45,7 +45,7 @@ void FallingSnowWaitBeforeDropping(void)
     s = &gCurrentSprite;
     s->disableWarioCollisionTimer = 1;
     if (--s->work0 == 0) {
-        s->pOamData = sFallingSnowDropOam;
+        GP_SET(s->pOamData, sFallingSnowDropOam);
         s->currentAnimationFrame = 0;
         s->animationTimer = 0;
         s->work0 = 68;
@@ -61,7 +61,7 @@ void FallingSnowStartFalling(void)
     s = &gCurrentSprite;
     s->disableWarioCollisionTimer = 1;
     if (--s->work0 == 0) {
-        s->pOamData = sFallingSnowFallingOam;
+        GP_SET(s->pOamData, sFallingSnowFallingOam);
         s->currentAnimationFrame = 0;
         s->animationTimer = 0;
         s->pose = 28;
@@ -76,7 +76,7 @@ void FallingSnowFall(void)
     struct PrimarySpriteData* sprite;
     u32 newY;
     u8 index;
-    const u16 new_var2;
+    u16 new_var2;
     s16 movement;
 
     sprite = &gCurrentSprite;
@@ -109,7 +109,7 @@ void FallingSnowStartMelting(void)
     struct PrimarySpriteData* s;
 
     s = &gCurrentSprite;
-    s->pOamData = sFallingSnowMeltingOam;
+    GP_SET(s->pOamData, sFallingSnowMeltingOam);
     s->currentAnimationFrame = 0;
     s->animationTimer = 0;
     s->work0 = 17;
@@ -139,7 +139,7 @@ void FallingSnowRespawn(void)
     y = map[roomSlot][0];
     sprite->yPosition = (y << 6) + 64;
     sprite->pose = 111;
-    sprite->pOamData = sFallingSnowIdleOam;
+    GP_SET(sprite->pOamData, sFallingSnowIdleOam);
     sprite->work0 = 100;
     sprite->status |= 4;
 }
@@ -175,7 +175,7 @@ void FallingSnowResetAfterImpact(void)
     struct PrimarySpriteData* s;
 
     s = &gCurrentSprite;
-    s->pOamData = sFallingSnowResetOam;
+    GP_SET(s->pOamData, sFallingSnowResetOam);
     s->currentAnimationFrame = 0;
     s->animationTimer = 0;
     s->work0 = 12;
@@ -196,7 +196,7 @@ void InitFallingSnowChild(void)
     sprite->hitboxExtentDown = 1;
     sprite->hitboxExtentLeft = 1;
     sprite->hitboxExtentRight = 1;
-    sprite->pOamData = sFallingSnowChildOam;
+    GP_SET(sprite->pOamData, sFallingSnowChildOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->work0 = 68;
@@ -216,26 +216,26 @@ void FallingSnowChildExpire(void)
 
 void InitFallingSnowFragment(void)
 {
-    register struct PrimarySpriteData* sprite asm("ip");
+    register struct PrimarySpriteData* sprite PIN("ip");
     u8 zero;
     u16 zero16;
-    register u16 status asm("r4");
+    register u16 status PIN("r4");
     u8 one;
     u8* ptr;
-    register u8* ptr32 asm("r1");
+    register u8* ptr32 PIN("r1");
 
     sprite = &gCurrentSprite;
     {
         s32 oldStatus;
         u32 statusBits;
-        register u16 base asm("r0");
+        register u16 base PIN("r0");
         u32 mask;
 
         oldStatus = sprite->status;
         statusBits = 0x400;
         base = statusBits;
         zero = 0;
-        asm volatile("" : "+r"(zero));
+        ASM_BARRIER_VOLATILE(: "+r"(zero));
         zero16 = 0;
         status = base;
         status |= oldStatus;
@@ -277,16 +277,16 @@ void InitFallingSnowFragment(void)
 
         if (status & 0x40)
         {
-            store->pOamData = sFallingSnowFragmentLeftOam;
+            GP_SET(store->pOamData, sFallingSnowFragmentLeftOam);
             store->status = status & 0xFFBF;
         }
         else
         {
             const struct AnimationFrame* oam;
-            register struct PrimarySpriteData* dst asm("r1");
+            register struct PrimarySpriteData* dst PIN("r1");
             oam = sFallingSnowFragmentRightOam;
             dst = sprite;
-            dst->pOamData = oam;
+            GP_SET(dst->pOamData, oam);
         }
     }
 }

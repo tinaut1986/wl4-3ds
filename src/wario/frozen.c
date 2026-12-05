@@ -20,7 +20,7 @@
 
 u8 UpdateFrozenWario(void)
 {
-    return sFrozenWarioPoseTable[gWarioData.pose]();
+    return GF(sFrozenWarioPoseTable[gWarioData.pose])();
 }
 
 u8 FrozenWarioTransforming(void)
@@ -120,8 +120,8 @@ end:
 
 void UpdateFrozenWarioMovement(void)
 {
-    register u8* hitbox asm("r3");
-    register const u8* data asm("r2");
+    register u8* hitbox PIN("r3");
+    register const u8* data PIN("r2");
     struct WarioData* wario;
     s32 movement;
     u16 velocity;
@@ -168,15 +168,15 @@ void UpdateFrozenWarioMovement(void)
     temp >>= 19;
     movement = (u16)temp;
     /* Keep the normalized movement live in r2 before loading gWarioData. */
-    asm("" : "+r"(movement));
+    ASM_BARRIER(: "+r"(movement));
     gWarioData.xPosition += movement;
 }
 
 void ProcessFrozenWarioCollision(void)
 {
     u8* hitbox;
-    register const u8* data asm("r2");
-    register struct WarioData* wario asm("r3");
+    register const u8* data PIN("r2");
+    register struct WarioData* wario PIN("r3");
     int result;
     int callResult;
     struct WarioData* warioAgain;
@@ -219,7 +219,7 @@ void ProcessFrozenWarioCollision(void)
     mask &= flags;
     if (mask != 0) {
         callResult = ResolveWarioCeilingCollision();
-        asm("");
+        ASM_BARRIER();
         goto normalize;
     }
     if (*(u16*)hitbox != 0) {
@@ -260,7 +260,7 @@ void ProcessFrozenWarioCollision(void)
 void LoadFrozenWarioGraphics(int index)
 {
     u32 value;
-    const struct FrozenGraphicsFrame** table;
+    GBA_TYPEOF(const struct FrozenGraphicsFrame**, &(sFrozenGraphicsTable)[0]) table;
     struct WarioData* wario;
     const struct FrozenGraphicsFrame* frame;
     const u8* gfx;
@@ -271,16 +271,16 @@ void LoadFrozenWarioGraphics(int index)
     wario = (struct WarioData*)0x03001898;
     value += wario->pose << 3;
     value += (u32)table;
-    frame = *(const struct FrozenGraphicsFrame**)value;
+    frame = GP(*(GBA_PTR(const struct FrozenGraphicsFrame*) *)value);
     frame += wario->unk_1F;
-    gfx = frame->data;
+    gfx = GP(frame->data);
     wario->objData1Size = gfx[0] << 5;
     gfx++;
     wario->objData2Size = gfx[0] << 5;
     gfx++;
-    wario->pObjData1 = (u8*)gfx;
-    wario->pObjData2 = (u8*)gfx + wario->objData1Size;
-    wario->pOamData = frame->oam;
+    GP_SET(wario->pObjData1, (u8*)gfx);
+    GP_SET(wario->pObjData2, (u8*)gfx + wario->objData1Size);
+    GP_SET(wario->pOamData, GP(frame->oam));
     gWarioPaletteSize = 64;
     CopyWarioPalette(sWarioDefaultObjPalette, 0, 16);
     CopyWarioPalette(sFrozenPalette, 16, 16);
@@ -291,9 +291,9 @@ void ApplyFrozenWarioMusicEffects(void)
     struct MusicPlayerInfo* mplay0;
     struct MusicPlayerInfo* mplay1;
     if (gWarioMusicState != 8) {
-        mplay0 = gMPlayTable[0].info;
+        mplay0 = GP(gMPlayTable[0].info);
         m4aMPlayTempoControl(mplay0, 350);
-        mplay1 = gMPlayTable[1].info;
+        mplay1 = GP(gMPlayTable[1].info);
         m4aMPlayTempoControl(mplay1, 350);
         m4aMPlayPitchControl(mplay0, 0xFFFF, 1000);
         m4aMPlayPitchControl(mplay1, 0xFFFF, 1000);

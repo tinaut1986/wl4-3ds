@@ -69,7 +69,7 @@ enum SwitchState {
     SWITCH_STATE_SWITCHING_OFF,
 };
 
-struct GameScreenDebugInfo {
+struct AGB_ALIGN GameScreenDebugInfo {
     u8 freeCameraEnabled;
     u8 roomEntryTensDigit;
     u8 roomEntryOnesDigitAndPalette;
@@ -78,49 +78,49 @@ struct GameScreenDebugInfo {
     u8 reserved06[2];
 };
 
-struct BackgroundInfo {
-    u16* pBg0Data;
+struct AGB_ALIGN BackgroundInfo {
+    GBA_PTR(u16*) pBg0Data;
     u16 bg0Width;
     u16 bg0Height;
-    u16* pBg1Data;
+    GBA_PTR(u16*) pBg1Data;
     u16 bg1Width;
     u16 bg1Height;
-    u16* pBg2Data;
+    GBA_PTR(u16*) pBg2Data;
     u16 bg2Width;
     u16 bg2Height;
-    u16* pBg3Data;
+    GBA_PTR(u16*) pBg3Data;
     u16 bg3Width;
     u16 bg3Height;
 };
 
-struct RoomHeader {
+struct AGB_ALIGN RoomHeader {
     u8 tileset;
     u8 bg0Param;
     u8 bg1Param;
     u8 bg2Param;
     u8 bg3Param;
-    u8* pBg0Data;
-    u8* pBg1Data;
-    u8* pBg2Data;
-    u8* pBg3Data;
+    GBA_PTR(u8*) pBg0Data;
+    GBA_PTR(u8*) pBg1Data;
+    GBA_PTR(u8*) pBg2Data;
+    GBA_PTR(u8*) pBg3Data;
     u8 cameraControl;
     u8 layer3Scrolling;
     u8 bgPriorityAlpha;
-    void* pHardSpriteData;
-    void* pNormalSpriteData;
-    void* pSHardSpriteData;
+    GBA_PTR(void*) pHardSpriteData;
+    GBA_PTR(void*) pNormalSpriteData;
+    GBA_PTR(void*) pSHardSpriteData;
     u8 raster;
     u8 water;
     u16 musicVolume;
 };
 
-struct BackgroundCollisionData {
+struct AGB_ALIGN BackgroundCollisionData {
     u16 primaryType;
     u16 waterType;
     u16 bg2Type;
 };
 
-struct BackgroundScroll {
+struct AGB_ALIGN BackgroundScroll {
     u16 bg0Horizontal;
     u16 bg0Vertical;
     u16 bg1Horizontal;
@@ -131,7 +131,7 @@ struct BackgroundScroll {
     u16 bg3Vertical;
 };
 
-struct Window {
+struct AGB_ALIGN Window {
     u8 left;
     u8 right;
     u8 top;
@@ -139,7 +139,7 @@ struct Window {
     u8 content;
 };
 
-struct WarioCollisionData {
+struct AGB_ALIGN WarioCollisionData {
     u16 unk_00;
     u16 flags;
     u8 unk_04;
@@ -160,7 +160,7 @@ struct WarioCollisionData {
     u8 unk_14;
 };
 
-struct WarioPoseProperty {
+struct AGB_ALIGN WarioPoseProperty {
     u8 unk_00;
     u8 unk_01;
     u8 unk_02;
@@ -171,34 +171,34 @@ struct WarioPoseProperty {
     u8 unk_07;
 };
 
-struct WarioAnimationFrame {
-    const u8* objData;
-    const u16* oamData;
+struct AGB_ALIGN WarioAnimationFrame {
+    GBA_PTR(const u8*) objData;
+    GBA_PTR(const u16*) oamData;
     u8 time;
     u8 padding[3];
 };
 
-struct WarioHitbox {
+struct AGB_ALIGN WarioHitbox {
     s16 left;
     s16 top;
     s16 right;
     s16 bottom;
 };
 
-struct TransparencyState {
+struct AGB_ALIGN TransparencyState {
     u8 targetAlpha;
     u8 currentAlpha;
     u8 defaultAlpha;
     u8 blendTimer;
 };
 
-struct BackgroundTileTables {
-    const u16* top;
-    const u8* bottom;
-    const u16* attributes;
+struct AGB_ALIGN BackgroundTileTables {
+    GBA_PTR(const u16*) top;
+    GBA_PTR(const u8*) bottom;
+    GBA_PTR(const u16*) attributes;
 };
 
-struct GameMusicState {
+struct AGB_ALIGN GameMusicState {
     u8 state;
     u8 memoryAccessState;
     u16 songId;
@@ -210,33 +210,33 @@ struct GameMusicState {
     u8 specialPlayerId;
 };
 
-struct BackgroundPositionState {
+struct AGB_ALIGN BackgroundPositionState {
     u16 x;
     u16 y;
     s8 xOffset;
     s8 yOffset;
 };
 
-struct RoomEffectState {
+struct AGB_ALIGN RoomEffectState {
     u8 type;
     u8 timer;
     u16 value;
 };
 
-struct ScreenShakeParameters {
+struct AGB_ALIGN ScreenShakeParameters {
     u8 duration;
     u8 frameTimer;
     u8 amplitude;
     u8 direction;
 };
 
-struct WarioEffectFrame {
-    const void* data;
+struct AGB_ALIGN WarioEffectFrame {
+    GBA_PTR(const void*) data;
     u16 time;
     u16 pad;
 };
 
-struct SecondarySprite {
+struct AGB_ALIGN SecondarySprite {
     u8 status;
     u8 work0;
     u8 id;
@@ -248,7 +248,7 @@ struct SecondarySprite {
     u16 xPosition;
 };
 
-struct SaveDataClearData {
+struct AGB_ALIGN SaveDataClearData {
     u8 pad_00[0x08];
     u8 unk_08;
     u8 unk_09;
@@ -269,7 +269,7 @@ struct SaveDataClearData {
     u8 unk_22;
 };
 
-struct SaveClearAnimationState {
+struct AGB_ALIGN SaveClearAnimationState {
     u16 y;
     u16 x;
     u8 pad_04[4];
@@ -360,7 +360,7 @@ extern u8 gRoomSpriteData[][3];
 /* 0x03000B80 */
 extern struct SecondarySprite gSecondarySpriteData[8];
 extern struct SecondarySprite gCurrentSecondarySprite;
-extern const u8* gCurrentSecondarySpriteOamData;
+extern GBA_PTR(const u8*) gCurrentSecondarySpriteOamData;
 extern s16 gSecondarySpriteAffinePA;
 extern s16 gSecondarySpriteAffinePB;
 extern s16 gSecondarySpriteAffinePC;
@@ -397,17 +397,17 @@ extern u16 gUnk_3002C60;
 extern s32 gUnk_3002C64;
 extern s32 gUnk_3002C68;
 extern u32 gUnk_3002C6C;
-extern OamData* gUnk_3002C70;
+extern GBA_PTR(OamData*) gUnk_3002C70;
 extern u32 gUnk_3002C74;
 extern s32 gUnk_3002C78;
 extern s32 gUnk_3002C7C;
 extern u16 gEndingCutsceneCollectedTreasureCount;
 extern u16 gEndingCutsceneTreasureScale;
 extern u16 gUnk_3002C84;
-extern u16* gUnk_3002C88;
-extern u16* gUnk_3002C8C;
-extern const u16* gUnk_3002C90;
-extern const u16* gUnk_3002C94;
+extern GBA_PTR(u16*) gUnk_3002C88;
+extern GBA_PTR(u16*) gUnk_3002C8C;
+extern GBA_PTR(const u16*) gUnk_3002C90;
+extern GBA_PTR(const u16*) gUnk_3002C94;
 extern s16 gCutsceneAnimationFinished;
 extern s16 gUnk_3002C9A;
 extern s16 gUnk_3002C9C;
@@ -459,7 +459,7 @@ extern struct WarioCollisionData gWarioCollisionData;
 extern const s16 sWarioHitboxes[][4];
 extern const struct WarioEffectFrame sWarioAfterimageFrames[];
 extern const struct WarioEffectFrame sWarioGroundPoundLandingAfterimageFrames[];
-extern const struct WarioAnimationFrame* const sUnk_82DDB10[][2];
+extern GBA_PTR(const struct WarioAnimationFrame*) const sUnk_82DDB10[][2];
 extern const struct WarioPoseProperty sUnk_82DDB60[];
 extern const u16 sBouncyWarioPalette[];
 extern const struct AnimationFrame sAerodentOam_83DABA0[];

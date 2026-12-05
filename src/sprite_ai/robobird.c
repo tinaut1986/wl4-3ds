@@ -13,9 +13,9 @@ extern const struct AnimationFrame sRobobirdFastAttackOam[];
 
 void InitRobobird(void)
 {
-    register struct PrimarySpriteData* sprite asm("r12");
+    register struct PrimarySpriteData* sprite PIN("r12");
     struct PrimarySpriteData* finalSprite;
-    register u8* p asm("r0");
+    register u8* p PIN("r0");
     u8* q;
     u8 zero;
     u8 thirtyTwo;
@@ -40,10 +40,10 @@ void InitRobobird(void)
     q += 2;
     *(volatile u8 *)q = 28;
     {
-        register const struct AnimationFrame* oam asm("r0");
+        register const struct AnimationFrame* oam PIN("r0");
         oam = sRobobirdIdleOam;
         finalSprite = sprite;
-        finalSprite->pOamData = oam;
+        GP_SET(finalSprite->pOamData, oam);
     }
     finalSprite->currentAnimationFrame = zero;
     finalSprite->animationTimer = zero;
@@ -79,7 +79,7 @@ void StartRobobirdAttack(void)
     struct PrimarySpriteData* sprite;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sRobobirdAttackStartupOam;
+    GP_SET(sprite->pOamData, sRobobirdAttackStartupOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->pose = SPOSE_6F;
@@ -91,9 +91,9 @@ void RobobirdAttackDelay(void)
 {
     struct PrimarySpriteData* sprite;
     u8* timerPointer;
-    register u8 oldTimer asm("r0");
-    register u8 nextTimer asm("r2");
-    register u32 shiftedTimer asm("r0");
+    register u8 oldTimer PIN("r0");
+    register u8 nextTimer PIN("r2");
+    register u32 shiftedTimer PIN("r0");
     s32 timer;
 
     sprite = &gCurrentSprite;
@@ -106,7 +106,7 @@ void RobobirdAttackDelay(void)
     if (timer != 0) {
         u16 compareTimer;
         compareTimer = timer;
-        asm("" : "+r"(compareTimer));
+        ASM_BARRIER(: "+r"(compareTimer));
         if (compareTimer == 9) {
             u8* extent;
             if (sprite->status & SPRITE_STATUS_FACING_RIGHT) {
@@ -118,7 +118,7 @@ void RobobirdAttackDelay(void)
             }
         }
     } else {
-        sprite->pOamData = sRobobirdAttackOam;
+        GP_SET(sprite->pOamData, sRobobirdAttackOam);
         sprite->currentAnimationFrame = timer;
         sprite->animationTimer = timer;
         sprite->pose = SPOSE_71;
@@ -142,7 +142,7 @@ void StartRobobirdStunned(void)
     struct PrimarySpriteData* sprite;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sRobobirdFastAttackOam;
+    GP_SET(sprite->pOamData, sRobobirdFastAttackOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->pose = SPOSE_28;
@@ -167,7 +167,7 @@ void SetRobobirdDefeated(void)
     u8 zero2;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sRobobirdFallingOam;
+    GP_SET(sprite->pOamData, sRobobirdFallingOam);
     zero1 = 0;
     sprite->currentAnimationFrame = zero1;
     zero2 = 0;
@@ -180,7 +180,7 @@ void SetRobobirdDefeated(void)
     sprite->health = zero2;
     sprite->drawPriority = zero2;
     {
-        register u16 status asm("r1");
+        register u16 status PIN("r1");
         u16 masked;
         status = sprite->status;
         masked = status & ~SPRITE_STATUS_CAN_HIT_OTHER_SPRITES;

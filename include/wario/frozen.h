@@ -3,21 +3,21 @@
 
 #include "types.h"
 
-struct FrozenAnimationFrame {
-    const u16* oam;
+struct AGB_ALIGN FrozenAnimationFrame {
+    GBA_PTR(const u16*) oam;
     u32 unk4;
     u8 time;
 };
 
-struct FrozenGraphicsFrame {
-    const u8* data;
-    const u16* oam;
+struct AGB_ALIGN FrozenGraphicsFrame {
+    GBA_PTR(const u8*) data;
+    GBA_PTR(const u16*) oam;
     u32 unk8;
 };
 
 extern const struct FrozenAnimationFrame sFrozenTransformAnimation[];
 extern const struct FrozenAnimationFrame sFrozenBonkAnimation[];
-extern const struct FrozenGraphicsFrame* sFrozenGraphicsTable[];
+extern GBA_PTR(const struct FrozenGraphicsFrame*) sFrozenGraphicsTable[];
 extern const u8 sFrozenPoseData[];
 extern const u8 sFrozenPalette[];
 

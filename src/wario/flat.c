@@ -25,7 +25,7 @@ extern void func_8016614(u8 value);
 
 u8 UpdateFlatWario(void)
 {
-    return sFlatWarioPoseTable[gWarioData.pose]();
+    return GF(sFlatWarioPoseTable[gWarioData.pose])();
 }
 
 u8 FlatWarioTransforming(void)
@@ -112,8 +112,8 @@ u8 FlatWarioWalking(void)
 
 u8 FlatWarioFloating(void)
 {
-    register struct WarioData* temp asm("r2");
-    register struct WarioData* wario asm("r4");
+    register struct WarioData* temp PIN("r2");
+    register struct WarioData* wario PIN("r4");
     int counter;
     struct WarioData* current;
     u8 value;
@@ -121,6 +121,8 @@ u8 FlatWarioFloating(void)
     u16 direction;
     s32 directionTest;
     u16 heldButtons;
+    const struct WarioAnimationFrame* animation;
+    register int frame PIN("r1");
 
     temp = &gWarioData;
     direction = temp->horizontalDirection;
@@ -140,32 +142,23 @@ u8 FlatWarioFloating(void)
     current->yPosition += yTable[value >> 2];
 
     if (value <= 0x2E) {
-        const struct WarioAnimationFrame* animation;
-        int nextCounter;
-        register int frame asm("r1");
-
-        nextCounter = counter + 1;
-        current->unk_0A = nextCounter;
+        current->unk_0A = counter + 1;
         animation = sFlatWarioFloatingAnimation;
         frame = current->unk_1F;
         if (current->unk_1E < animation[frame].time) {
             goto returnFF;
         }
-        {
-            u8 frameTime;
-
-            temp = current;
-            temp->unk_1E = 0;
-            temp->unk_1F++;
-            frame = temp->unk_1F;
-            frameTime = animation[frame].time;
-            /* agbcc otherwise swaps the two equivalent branch targets around its literal pool. */
-            asm volatile(
-                "cmp %0, #0\n"
-                "bne .LflatReturnFF"
-                :
-                : "r"(frameTime), "X"(&&returnFF)
-                : "cc");
+        temp = current;
+        temp->unk_1E = 0;
+        temp->unk_1F++;
+        frame = temp->unk_1F;
+        if (counter) {
+            if (animation[frame].time != 0)
+                goto returnFF;
+            goto decrementFrame;
+        } else {
+            if (animation[frame].time != 0)
+                goto returnFF;
             goto decrementFrame;
         }
     }
@@ -183,21 +176,18 @@ u8 FlatWarioFloating(void)
 
 decrementFrame:
     {
-        register int finalFrame asm("r1");
-        register int decrementedFrame asm("r0");
-
-        decrementedFrame = finalFrame - 1;
-        temp->unk_1F = decrementedFrame;
+        register int dec PIN("r0");
+        dec = frame - 1;
+        temp->unk_1F = dec;
     }
 returnFF:
-    asm volatile(".LflatReturnFF:");
     return 0xFF;
 }
 
 u8 FlatWarioJumping(void)
 {
-    register u16 heldButtons asm("r2");
-    register u16 direction asm("r1");
+    register u16 heldButtons PIN("r2");
+    register u16 direction PIN("r1");
     u16 heldDirection;
 
     if (gWarioData.yVelocity <= 0) {
@@ -268,12 +258,12 @@ void SetFlatWarioPose(u8 value)
 
 void UpdateFlatWarioMovement(void)
 {
-    register struct WarioCollisionData* collision asm("r3");
-    register const u8* properties asm("r2");
+    register struct WarioCollisionData* collision PIN("r3");
+    register const u8* properties PIN("r2");
     struct WarioData* wario;
     u16 movement;
     const u8* entry;
-    register s16 yVelocity asm("r1");
+    register s16 yVelocity PIN("r1");
     int velocity;
     int offset;
 
@@ -319,7 +309,7 @@ void UpdateFlatWarioMovement(void)
         s32 movementR2;
 
         /* This empty constraint emits no instructions; it prevents agbcc from reusing r0 before the final add. */
-        asm("" : "=r"(movementR2) : "0"(movement));
+        ASM_BARRIER(: "=r"(movementR2) : "0"(movement));
         gWarioData.xPosition += movementR2;
     }
 }
@@ -327,8 +317,8 @@ void UpdateFlatWarioMovement(void)
 void ProcessFlatWarioCollision(void)
 {
     struct WarioCollisionData* collision;
-    register const u8* properties asm("r2");
-    register struct WarioData* wario asm("r3");
+    register const u8* properties PIN("r2");
+    register struct WarioData* wario PIN("r3");
     u8 result;
     const u8* entry;
     int collisionResult;
@@ -416,14 +406,14 @@ void LoadFlatWarioGraphics(u8 value)
     const u8* graphics;
 
     UpdateWarioPositionHistory();
-    frame = sFlatWarioAnimationTable[gWarioData.pose][value];
+    frame = GP(sFlatWarioAnimationTable[gWarioData.pose][value]);
     frame += gWarioData.unk_1F;
-    graphics = (const u8*)frame->objData;
+    graphics = (const u8*)GP(frame->objData);
     gWarioData.objData1Size = *graphics++ << 5;
     gWarioData.objData2Size = *graphics++ << 5;
-    gWarioData.pObjData1 = (u8*)graphics;
-    gWarioData.pObjData2 = (u8*)(graphics + gWarioData.objData1Size);
-    gWarioData.pOamData = frame->oamData;
+    GP_SET(gWarioData.pObjData1, (u8*)graphics);
+    GP_SET(gWarioData.pObjData2, (u8*)(graphics + gWarioData.objData1Size));
+    GP_SET(gWarioData.pOamData, GP(frame->oamData));
     gWarioPaletteSize = 0x20;
     CopyWarioPalette(sUnk_82DE918, 0, 0x10);
 }
@@ -435,9 +425,9 @@ void ApplyFlatWarioMusicEffects(void)
     u16 tracks;
 
     if (gWarioMusicState != 14) {
-        player0 = gMPlayTable[0].info;
+        player0 = GP(gMPlayTable[0].info);
         m4aMPlayTempoControl(player0, 200);
-        player1 = gMPlayTable[1].info;
+        player1 = GP(gMPlayTable[1].info);
         m4aMPlayTempoControl(player1, 200);
         tracks = 0xFFFF;
         m4aMPlayPitchControl(player0, tracks, 0x100);

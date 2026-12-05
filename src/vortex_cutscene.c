@@ -38,7 +38,7 @@ extern const u8 sUnk_868A01C[];
 extern const u16 sStageEjectionWarioOam[];
 extern const u16 sUnk_863D9EC[];
 extern const u16 sUnk_863D9F4[];
-extern const u16* const sUnk_863A47C[];
+extern GBA_PTR(const u16*) const sUnk_863A47C[];
 extern const struct AnimationFrame sUnk_863DB7C[];
 extern const struct AnimationFrame sUnk_863DBE4[];
 extern const struct AnimationFrame sUnk_863DCB4[];
@@ -184,7 +184,7 @@ void InitializeVortexCutsceneFromPortal(void)
 
 void InitializeVortexCutsceneFromPassage(void)
 {
-    struct VortexSpriteStateCopy {
+    struct AGB_ALIGN VortexSpriteStateCopy {
         u32 words[5];
     };
     u32 control;
@@ -303,11 +303,11 @@ void InitializeVortexCutsceneFromPassage(void)
     *((vu16*)(0x4000000 + 0x8)) = 0x1808;
     *((vu16*)(0x4000000 + 0xa)) = 0x1A09;
     {
-        register u16 firstZero asm("r1");
+        register u16 firstZero PIN("r1");
         u16 spriteZero;
         firstZero = 0;
         /* Keep the first zero live in r1 until the sprite-state zero is introduced in r2. */
-        asm("" : : "r"(firstZero));
+        ASM_BARRIER(: : "r"(firstZero));
         gUnk_3003D6C = firstZero;
         gUnk_3003D70 = firstZero;
         gUnk_3003D6E = firstZero;
@@ -584,8 +584,8 @@ void RenderVortexCutsceneOam(void)
        This routine only ever selects one of the first few affine matrices, so
        it writes the 3-bit index the hardware reads for that, leaving the two
        flip bits alone. */
-    typedef union {
-        struct {
+    typedef union AGB_ALIGN {
+        struct AGB_ALIGN {
             u32 y : 8;
             u32 affineMode : 2;
             u32 objMode : 2;
@@ -607,7 +607,7 @@ void RenderVortexCutsceneOam(void)
             u16 sign : 1;
         } split;
 
-        struct {
+        struct AGB_ALIGN {
             u16 attr0;
             u16 attr1;
             u16 attr2;
@@ -718,7 +718,7 @@ void RenderVortexCutsceneOam(void)
 
     if ((gSubGameMode == 18) && (gStageEntrySequenceStep > 1)) {
         if ((gStageEntrySequenceStep == 3) && (gStageResultsAnimationFinished == 0)) {
-            src = sUnk_863A47C[gStageResultsTreasure.state];
+            src = GP(sUnk_863A47C[gStageResultsTreasure.state]);
             nextSlot += *(src++);
             pbPtr = &affine[1];
             pcPtr = &affine[2];
@@ -768,7 +768,7 @@ void RenderVortexCutsceneOam(void)
                 }
             }
 
-            src = sUnk_863DB7C[gStageResultsTreasureIcons[0].y].oam;
+            src = GP(sUnk_863DB7C[gStageResultsTreasureIcons[0].y].oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);
@@ -787,7 +787,7 @@ void RenderVortexCutsceneOam(void)
 
         for (i = 0; i <= 3; i++) {
             if (gStageResultsTreasureIcons[i].state != 0) {
-                src = sUnk_863A47C[i];
+                src = GP(sUnk_863A47C[i]);
                 nextSlot += *(src++);
                 for (; currentSlot < nextSlot; currentSlot++) {
                     attr = *(src++);
@@ -815,7 +815,7 @@ void RenderVortexCutsceneOam(void)
                 }
             }
 
-            src = sUnk_863DBE4[gStageResultsTreasureIcons[4].y].oam;
+            src = GP(sUnk_863DBE4[gStageResultsTreasureIcons[4].y].oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);
@@ -834,11 +834,11 @@ void RenderVortexCutsceneOam(void)
 
         if ((gStageEntrySequenceStep > 4) && (gStageResultsScoreRank != 0)) {
             if (gStageResultsScoreRank == 1) {
-                src = sUnk_863DCCC->oam;
+                src = GP(sUnk_863DCCC->oam);
             } else if (gStageResultsScoreRank == 2) {
-                src = sUnk_863DCDC->oam;
+                src = GP(sUnk_863DCDC->oam);
             } else {
-                src = sUnk_863DCEC->oam;
+                src = GP(sUnk_863DCEC->oam);
             }
             nextSlot += *(src++);
             if (nextSlot > 128) {
@@ -870,7 +870,7 @@ void RenderVortexCutsceneOam(void)
                 }
             }
 
-            src = sUnk_863DCB4[gStageResultsNewHighScoreIcon.y].oam;
+            src = GP(sUnk_863DCB4[gStageResultsNewHighScoreIcon.y].oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);

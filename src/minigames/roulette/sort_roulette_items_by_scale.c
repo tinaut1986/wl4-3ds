@@ -9,34 +9,34 @@ void SortRouletteItemsByScale(void)
     struct RouletteItem *swappedItem;
 
     {
-        struct RouletteItem **base;
+        GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) base;
         struct RouletteItem *itemPtr;
-        struct RouletteItem **refPtr;
+        GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) refPtr;
         base = gRouletteItemDrawOrder;
         itemPtr = gRouletteItems;
         /* Keep the data relocation unmodified; the target adds 24 at runtime. */
-        asm volatile("" : "+r"(itemPtr));
+        ASM_BARRIER_VOLATILE(: "+r"(itemPtr));
         itemPtr += 2;
         refPtr = base;
         refPtr += 2;
         do {
-            *refPtr = itemPtr;
+            GP_SET(*refPtr, itemPtr);
             itemPtr--;
             refPtr--;
         } while ((int)refPtr >= (int)base);
     }
 
     for (i = 0; i <= 1; i++) {
-        selectedScale = gRouletteItemDrawOrder[i]->scale;
+        selectedScale = GP(gRouletteItemDrawOrder[i])->scale;
         selected = i;
         for (j = i + 1; j <= 2; j++) {
-            if (gRouletteItemDrawOrder[j]->scale > selectedScale) {
-                selectedScale = gRouletteItemDrawOrder[j]->scale;
+            if (GP(gRouletteItemDrawOrder[j])->scale > selectedScale) {
+                selectedScale = GP(gRouletteItemDrawOrder[j])->scale;
                 selected = j;
             }
         }
-        swappedItem = gRouletteItemDrawOrder[i];
-        gRouletteItemDrawOrder[i] = gRouletteItemDrawOrder[selected];
-        gRouletteItemDrawOrder[selected] = swappedItem;
+        swappedItem = GP(gRouletteItemDrawOrder[i]);
+        GP_SET(gRouletteItemDrawOrder[i], GP(gRouletteItemDrawOrder[selected]));
+        GP_SET(gRouletteItemDrawOrder[selected], swappedItem);
     }
 }

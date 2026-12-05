@@ -7,13 +7,14 @@
 #include "sound.h"
 #include "voice_set.h"
 #include "wario.h"
+#include "wario/normal.h"
 #include "wario/swimming.h"
 #include "wario/fat.h"
 #include "wario_palette.h"
 
 u8 UpdateFatWario(void)
 {
-    return sFatWarioPoseTable[gWarioData.pose]();
+    return GF(sFatWarioPoseTable[gWarioData.pose])();
 }
 
 u8 FatWarioTransforming(void)
@@ -63,9 +64,9 @@ u8 FatWarioWalking(void)
 
     {
         struct WarioData *address;
-        register u16 timer asm("r2");
+        register u16 timer PIN("r2");
         u32 limit;
-        register u16 nextTimer asm("r0");
+        register u16 nextTimer PIN("r0");
 
         address = &gWarioData;
         timer = address->unk_0C;
@@ -104,7 +105,7 @@ u8 FatWarioWalking(void)
             test ^= direction;
             test &= held;
             test <<= 16;
-            asm("" : "+r"(test));
+            ASM_BARRIER(: "+r"(test));
             if (test != 0) {
                 return 2;
             }
@@ -113,7 +114,7 @@ u8 FatWarioWalking(void)
     }
 
     {
-        register struct WarioData *animWario asm("r2");
+        register struct WarioData *animWario PIN("r2");
         unsigned int frame;
 
         animWario = wario;
@@ -152,7 +153,7 @@ u8 FatWarioFalling(void)
 {
     const u16 *buttons;
     struct WarioData *wario;
-    register u16 active asm("r3");
+    register u16 active PIN("r3");
     u16 held;
     u16 direction;
 
@@ -160,7 +161,7 @@ u8 FatWarioFalling(void)
     wario = &gWarioData;
     held = *buttons;
     direction = wario->horizontalDirection;
-    asm("" : "=r"(active) : "0"(held));
+    ASM_BARRIER(: "=r"(active) : "0"(held));
     active &= direction;
     if (active != 0) {
         s32 right;
@@ -177,7 +178,7 @@ u8 FatWarioFalling(void)
         test = direction;
         test &= held;
         test <<= 16;
-        asm("" : "+r"(test));
+        ASM_BARRIER(: "+r"(test));
         if (test != 0) {
             wario->horizontalDirection = direction;
         }
@@ -487,12 +488,12 @@ void UpdateFatWarioMotion(void)
         xVelocity <<= 16;
         xVelocity >>= 16;
         {
-            register u32 delta asm("r2");
+            register u32 delta PIN("r2");
             struct WarioData *positionWario;
             u16 xPosition;
 
             delta = xVelocity;
-            asm("" : "+r"(delta));
+            ASM_BARRIER(: "+r"(delta));
             positionWario = &gWarioData;
             xPosition = positionWario->xPosition;
             xPosition += delta;
@@ -613,16 +614,16 @@ void LoadFatWarioGraphics(int variant)
     graphicsVariant = (u8)variant;
     UpdateWarioPositionHistory();
 
-    frame = sFatWarioGraphicsTable[gWarioData.pose][graphicsVariant];
+    frame = GP(sFatWarioGraphicsTable[gWarioData.pose][graphicsVariant]);
     frame += gWarioData.unk_1F;
-    gfx = frame->gfx;
+    gfx = GP(frame->gfx);
     gWarioData.objData1Size = gfx[0] << 5;
     gfx++;
     gWarioData.objData2Size = gfx[0] << 5;
     gfx++;
-    gWarioData.pObjData1 = (u8 *)gfx;
-    gWarioData.pObjData2 = (u8 *)gfx + gWarioData.objData1Size;
-    gWarioData.pOamData = frame->oam;
+    GP_SET(gWarioData.pObjData1, (u8 *)gfx);
+    GP_SET(gWarioData.pObjData2, (u8 *)gfx + gWarioData.objData1Size);
+    GP_SET(gWarioData.pOamData, GP(frame->oam));
     gWarioPaletteSize = 0x20;
     CopyWarioPalette(sWarioDefaultObjPalette, 0, 0x10);
 }
@@ -637,9 +638,9 @@ void UpdateFatWarioMusic(void)
 
     if (gWarioMusicState != 7) {
         table = gMPlayTable;
-        player0 = table[0].info;
+        player0 = GP(table[0].info);
         m4aMPlayTempoControl(player0, 150);
-        player1 = table[1].info;
+        player1 = GP(table[1].info);
         { struct MusicPlayerInfo *a0; int a1; a0=player1; a1=150; m4aMPlayTempoControl(a0,a1); }
         tracks = 0xFFFF;
         pitch = -500;

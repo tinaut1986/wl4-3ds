@@ -3,19 +3,19 @@
 
 #include "global_data.h"
 
-struct PauseScreenState {
+struct AGB_ALIGN PauseScreenState {
     u16 animationTimer;
     u16 animationFrame;
     u8 selection;
     u8 confirmedSelection;
 };
 
-typedef struct PauseAnimationState {
+typedef struct AGB_ALIGN PauseAnimationState {
     u16 animationTimer;
     u16 animationFrame;
 } PauseAnimationState;
 
-extern const struct AnimationFrame* gPauseScreenAnimation;
+extern GBA_PTR(const struct AnimationFrame*) gPauseScreenAnimation;
 extern struct PauseScreenState gPauseScreenState;
 extern PauseAnimationState gPauseJewelAnimationStates[4];
 extern PauseAnimationState gPauseCdAnimationState;

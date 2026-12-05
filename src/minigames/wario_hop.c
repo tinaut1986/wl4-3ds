@@ -62,8 +62,8 @@ extern const s32 sUnk_870CDE4[];
 extern const u32 sUnk_870CDF4[];
 extern const u32 sUnk_870CE04[];
 extern const u32 sUnk_870CDA8[];
-extern const struct AnimationFrame *const sUnk_870CE14[];
-extern const struct AnimationFrame *const sUnk_870CE24[];
+extern GBA_PTR(const struct AnimationFrame *) const sUnk_870CE14[];
+extern GBA_PTR(const struct AnimationFrame *) const sUnk_870CE24[];
 extern const s32 sUnk_870CE40[];
 extern const s32 sUnk_870CE5C[];
 extern const u32 sUnk_870CE78[];
@@ -72,8 +72,8 @@ extern const struct AnimationFrame sWarioHopMedalHighlightOam[];
 extern const struct AnimationFrame sWarioHopPlayerOam[];
 extern const struct AnimationFrame sWarioHopBonusEffectOam[];
 extern const struct AnimationFrame sWarioHopMedalEffectOam[];
-extern const u16 *sUnk_870D880;
-extern const u16 *sUnk_870D890;
+extern GBA_PTR(const u16 *) sUnk_870D880;
+extern GBA_PTR(const u16 *) sUnk_870D890;
 extern const u8 sUnk_870CC18[];
 extern const u8 sUnk_870CCE0[];
 extern const u16 sUnk_870CA28[][62];
@@ -145,17 +145,16 @@ void WarioHopInit(void)
 {
     const void *dmaSrc1;
     const void *dmaSrc2;
-    register const void *dmaSrc4 asm("r12");
-    register const void *dmaSrc5 asm("r9");
-    /* Keep the long-lived BG0 scroll pointer in sl; this lets the later BG zero stores stay pure C. */
-    register u16 *scrollA asm("r10");
-    register u8 *speedBase asm("r8");
-    register struct WarioHopObjState *playerBase asm("r6");
+    register const void *dmaSrc4 PIN("r12");
+    register const void *dmaSrc5 PIN("r9");
+
+    register u16 *scrollA PIN("r10");
+    register u8 *speedBase PIN("r8");
+    register struct WarioHopObjState *playerBase PIN("r6");
     u16 *scrollPtr;
-    u32 i;
     u32 randomBit;
-    register s32 zero asm("r4");
-    register u8 persistentByteZero asm("r5");
+    register s32 zero PIN("r4");
+    register u8 persistentByteZero PIN("r5");
 
     randomBit = MinigameRandom() & 1;
     if (randomBit == 0) {
@@ -181,10 +180,10 @@ void WarioHopInit(void)
         tmpSrc4 = sUnk_871A4F8;
         dmaSrc4 = tmpSrc4;
         playerBase = (struct WarioHopObjState *)sUnk_871ACF8;
-        asm("" : "+r"(playerBase));
+
         dmaSrc5 = playerBase;
         {
-            register u16 *tmpScrollA asm("r7") = gWarioHopBg0Scroll;
+            u16 *tmpScrollA = gWarioHopBg0Scroll;
             scrollA = tmpScrollA;
         }
         tmpSpeedBase = &gWarioHopJumpDuration;
@@ -202,7 +201,7 @@ void WarioHopInit(void)
     DmaWait(3);
     {
         vu32 *dmaRegs;
-        register const void *tmpDmaSrc3 asm("r7");
+        register const void *tmpDmaSrc3 PIN("r3");
 
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         tmpDmaSrc3 = sUnk_87124F8;
@@ -226,7 +225,7 @@ void WarioHopInit(void)
     DmaWait(3);
     {
         vu32 *dmaRegs;
-        register const void *src asm("r2");
+        register const void *src PIN("r2");
 
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         src = dmaSrc5;
@@ -238,7 +237,7 @@ void WarioHopInit(void)
     DmaWait(3);
     {
         vu32 *dmaRegs;
-        register const void *tmpDmaSrc asm("r3");
+        register const void *tmpDmaSrc PIN("r3");
 
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         tmpDmaSrc = sUnk_871BCF8;
@@ -250,12 +249,12 @@ void WarioHopInit(void)
     DmaWait(3);
     {
         register vu32 *dmaRegs;
-        register const void *tmpDmaSrc asm("r4");
-        register s32 bg0Control asm("r5");
-        register s32 bg1Control asm("r7");
-        register s32 bg2Control asm("r2");
-        register s32 bg3Control asm("r3");
-        register s32 storeValue asm("r0");
+        register const void *tmpDmaSrc PIN("r4");
+        register s32 bg0Control PIN("r5");
+        s32 bg1Control;
+        register s32 bg2Control PIN("r2");
+        register s32 bg3Control PIN("r3");
+        register s32 storeValue PIN("r0");
 
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         tmpDmaSrc = (const void *)0x0871CCF8;
@@ -266,7 +265,7 @@ void WarioHopInit(void)
 
         dmaRegs = (vu32 *)((u8 *)dmaRegs - 0xCC);
         bg0Control = 0x1801;
-        asm("" : : "r"(bg0Control));
+
         storeValue = bg0Control;
         *(vu16 *)dmaRegs = storeValue;
         dmaRegs = (vu32 *)((u8 *)dmaRegs + 2);
@@ -275,41 +274,34 @@ void WarioHopInit(void)
         *(vu16 *)dmaRegs = storeValue;
         dmaRegs = (vu32 *)((u8 *)dmaRegs + 2);
         bg2Control = 0x5C03;
-        asm("" : : "r"(bg2Control));
+
         storeValue = bg2Control;
         *(vu16 *)dmaRegs = storeValue;
         dmaRegs = (vu32 *)((u8 *)dmaRegs + 2);
         bg3Control = 0x1E00;
-        asm("" : : "r"(bg3Control));
+
         storeValue = bg3Control;
         *(vu16 *)dmaRegs = storeValue;
     }
 
-    /*
-     * The original keeps two equivalent zero values: byte zero in r5 and
-     * halfword zero in r4. Pure C merges them; binding the byte zero to r5
-     * makes agbcc spill it to the stack and changes the prologue. Preserve the
-     * compiler's live ranges and rewrite only the generated destination here.
-     */
-    asm(".macro mov args:vararg\n\t.purgem mov\n\tmov r5, #0\n\t.endm");
-    i = 0;
+    persistentByteZero = 0;
     zero = 0;
-    /*
-     * A pure-C pointer assignment selects r5 because the compiler cannot see
-     * the hidden byte zero already occupying it. An explicit r7 C binding was
-     * also tested, but it changes allocation before the DMA blocks. Rewrite
-     * only this move and the affected zero stores.
-     */
-    asm(".macro mov args:vararg\n\t.purgem mov\n\tmov r7, sl\n\t.endm");
+
     scrollPtr = scrollA;
-    asm(".macro strh args:vararg\n\t.purgem strh\n\tstrh r4, [r7]\n\t.endm");
+
     scrollPtr[0] = zero;
-    asm(".macro strh args:vararg\n\t.purgem strh\n\tstrh r4, [r7, #2]\n\t.endm");
+
     scrollPtr[1] = zero;
-    *(volatile u16 *)&gWarioHopBg1Scroll[0] = zero;
-    *(volatile u16 *)&gWarioHopBg1Scroll[1] = zero;
-    *(volatile u16 *)&gWarioHopBg2Scroll[0] = zero;
-    *(volatile u16 *)&gWarioHopBg2Scroll[1] = zero;
+    {
+        register vu16 *bg1Scroll PIN("r0") = (vu16 *)gWarioHopBg1Scroll;
+        register vu16 *bg2Scroll PIN("r1");
+
+        bg1Scroll[0] = zero;
+        bg1Scroll[1] = zero;
+        bg2Scroll = (vu16 *)gWarioHopBg2Scroll;
+        bg2Scroll[0] = zero;
+        bg2Scroll[1] = zero;
+    }
 
     *(vu16 *)0x04000012 = zero;
     *(vu16 *)0x04000010 = zero;
@@ -323,67 +315,69 @@ void WarioHopInit(void)
     {
         s32 speed;
         s32 selectedSpeed;
-        register u8 *speedPtr asm("r7");
+        u8 *speedPtr;
 
-        selectedSpeed = sUnk_870CE04[gWarioHopSpeedLevel];
+        {
+            register const u32 *speedTable PIN("r3") = sUnk_870CE04;
+            selectedSpeed = speedTable[gWarioHopSpeedLevel];
+        }
         speedPtr = speedBase;
-        asm("strb %1, [%0]" : : "r"(speedPtr), "r"(selectedSpeed) : "memory");
-        /* Force the single direct byte load selected by the original compiler schedule. */
-        asm("ldrb r0, [r7]" : "=r"(speed) : : "memory");
-        gWarioHopJumpAcceleration = 0x2800 / (speed * speed);
+        *speedPtr = selectedSpeed;
+        speed = *speedPtr;
+
+        {
+            s32 accelValue;
+            register u8 *accelOut PIN("r1");
+
+            accelValue = 0x2800 / (speed * speed);
+            accelOut = &gWarioHopJumpAcceleration;
+            *accelOut = accelValue;
+        }
         {
             s32 speed2;
             s32 accel;
-            /* The original reloads the duration directly into r1. */
-            asm("ldrb r1, [r7]" : "=r"(speed2) : : "memory");
-            accel = gWarioHopJumpAcceleration;
-            gWarioHopJumpStartVelocity = (accel * speed2) >> 1;
+            register u8 *accelIn PIN("r2");
+
+            speed2 = *speedPtr;
+            accelIn = &gWarioHopJumpAcceleration;
+            accel = *accelIn;
+            {
+                register u8 *velocityOut PIN("r3") = &gWarioHopJumpStartVelocity;
+                *velocityOut = (accel * speed2) >> 1;
+            }
         }
     }
-    asm("" : : "r"(scrollPtr), "r"(zero));
 
-    /*
-     * Pure C materializes the player X coordinate in r5. Binding it to r7
-     * changes the complete function's register graph and introduces spills;
-     * rewrite only the three instructions that establish r7/r8.
-     */
-    asm(".macro mov dst:req, src:vararg\n\t.ifc \\dst,r5\n\tmovs r7, #160\n\t.else\n\t.purgem mov\n\t.hword 0x46b8\n\t.endif\n\t.endm\n\t.macro lsl args:vararg\n\t.purgem lsl\n\tlsl r7, r7, #4\n\t.endm");
     playerBase->x = 0xA00;
     playerBase->y = 0x8C0;
-    /* Volatile halfword lvalues preserve the original direct r4 zero stores without asm rewrites. */
+
     *(volatile u16 *)&playerBase->unkC = zero;
     *(volatile u16 *)&playerBase->yOffset = zero;
     playerBase->scale = 0x100;
     *(volatile u16 *)&playerBase->angle = zero;
     *(volatile u16 *)&playerBase->animTimer = zero;
     *(volatile u16 *)&playerBase->animFrame = zero;
-    /*
-     * Pure structure assignment selects {r1, r3, r5}; fixed-register C forms
-     * alter the stack frame and literal pool. Keep the assignment in C and
-     * rewrite only its 16-byte destructive copy schedule to {r3, r6, r7}.
-     */
-    asm(".macro ldr dst:req, rest:vararg\n\t.purgem ldr\n\tldr r1, \\rest\n\tadd r0, r6, #0\n\t.macro ldr dst2:req, rest2:vararg\n\t.purgem ldr\n\tldr r0, [r0]\n\t.endm\n\t.endm\n\t.macro ldmia args:vararg\n\t.purgem ldmia\n\tldmia r0!, {r3, r6, r7}\n\t.endm\n\t.macro stmia args:vararg\n\t.purgem stmia\n\tstmia r1!, {r3, r6, r7}\n\t.endm\n\t.macro str args:vararg\n\t.purgem str\n\tstr r0, [r1]\n\t.endm");
-    gWarioHopPlayerShadow = *playerBase;
 
-    gWarioHopRollingObject[0] = 0xA00;
-    gWarioHopRollingObject[1] = 0x8C0;
-    ((u16 *)gWarioHopRollingObject)[3] = zero;
-    ((u16 *)gWarioHopRollingObject)[4] = zero;
+    {
+        register struct WarioHopObjState *shadow PIN("r1") = &gWarioHopPlayerShadow;
+        *shadow = *playerBase;
+    }
+
+    {
+        register u16 *rolling PIN("r0") = (u16 *)gWarioHopRollingObject;
+        rolling[0] = 0xA00;
+        rolling[1] = 0x8C0;
+        rolling[3] = zero;
+        rolling[4] = zero;
+    }
 
     {
         u8 *subStatePtr;
         u16 *scorePtr;
-        register u8 *highScorePtr asm("r6");
+        register u8 *highScorePtr PIN("r6");
 
-        /*
-         * The original assembler macro establishes byte zero in r5 while
-         * agbcc keeps the halfword zero in r4.  The three natural C stores
-         * below use a register-bound value from that existing assembler
-         * boundary.  No store instructions are handwritten here.
-         */
         subStatePtr = &gMinigameState;
-        /* Read the byte zero established in r5 by the existing assembler macro. */
-        asm("" : "=r"(persistentByteZero));
+
         *subStatePtr = persistentByteZero;
         scorePtr = &gMinigameScore;
         *scorePtr = zero;
@@ -394,7 +388,7 @@ void WarioHopInit(void)
     {
         u8 *medalTimerPtr;
         medalTimerPtr = &gWarioHopMedalRewardTimer;
-        /* Same persistent r5 byte zero as above. */
+
         *medalTimerPtr = persistentByteZero;
     }
     InitMinigameScoreDisplay();
@@ -403,7 +397,7 @@ void WarioHopInit(void)
 
     {
         u32 loopZero;
-        register s32 j asm("r1");
+        register s32 j PIN("r1");
         u32 one;
         register struct WarioHopSmallState *item;
         loopZero = 0;
@@ -411,7 +405,7 @@ void WarioHopInit(void)
         item = gWarioHopObstacles;
         j = 6;
         do {
-            asm volatile("" : : "r"(item), "r"(i), "r"(loopZero), "r"(one), "r"(zero) : "memory");
+
             item->x = loopZero;
             item->type = zero;
             item->animTimer = loopZero;
@@ -448,22 +442,15 @@ void WarioHopInit(void)
 
     {
         struct WarioHopSmallState *bonusEffect;
-        register struct WarioHopSmallState *medalEffect asm("r1");
+        register struct WarioHopSmallState *medalEffect PIN("r1");
 
         bonusEffect = &gWarioHopBonusEffect;
         bonusEffect->animTimer = 0;
         bonusEffect->animFrame = 0;
         bonusEffect->type = 0;
         medalEffect = &gWarioHopMedalEffect;
-        /*
-         * Pure structure assignment chooses {r2,r4,r5} after the preceding
-         * compiler boundaries. The original uses {r2,r4,r7}; keep only this
-         * 12-byte copy as a two-instruction compiler boundary.
-         */
-        asm volatile(
-            "ldmia r0!, {r2, r4, r7}\n\t"
-            "stmia r1!, {r2, r4, r7}"
-            : "+r"(bonusEffect), "+r"(medalEffect) : : "r2", "r4", "r7", "memory");
+        *medalEffect = *bonusEffect;
+
     }
 
     gWarioHopHitLock = 0;
@@ -587,7 +574,7 @@ s32 WarioHopUpdateJumpArc(void)
     u8 *baseSpeed;
     u8 *accel;
     s32 baseValue;
-    register s32 accelValue asm("r2");
+    register s32 accelValue PIN("r2");
     s32 frame;
     struct WarioHopObjState *second;
     s32 movement;
@@ -625,7 +612,7 @@ s32 WarioHopUpdateJumpArc(void)
         second->y -= movement;
     }
     frame = *(s16 *)((u8 *)first + 2);
-    asm("" : : "r"(accelValue));
+    ASM_BARRIER(: : "r"(accelValue));
     if (frame > 0x8C0) {
         first->y = 0x8C0;
     }
@@ -700,8 +687,8 @@ void WarioHopSpawnObstacleIfDue(void)
 void WarioHopAdvancePlayerAnimation(void)
 {
     struct WarioHopObjState *player;
-    register s32 temp asm("r0");
-    register u16 value asm("r1");
+    register s32 temp PIN("r0");
+    register u16 value PIN("r1");
 
     player = &gWarioHopPlayer;
     temp = 0x100;
@@ -717,17 +704,17 @@ void WarioHopAdvancePlayerAnimation(void)
 void WarioHopUpdateObstacles(void)
 {
     s32 offset;
-    register struct WarioHopSmallState *base asm("r3");
-    register s32 passLimit asm("r7");
-    register s32 farLimit asm("r6");
-    register s32 i asm("r5");
+    register struct WarioHopSmallState *base PIN("r3");
+    register s32 passLimit PIN("r7");
+    register s32 farLimit PIN("r6");
+    register s32 i PIN("r5");
 
     base = gWarioHopObstacles;
     passLimit = 0xA80;
-    asm("" : : "r"(base), "r"(passLimit));
+    ASM_BARRIER(: : "r"(base), "r"(passLimit));
     offset = 0;
     farLimit = 0x1180;
-    asm("" : : "r"(farLimit));
+    ASM_BARRIER(: : "r"(farLimit));
     i = 6;
     do {
         struct WarioHopSmallState *item;
@@ -761,35 +748,35 @@ void WarioHopUpdateObstacles(void)
 
 void WarioHopUpdateGameOverMusic(void)
 {
-    register struct MusicPlayerInfo *info asm("r4");
+    register struct MusicPlayerInfo *info PIN("r4");
     u16 song;
 
     song = gSongTable[sUnk_870CDB8[gWarioHopSpeedLevel]].ms;
     switch ((s16)gWarioHopGameOverTimer) {
         case 0:
-            info = gMPlayTable[song].info;
+            info = GP(gMPlayTable[song].info);
             m4aMPlayTempoControl(info, 280);
             m4aMPlayPitchControl(info, 0xFFFF, -100);
             m4aSongNumStart(0x23C);
             break;
         case 30:
-            info = gMPlayTable[song].info;
+            info = GP(gMPlayTable[song].info);
             m4aMPlayTempoControl(info, 220);
             m4aMPlayPitchControl(info, 0xFFFF, -200);
             break;
         case 60:
-            info = gMPlayTable[song].info;
+            info = GP(gMPlayTable[song].info);
             m4aMPlayTempoControl(info, 200);
             m4aMPlayPitchControl(info, 0xFFFF, -300);
             break;
         case 90:
-            info = gMPlayTable[song].info;
+            info = GP(gMPlayTable[song].info);
             m4aMPlayTempoControl(info, 160);
             m4aMPlayPitchControl(info, 0xFFFF, -400);
             m4aMPlayModDepthSet(info, 0xFFFF, 15);
             break;
         case 120:
-            info = gMPlayTable[song].info;
+            info = GP(gMPlayTable[song].info);
             m4aMPlayTempoControl(info, 130);
             m4aMPlayPitchControl(info, 0xFFFF, -500);
             m4aMPlayFadeOut(info, 3);
@@ -926,1109 +913,286 @@ void WarioHopUpdateMedalReward(void)
 
 void WarioHopDrawSprites(void)
 {
+    /* OamData merges attr1 bits 9..13 into one 5-bit matrixNum. The affine sprites
+       here only write the 3-bit affine index (as in DrawSoundRoomSprites). */
+    typedef union AGB_ALIGN {
+        struct AGB_ALIGN {
+            u32 y : 8;
+            u32 affineMode : 2;
+            u32 objMode : 2;
+            u32 mosaic : 1;
+            u32 bpp : 1;
+            u32 shape : 2;
+
+            u32 x : 9;
+            u32 affineIndex : 3;
+            u32 preserved : 2;
+            u32 size : 2;
+
+            u16 tileNum : 10;
+            u16 priority : 2;
+            u16 paletteNum : 4;
+
+            u16 fractional : 8;
+            u16 integer : 7;
+            u16 sign : 1;
+        } split;
+
+        struct AGB_ALIGN {
+            u16 attr0;
+            u16 attr1;
+            u16 attr2;
+            u16 affineParam;
+        } all;
+    } WarioHopOamData;
+
+    const struct AnimationFrame* animation;
+    const u16* src;
+    u16* raw;
+    u16 attr;
     s32 i;
     s32 total;
-    u16 *raw;
-    const u16 *frame;
-    struct WarioHopObjState *player;
-    struct WarioHopMidState *stateBase;
-    OamData *oam;
-    u32 oamOffset;
-    u32 count;
+    s32 j;
     u32 active;
-    s16 *affinePtr;
-    u32 stackPad;
-    u32 effectActive;
-    u8 *effectActivePtr;
-    s32 xMask;
-    s32 matrixMask;
-    s32 priorityMask;
-    /*
-     * These four scalars intentionally form contiguous stack storage. B/C/D
-     * are reached through affineBPtr/affineCPtr/affineDPtr rather than by name;
-     * replacing them with an array changes agbcc's stack layout and codegen.
-     */
-    s16 affineA;
-    s16 affineB UNUSED;
-    s16 affineC UNUSED;
-    s16 affineD UNUSED;
-    s16 *affineBPtr;
-    s16 *affineCPtr;
-    s16 *affineDPtr;
-    u16 affineDResult;
-    s32 affineDResult2;
+    s16 matrix[4];
+    s16* matrix1Ptr;
+    s16* matrix2Ptr;
+    s16* matrix3Ptr;
+    u16 matrixD;
+    s32 matrixD2;
 
-    asm("" : : "m"(stackPad));
     i = 0;
     total = gOamSlotsUsed;
-    oamOffset = total << 3;
-    oam = gOamBuffer;
-    raw = (u16 *)((u8 *)oam + oamOffset);
-    stateBase = &gMinigameCamera;
-    active = stateBase->active;
-    affinePtr = &affineA;
-    affinePtr++;
-    affineBPtr = affinePtr;
-    affinePtr++;
-    affineCPtr = affinePtr;
-    affinePtr++;
-    affineDPtr = affinePtr;
-
-#define DRAW_FRAME_COMMON(_frame, _x, _y, _attr0Set, _attr0Clear, _attr1Set, _attr1Clear, _attr2Set, _attr2Clear) \
-    do { \
-        frame = (_frame); \
-        count = *frame++; \
-        total += count; \
-        while (i < total) { \
-            OamData *oam; \
-            u16 attr0; \
-            u16 attr1; \
-            u16 attr2; \
-            oam = &gOamBuffer[i]; \
-            attr0 = *frame++; \
-            *raw++ = attr0; \
-            oam->split.y = attr0 + (_y); \
-            if ((_attr0Set) != 0 || (_attr0Clear) != 0) { \
-                oam->split.affineMode = (_attr0Set); \
-            } \
-            attr1 = *frame++; \
-            *raw++ = attr1; \
-            oam->split.x = attr1 + (_x); \
-            if ((_attr1Set) != 0 || (_attr1Clear) != 0) { \
-                oam->split.matrixNum = (_attr1Set) >> 1; \
-            } \
-            attr2 = *frame++; \
-            *raw++ = attr2; \
-            oam->split.priority = (_attr2Set) >> 2; \
-            raw++; \
-            i++; \
-        } \
-    } while (0)
+    raw = (u16*)&gOamBuffer[total];
+    active = gMinigameCamera.active;
+    matrix1Ptr = &matrix[1];
+    matrix2Ptr = matrix1Ptr + 1;
+    matrix3Ptr = matrix2Ptr + 1;
 
     if (active != 0) {
         if (active == 1) {
-            frame = sUnk_870D880;
+            src = GP(sUnk_870D880);
         }
         if (active == 2) {
-            frame = sUnk_870D890;
+            src = GP(sUnk_870D890);
         }
-        count = *frame;
-        total += count;
-        frame++;
-        if (i < total) {
-            struct WarioHopMidState *state;
-            s32 tempXMask;
-            s32 tempMatrixMask;
-            s32 tempPriorityMask;
-
-            state = stateBase;
-            tempXMask = 0xFFFFFE00;
-            xMask = tempXMask;
-            tempMatrixMask = -15;
-            matrixMask = tempMatrixMask;
-            tempPriorityMask = -13;
-            priorityMask = tempPriorityMask;
-            do {
-                s32 value;
-                s32 newX;
-                register u16 oldAttr asm("r2");
-                register s32 mergedAttr asm("r0");
-                s32 coord;
-                s32 finalValue;
-                register s32 attrHigh asm("r1");
-                u8 *oamBytes;
-
-                value = *frame++;
-                *raw++ = value;
-                coord = (u8)state->yOffset;
-                coord += value;
-                coord -= 16;
-                oam->split.y = coord;
-                oam->split.affineMode = 3;
-
-                value = *frame++;
-                *raw++ = value;
-                newX = value + (s16)state->xOffset;
-                newX -= 32;
-                newX &= 0x1FF;
-                oldAttr = oam->all.attr1;
-                mergedAttr = xMask;
-                mergedAttr &= oldAttr;
-                mergedAttr |= newX;
-                oam->all.attr1 = mergedAttr;
-                oamBytes = (u8 *)oam;
-                attrHigh = oamBytes[3];
-                mergedAttr = matrixMask;
-                mergedAttr &= attrHigh;
-                mergedAttr |= 2;
-                oamBytes[3] = mergedAttr;
-
-                finalValue = *frame;
-                *raw = finalValue;
-                frame++;
-                attrHigh = oamBytes[5];
-                mergedAttr = priorityMask;
-                mergedAttr &= attrHigh;
-                oamBytes[5] = mergedAttr;
-
-                raw += 2;
-                oam++;
-                i++;
-            } while (i < total);
+        total += *(src++);
+        for (; i < total; i++) {
+            attr = *(src++);
+            *(raw++) = attr;
+            gOamBuffer[i].split.y = gMinigameCamera.yOffset + attr - 16;
+            gOamBuffer[i].split.affineMode = 3;
+            attr = *(src++);
+            *(raw++) = attr;
+            gOamBuffer[i].split.x = (attr + (s16)gMinigameCamera.xOffset - 32) & 0x1FF;
+            ((WarioHopOamData*)gOamBuffer)[i].split.affineIndex = 1;
+            *(raw++) = *(src++);
+            gOamBuffer[i].split.priority = 0;
+            raw++;
         }
     }
 
-    effectActivePtr = &gMinigameMedalHighlight;
-    effectActive = *effectActivePtr;
-    if (effectActive != 0) {
+    if (gMinigameMedalHighlight != 0) {
         gMinigameUiAnimation[0]++;
         if (sWarioHopMedalHighlightOam[gMinigameUiAnimation[1]].time < gMinigameUiAnimation[0]) {
             gMinigameUiAnimation[0] = 1;
             gMinigameUiAnimation[1]++;
             if (sWarioHopMedalHighlightOam[gMinigameUiAnimation[1]].time == 0) {
-                u32 resetZero;
-                u8 *resetActivePtr;
-
                 gMinigameUiAnimation[1] = 0;
                 gMinigameUiAnimation[0] = 0;
-                resetZero = 0;
-                resetActivePtr = &gMinigameMedalHighlight;
-                *resetActivePtr = resetZero;
+                gMinigameMedalHighlight = 0;
                 WarioHopDrawScoreDigits();
             }
         }
     }
-    {
-        OamData *oamBase;
-        OamData *loopOam;
-        u32 offset;
-        s32 remainingBase;
-        s32 tempCoordMask;
-        s32 coordMask;
-        s32 tempClearX;
-        register s32 clearX asm("r12");
-        s32 tempPriority;
-        s32 drawPriorityMask;
-
-        frame = sWarioHopMedalHighlightOam[gMinigameUiAnimation[1]].oam;
-        count = *frame;
-        total += count;
-        frame++;
-        player = &gWarioHopPlayerShadow;
-        if (i < total) {
-            oamBase = gOamBuffer;
-            tempCoordMask = 0x1FF;
-            coordMask = tempCoordMask;
-            tempClearX = 0xFFFFFE00;
-            clearX = tempClearX;
-            tempPriority = -13;
-            drawPriorityMask = tempPriority;
-            offset = i << 3;
-            loopOam = (OamData *)(offset + (u8 *)oamBase);
-            remainingBase = total;
-            i = remainingBase - i;
-            do {
-                register s32 value asm("r2");
-                register s32 coord asm("r0");
-                s32 newX;
-                register u16 oldAttr asm("r2");
-                register s32 mergedAttr asm("r0");
-                s32 finalValue;
-                register s32 attrHigh asm("r1");
-                s32 maskTemp;
-
-                value = *frame++;
-                *raw++ = value;
-                coord = value;
-                coord += 24;
-                loopOam->split.y = coord;
-
-                value = *frame++;
-                *raw++ = value;
-                newX = value;
-                newX += 29;
-                maskTemp = coordMask;
-                newX &= maskTemp;
-                oldAttr = loopOam->all.attr1;
-                mergedAttr = clearX;
-                mergedAttr &= oldAttr;
-                mergedAttr |= newX;
-                loopOam->all.attr1 = mergedAttr;
-
-                finalValue = *frame;
-                *raw = finalValue;
-                frame++;
-                attrHigh = ((u8 *)&loopOam->all.attr2)[1];
-                mergedAttr = drawPriorityMask;
-                mergedAttr &= attrHigh;
-                ((u8 *)&loopOam->all.attr2)[1] = mergedAttr;
-
-                raw += 2;
-                loopOam++;
-                i--;
-            } while (i != 0);
-            i = total;
-        }
+    src = GP(sWarioHopMedalHighlightOam[gMinigameUiAnimation[1]].oam);
+    total += *(src++);
+    for (; i < total; i++) {
+        attr = *(src++);
+        *(raw++) = attr;
+        gOamBuffer[i].split.y = attr + 24;
+        attr = *(src++);
+        *(raw++) = attr;
+        gOamBuffer[i].split.x = (attr + 29) & 0x1FF;
+        *(raw++) = *(src++);
+        gOamBuffer[i].split.priority = 0;
+        raw++;
     }
 
-    {
-        register u8 *variantPtr asm("r3");
-        u32 variantOffset;
-        register const struct AnimationFrame *const *animationTable asm("r1");
-        const struct AnimationFrame *playerAnim;
-        const struct AnimationFrame **animationEntry;
-        register u16 playerTimer asm("r1");
-        u32 playerFrameTime;
-        register u8 *phasePtr asm("r2");
-        OamData *oamBase;
-        OamData *loopOam;
-        u32 oamByteOffset;
-        register s32 tempClearX asm("r2");
-        s32 clearX;
-        register s32 tempPriority asm("r3");
-        s32 drawPriorityMask;
-        s32 tempCoordMask;
-        s32 coordMask;
-        s32 remainingBase;
-
-        variantPtr = &gWarioHopSpeedLevel;
-        variantOffset = *variantPtr;
-        variantOffset <<= 2;
-        animationTable = sUnk_870CE14;
-        animationEntry = (const struct AnimationFrame **)(variantOffset + (u32)animationTable);
-        playerAnim = *animationEntry;
-        phasePtr = &gMinigameState;
-        if (*phasePtr <= 2) {
-            player->animTimer++;
+    animation = GP(sUnk_870CE14[gWarioHopSpeedLevel]);
+    if (gMinigameState <= 2) {
+        gWarioHopPlayerShadow.animTimer++;
+    }
+    if (animation[gWarioHopPlayerShadow.animFrame].time < gWarioHopPlayerShadow.animTimer) {
+        gWarioHopPlayerShadow.animTimer = 0;
+        gWarioHopPlayerShadow.animFrame++;
+        if (animation[gWarioHopPlayerShadow.animFrame].time == 0) {
+            gWarioHopPlayerShadow.animFrame = 0;
         }
-        playerFrameTime = playerAnim[player->animFrame].time;
-        playerTimer = player->animTimer;
-        if (playerFrameTime < playerTimer) {
-            player->animTimer = 0;
-            player->animFrame++;
-            if (playerAnim[player->animFrame].time == 0) {
-                player->animFrame = 0;
+    }
+    src = GP(animation[gWarioHopPlayerShadow.animFrame].oam);
+    total += *(src++);
+    for (; i < total; i++) {
+        attr = *(src++);
+        *(raw++) = attr;
+        gOamBuffer[i].split.y = ((s16)gWarioHopPlayerShadow.y >> 4) + attr;
+        attr = *(src++);
+        *(raw++) = attr;
+        gOamBuffer[i].split.x = (attr + ((s16)gWarioHopPlayerShadow.x >> 4)) & 0x1FF;
+        *(raw++) = *(src++);
+        gOamBuffer[i].split.priority = 1;
+        raw++;
+    }
+
+    src = GP(sWarioHopPlayerOam->oam);
+    total += *(src++);
+    for (; i < total; i++) {
+        attr = *(src++);
+        *(raw++) = attr;
+        gOamBuffer[i].split.y = ((s16)gWarioHopPlayer.y >> 4) + attr;
+        gOamBuffer[i].split.affineMode = 1;
+        attr = *(src++);
+        *(raw++) = attr;
+        gOamBuffer[i].split.x = (attr + ((s16)gWarioHopPlayer.x >> 4)) & 0x1FF;
+        ((WarioHopOamData*)gOamBuffer)[i].split.affineIndex = 0;
+        *(raw++) = *(src++);
+        gOamBuffer[i].split.priority = 1;
+        raw++;
+    }
+
+    if (gWarioHopJumpState == 0) {
+        gWarioHopRollingObject[3]++;
+        if (sWarioHopRollingObjectOam[gWarioHopRollingObject[4]].time < gWarioHopRollingObject[3]) {
+            gWarioHopRollingObject[3] = 0;
+            gWarioHopRollingObject[4]++;
+            if (sWarioHopRollingObjectOam[gWarioHopRollingObject[4]].time == 0) {
+                gWarioHopRollingObject[4] = 0;
             }
         }
-
-        frame = playerAnim[player->animFrame].oam;
-        count = *frame;
-        total += count;
-        frame++;
-        if (i < total) {
-            oamBase = gOamBuffer;
-            tempClearX = 0xFFFFFE00;
-            asm volatile("mov %0, %1" : "=r"(clearX) : "r"(tempClearX));
-            tempPriority = -13;
-            asm("" : "+r"(tempPriority));
-            drawPriorityMask = tempPriority;
-            asm("" : "+r"(drawPriorityMask));
-            oamByteOffset = i << 3;
-            loopOam = (OamData *)(oamByteOffset + (u8 *)oamBase);
-            tempCoordMask = 0x1FF;
-            {
-                register s32 coordMaskSeed asm("r2") = tempCoordMask;
-                coordMask = coordMaskSeed;
-            }
-            remainingBase = total;
-            i = remainingBase - i;
-            do {
-                s32 value;
-                s32 coord;
-                s32 newX;
-                s32 maskTemp;
-                register u16 oldAttr asm("r2");
-                register s32 mergedAttr asm("r0");
-                s32 finalValue;
-                register s32 attrHigh asm("r1");
-
-                value = *frame++;
-                *raw++ = value;
-                coord = player->y;
-                coord <<= 16;
-                coord >>= 20;
-                coord += value;
-                loopOam->split.y = coord;
-
-                value = *frame++;
-                *raw++ = value;
-                newX = player->x;
-                newX <<= 16;
-                newX >>= 20;
-                newX = (value) - (-(newX));
-                maskTemp = coordMask;
-                newX &= maskTemp;
-                oldAttr = loopOam->all.attr1;
-                mergedAttr = clearX;
-                mergedAttr &= oldAttr;
-                mergedAttr |= newX;
-                loopOam->all.attr1 = mergedAttr;
-
-                finalValue = *frame;
-                *raw = finalValue;
-                frame++;
-                attrHigh = ((u8 *)&loopOam->all.attr2)[1];
-                mergedAttr = drawPriorityMask;
-                mergedAttr &= attrHigh;
-                mergedAttr |= 4;
-                ((u8 *)&loopOam->all.attr2)[1] = mergedAttr;
-
-                raw += 2;
-                loopOam++;
-                i--;
-            } while (i != 0);
-            i = total;
+        src = GP(sWarioHopRollingObjectOam[gWarioHopRollingObject[4]].oam);
+        total += *(src++);
+        for (; i < total; i++) {
+            attr = *(src++);
+            *(raw++) = attr;
+            gOamBuffer[i].split.y = ((s16)gWarioHopRollingObject[1] >> 4) + attr;
+            attr = *(src++);
+            *(raw++) = attr;
+            gOamBuffer[i].split.x = (attr + ((s16)gWarioHopRollingObject[0] >> 4)) & 0x1FF;
+            *(raw++) = *(src++);
+            gOamBuffer[i].split.priority = 1;
+            raw++;
         }
     }
 
-    {
-        const struct AnimationFrame *base;
-        const u16 *currentFrame;
-        struct WarioHopObjState *currentPlayer;
-        OamData *oamBase;
-        OamData *oamBaseHigh;
-        s32 tempMatrixMask;
-        s32 drawMatrixMask;
-        s32 tempPriorityMask;
-        s32 drawPriorityMask;
-
-        base = sWarioHopPlayerOam;
-        currentFrame = base[0].oam;
-        count = *currentFrame;
-        total += count;
-        currentFrame++;
-        if (i < total) {
-            currentPlayer = &gWarioHopPlayer;
-            oamBase = gOamBuffer;
-            oamBaseHigh = oamBase;
-            tempMatrixMask = -15;
-            drawMatrixMask = tempMatrixMask;
-            tempPriorityMask = -13;
-            drawPriorityMask = tempPriorityMask;
-            do {
-                s32 value;
-                u32 byteOffset;
-                OamData *loopOam;
-                s32 coord;
-                s32 attrHigh;
-                s32 newX;
-                u16 oldAttr;
-                register s32 mergedAttr asm("r0");
-                s32 finalValue;
-
-                value = *currentFrame++;
-                *raw++ = value;
-                byteOffset = i << 3;
-                loopOam = oamBaseHigh;
-                loopOam = (OamData *)((u8 *)loopOam + byteOffset);
-                coord = currentPlayer->y;
-                coord <<= 16;
-                coord >>= 20;
-                coord += value;
-                loopOam->split.y = coord;
-                attrHigh = ((u8 *)&loopOam->all.attr0)[1];
-                coord = -4;
-                coord &= attrHigh;
-                attrHigh = 1;
-                coord |= attrHigh;
-                ((u8 *)&loopOam->all.attr0)[1] = coord;
-
-                value = *currentFrame++;
-                *raw++ = value;
-                newX = currentPlayer->x;
-                newX <<= 16;
-                newX >>= 20;
-                newX = (value) - (-(newX));
-                newX &= 0x1FF;
-                oldAttr = loopOam->all.attr1;
-                mergedAttr = 0xFFFFFE00;
-                mergedAttr &= oldAttr;
-                mergedAttr |= newX;
-                loopOam->all.attr1 = mergedAttr;
-                attrHigh = ((u8 *)&loopOam->all.attr1)[1];
-                mergedAttr = drawMatrixMask;
-                mergedAttr &= attrHigh;
-                ((u8 *)&loopOam->all.attr1)[1] = mergedAttr;
-
-                finalValue = *currentFrame;
-                *raw = finalValue;
-                currentFrame++;
-                attrHigh = ((u8 *)&loopOam->all.attr2)[1];
-                mergedAttr = drawPriorityMask;
-                mergedAttr &= attrHigh;
-                attrHigh = 4;
-                mergedAttr |= attrHigh;
-                ((u8 *)&loopOam->all.attr2)[1] = mergedAttr;
-
-                raw += 2;
-                i++;
-            } while (i < total);
-        }
-    }
-
-    {
-        u8 *companionActivePtr;
-        u32 zero;
-
-        companionActivePtr = &gWarioHopJumpState;
-        zero = *companionActivePtr;
-        if (zero == 0) {
-            u16 *companion;
-            register const struct AnimationFrame *companionAnim asm("r3");
-            register u16 timer asm("r1");
-            u32 frameTime;
-            const u16 *currentFrame;
-
-            companion = gWarioHopRollingObject;
-            timer = companion[3];
-            timer++;
-            companion[3] = timer;
-            companionAnim = sWarioHopRollingObjectOam;
-            frameTime = companionAnim[companion[4]].time;
-            if (frameTime < timer) {
-                companion[3] = zero;
-                companion[4]++;
-                if (companionAnim[companion[4]].time == 0) {
-                    companion[4] = 0;
+    for (j = 0; j < 7; j++) {
+        if (((struct WarioHopSmallState*)0x03004950)[j].type != 0) {
+            animation = GP(sUnk_870CE24[((struct WarioHopSmallState*)0x03004950)[j].type - 1]);
+            ((struct WarioHopSmallState*)0x03004950)[j].animTimer++;
+            if (animation[((struct WarioHopSmallState*)0x03004950)[j].animFrame].time <
+                ((struct WarioHopSmallState*)0x03004950)[j].animTimer) {
+                ((struct WarioHopSmallState*)0x03004950)[j].animTimer = 0;
+                ((struct WarioHopSmallState*)0x03004950)[j].animFrame++;
+                if (animation[((struct WarioHopSmallState*)0x03004950)[j].animFrame].time == 0) {
+                    ((struct WarioHopSmallState*)0x03004950)[j].animFrame = 0;
                 }
             }
-
-            currentFrame = companionAnim[companion[4]].oam;
-            count = *currentFrame;
-            total += count;
-            currentFrame++;
-            if (i < total) {
-                register OamData *oamBase asm("r1");
-                u16 *drawCompanion;
-                s32 tempClearX;
-                s32 clearX;
-                s32 tempPriorityMask;
-                s32 drawPriorityMask;
-                register u32 byteOffset asm("r0");
-                register OamData *loopOam asm("r3");
-                s32 tempCoordMask;
-                s32 coordMask;
-                s32 remainingBase;
-
-                oamBase = gOamBuffer;
-                drawCompanion = companion;
-                tempClearX = 0xFFFFFE00;
-                clearX = tempClearX;
-                tempPriorityMask = -13;
-                drawPriorityMask = tempPriorityMask;
-                byteOffset = i << 3;
-                loopOam = (OamData *)(byteOffset + (u32)oamBase);
-                tempCoordMask = 0x1FF;
-                coordMask = tempCoordMask;
-                remainingBase = total;
-                i = remainingBase - i;
-                do {
-                    s32 value;
-                    s32 coord;
-                    register s32 newX asm("r1");
-                    s32 maskTemp;
-                    register u16 oldAttr asm("r2");
-                    s32 mergedAttr;
-                    s32 finalValue;
-                    register s32 attrHigh asm("r1");
-
-                    value = *currentFrame++;
-                    *raw++ = value;
-                    coord = drawCompanion[1];
-                    coord <<= 16;
-                    coord >>= 20;
-                    coord += value;
-                    loopOam->split.y = coord;
-
-                    value = *currentFrame++;
-                    *raw++ = value;
-                    newX = drawCompanion[0];
-                    newX <<= 16;
-                    newX >>= 20;
-                    newX = value + newX;
-                    maskTemp = coordMask;
-                    newX &= maskTemp;
-                    oldAttr = loopOam->all.attr1;
-                    mergedAttr = clearX;
-                    mergedAttr &= oldAttr;
-                    mergedAttr |= newX;
-                    loopOam->all.attr1 = mergedAttr;
-
-                    finalValue = *currentFrame;
-                    *raw = finalValue;
-                    currentFrame++;
-                    attrHigh = ((u8 *)&loopOam->all.attr2)[1];
-                    mergedAttr = drawPriorityMask;
-                    mergedAttr &= attrHigh;
-                    attrHigh = 4;
-                    mergedAttr |= attrHigh;
-                    ((u8 *)&loopOam->all.attr2)[1] = mergedAttr;
-
-                    raw += 2;
-                    loopOam++;
-                    i--;
-                } while (i != 0);
-                i = total;
+            /* The statement expression adds one luid between the gWarioHopObstacles load and
+               its use, so loop.c hoists that load out of the j loop on the first pass. The
+               inner loop then keeps its own copy of the address (adds r0, r2, #0). */
+            src = GP(animation[gWarioHopObstacles[({ j; })].animFrame].oam);
+            total += *(src++);
+            for (; i < total; i++) {
+                attr = *(src++);
+                *(raw++) = attr;
+                gOamBuffer[i].split.y = ((s16)gWarioHopObstacles[j].y >> 4) + attr;
+                attr = *(src++);
+                *(raw++) = attr;
+                gOamBuffer[i].split.x = (attr + ((s16)gWarioHopObstacles[j].x >> 4)) & 0x1FF;
+                *(raw++) = *(src++);
+                gOamBuffer[i].split.priority = 1;
+                raw++;
             }
         }
     }
 
-    {
-        register s32 itemIndex asm("r6");
-        s32 nextIndex;
-
-        itemIndex = 0;
-        do {
-            u32 indexTwice;
-            u32 itemOffset;
-            struct WarioHopSmallState *itemsBase;
-            register struct WarioHopSmallState *currentItem asm("r2");
-            u32 itemType;
-            register u32 savedIndexTwice asm("r12");
-            s32 nextIndexTemp;
-
-            indexTwice = itemIndex << 1;
-            itemOffset = indexTwice + itemIndex;
-            itemOffset <<= 2;
-            itemsBase = (struct WarioHopSmallState *)0x03004950;
-            currentItem = (struct WarioHopSmallState *)((u8 *)itemsBase + itemOffset);
-            itemType = currentItem->type;
-            savedIndexTwice = indexTwice;
-            nextIndexTemp = itemIndex + 1;
-            asm volatile("mov %0, %1" : "=r"(nextIndex) : "r"(nextIndexTemp));
-            if (itemType != 0) {
-                const struct AnimationFrame *const *animationTable;
-                u32 typeOffset;
-                const struct AnimationFrame *currentAnim;
-                u32 timer;
-                u32 frameTime;
-                s32 zero;
-                const u16 *currentFrame;
-                register struct WarioHopSmallState *drawBase asm("r2");
-                register struct WarioHopSmallState *drawItemBase asm("r0");
-                register struct WarioHopSmallState *drawItem;
-                u32 savedForOffset;
-                u32 offsetSum;
-                struct WarioHopSmallState *frameState;
-
-                animationTable = sUnk_870CE24;
-                typeOffset = currentItem->type - 1;
-                typeOffset <<= 2;
-                currentAnim = *(const struct AnimationFrame **)(typeOffset + (u32)animationTable);
-                timer = currentItem->animTimer;
-                timer++;
-                zero = 0;
-                currentItem->animTimer = timer;
-                frameTime = currentAnim[currentItem->animFrame].time;
-                if (frameTime < (u16)timer) {
-                    currentItem->animTimer = zero;
-                    currentItem->animFrame++;
-                    if (currentAnim[currentItem->animFrame].time == 0) {
-                        currentItem->animFrame = 0;
-                    }
-                }
-
-                savedForOffset = savedIndexTwice;
-                offsetSum = savedForOffset + itemIndex;
-                itemOffset = offsetSum << 2;
-                drawBase = gWarioHopObstacles;
-                frameState = (struct WarioHopSmallState *)(itemOffset + (u32)drawBase);
-                currentFrame = currentAnim[frameState->animFrame].oam;
-                count = *currentFrame;
-                total += count;
-                currentFrame++;
-                itemIndex++;
-                nextIndex = itemIndex;
-                if (i < total) {
-                    register OamData *oamBase asm("r1");
-                    register u32 byteOffset asm("r0");
-                    register OamData *loopOam asm("r3");
-                    s32 tempCoordMask;
-                    s32 coordMask;
-                    s32 tempPriorityMask;
-                    register s32 drawPriorityMask asm("r12");
-                    s32 remainingBase;
-
-                    drawItemBase = drawBase;
-                    asm("" : "+r"(drawItemBase) : "r"(itemOffset));
-                    drawItem = (struct WarioHopSmallState *)(itemOffset - -(int)drawItemBase);
-                    byteOffset = i << 3;
-                    oamBase = gOamBuffer;
-                    loopOam = (OamData *)(byteOffset + (u32)oamBase);
-                    tempCoordMask = 0x1FF;
-                    coordMask = tempCoordMask;
-                    tempPriorityMask = -13;
-                    drawPriorityMask = tempPriorityMask;
-                    remainingBase = total;
-                    i = remainingBase - i;
-                    do {
-                        s32 value;
-                        s32 coord;
-                        s32 newX;
-                        s32 maskTemp;
-                        u16 oldAttr;
-                        register s32 mergedAttr asm("r0");
-                        s32 finalValue;
-                        s32 attrHigh;
-
-                        value = *currentFrame++;
-                        *raw++ = value;
-                        coord = drawItem->y;
-                        coord <<= 16;
-                        coord >>= 20;
-                        coord += value;
-                        loopOam->split.y = coord;
-
-                        value = *currentFrame++;
-                        *raw++ = value;
-                        newX = drawItem->x;
-                        newX <<= 16;
-                        newX >>= 20;
-                        newX = (value) - (-(newX));
-                        maskTemp = coordMask;
-                        newX &= maskTemp;
-                        oldAttr = loopOam->all.attr1;
-                        mergedAttr = 0xFFFFFE00;
-                        mergedAttr &= oldAttr;
-                        mergedAttr |= newX;
-                        loopOam->all.attr1 = mergedAttr;
-
-                        finalValue = *currentFrame;
-                        *raw = finalValue;
-                        currentFrame++;
-                        attrHigh = ((u8 *)&loopOam->all.attr2)[1];
-                        mergedAttr = drawPriorityMask;
-                        mergedAttr &= attrHigh;
-                        attrHigh = 4;
-                        mergedAttr |= attrHigh;
-                        ((u8 *)&loopOam->all.attr2)[1] = mergedAttr;
-
-                        raw += 2;
-                        loopOam++;
-                        i--;
-                    } while (i != 0);
-                    i = total;
-                }
-            }
-            itemIndex = nextIndex;
-        } while (itemIndex <= 6);
-    }
-
-    {
-        register struct WarioHopSmallState *effectState asm("r3");
-        register u32 effectType asm("r1");
-
-        effectState = &gWarioHopBonusEffect;
-        effectType = effectState->type;
-        if (effectType == 0) {
-            goto warioHopEffectDone;
+    if (gWarioHopBonusEffect.type != 0) {
+        gWarioHopBonusEffect.type++;
+        gWarioHopBonusEffect.animTimer++;
+        if (gWarioHopBonusEffect.type > 201) {
+            gWarioHopBonusEffect.type = 0;
         }
-        effectType++;
-        effectState->type = effectType;
-        effectState->animTimer++;
-        if ((u8)effectType > 201) {
-            effectState->type = 0;
-        }
-    }
-    {
-        const struct AnimationFrame *animBase;
-        register u32 r2Value asm("r2");
-        register u32 r3Value asm("r3");
-        u32 frameTime;
-        const u16 *currentFrame;
-        struct WarioHopSmallState *drawStateSource;
-
-        animBase = sWarioHopBonusEffectOam;
-        r2Value = (u32)&gWarioHopBonusEffect;
-        frameTime = animBase[((struct WarioHopSmallState *)r2Value)->animFrame].time;
-        r2Value = (u32)animBase;
-        r3Value = (u32)&gWarioHopBonusEffect;
-        r3Value = ((struct WarioHopSmallState *)r3Value)->animTimer;
-        if (frameTime < r3Value) {
-            u32 one;
-            struct WarioHopSmallState *updateState;
-
-            one = 1;
-            updateState = &gWarioHopBonusEffect;
-            updateState->animTimer = one;
-            updateState->animFrame++;
-            if (((const struct AnimationFrame *)r2Value)[updateState->animFrame].time == 0) {
-                updateState->animFrame = 0;
+        if (sWarioHopBonusEffectOam[gWarioHopBonusEffect.animFrame].time < gWarioHopBonusEffect.animTimer) {
+            gWarioHopBonusEffect.animTimer = 1;
+            gWarioHopBonusEffect.animFrame++;
+            if (sWarioHopBonusEffectOam[gWarioHopBonusEffect.animFrame].time == 0) {
+                gWarioHopBonusEffect.animFrame = 0;
             }
         }
-        r3Value = (u32)&gWarioHopBonusEffect;
-        drawStateSource = (struct WarioHopSmallState *)r3Value;
-        if (drawStateSource->type != 0) {
-            currentFrame = ((const struct AnimationFrame *)r2Value)[drawStateSource->animFrame].oam;
-            count = *currentFrame;
-            total += count;
-            currentFrame++;
-            if (i < total) {
-                register OamData *oamBase asm("r1");
-                struct WarioHopSmallState *drawState;
-                register const u8 *xTable asm("r0");
-                register const u8 *xTableHigh;
-                register u32 byteOffset asm("r0");
-                register OamData *loopOam asm("r3");
-                register s32 tempCoordMask asm("r1");
-                s32 coordMask;
-                register s32 tempPriorityMask asm("r2");
-                register s32 drawPriorityMask asm("r10");
-                s32 remainingBase;
-
-                oamBase = gOamBuffer;
-                drawState = drawStateSource;
-                xTable = sUnk_870CC18;
-                asm("" : "+r"(xTable));
-                xTableHigh = xTable;
-                byteOffset = i << 3;
-                loopOam = (OamData *)(byteOffset + (u32)oamBase);
-                tempCoordMask = 0x1FF;
-                asm("" : "+r"(tempCoordMask));
-                coordMask = tempCoordMask;
-                tempPriorityMask = -13;
-                asm("" : "+r"(tempPriorityMask));
-                drawPriorityMask = tempPriorityMask;
-                remainingBase = total;
-                i = remainingBase - i;
-                do {
-                    s32 value;
-                    s32 coord;
-                    s32 xIndex;
-                    s32 newX;
-                    s32 maskTemp;
-                    u16 oldAttr;
-                    register s32 mergedAttr asm("r0");
-                    s32 finalValue;
-                    s32 attrHigh;
-
-                    value = *currentFrame++;
-                    *raw++ = value;
-                    coord = drawState->type;
-                    coord -= 2;
-                    coord = sUnk_870CCE0[coord];
-                    coord += value;
-                    loopOam->split.y = coord;
-
-                    value = *currentFrame++;
-                    *raw++ = value;
-                    xIndex = drawState->type;
-                    xIndex -= 2;
-                    xIndex += (u32)xTableHigh;
-                    newX = *(u8 *)xIndex;
-                    newX = (value) - (-(newX));
-                    maskTemp = coordMask;
-                    newX &= maskTemp;
-                    oldAttr = loopOam->all.attr1;
-                    mergedAttr = 0xFFFFFE00;
-                    mergedAttr &= oldAttr;
-                    mergedAttr |= newX;
-                    loopOam->all.attr1 = mergedAttr;
-
-                    finalValue = *currentFrame;
-                    *raw = finalValue;
-                    currentFrame++;
-                    attrHigh = ((u8 *)&loopOam->all.attr2)[1];
-                    mergedAttr = drawPriorityMask;
-                    mergedAttr &= attrHigh;
-                    attrHigh = 8;
-                    mergedAttr |= attrHigh;
-                    ((u8 *)&loopOam->all.attr2)[1] = mergedAttr;
-
-                    raw += 2;
-                    loopOam++;
-                    i--;
-                } while (i != 0);
-                i = total;
-            }
-        }
-    }
-warioHopEffectDone:
-;
-
-    {
-        register struct WarioHopSmallState *effectState asm("r3");
-        const struct AnimationFrame *effectAnim;
-        register u16 timer asm("r1");
-
-        effectState = &gWarioHopMedalEffect;
-        if (effectState->type != 0) {
-            timer = effectState->animTimer;
-            timer++;
-            effectState->animTimer = timer;
-            effectAnim = sWarioHopMedalEffectOam;
-            if (effectAnim[effectState->animFrame].time < timer) {
-                effectState->animTimer = 1;
-                effectState->animFrame++;
-                if (effectAnim[effectState->animFrame].time == 0) {
-                    effectState->animFrame = 0;
-                    effectState->animTimer = 0;
-                    effectState->type = 0;
-                }
-            }
-            {
-                struct WarioHopSmallState *drawStateSource;
-                const u16 *currentFrame;
-
-                drawStateSource = &gWarioHopMedalEffect;
-                if (drawStateSource->type != 0) {
-                    currentFrame = effectAnim[drawStateSource->animFrame].oam;
-                count = *currentFrame;
-                total += count;
-                currentFrame++;
-                if (i < total) {
-                    register OamData *oamBase asm("r1");
-                    s32 coordMask;
-                    register s32 tempClearX asm("r2");
-                    register s32 clearX asm("r8");
-                    register u32 byteOffset asm("r0");
-                    register OamData *loopOam asm("r3");
-                    s32 remainingBase;
-
-                    oamBase = gOamBuffer;
-                    coordMask = 0x1FF;
-                    tempClearX = 0xFFFFFE00;
-                    asm("" : "+r"(tempClearX));
-                    clearX = tempClearX;
-                    byteOffset = i << 3;
-                    loopOam = (OamData *)(byteOffset + (u32)oamBase);
-                    remainingBase = total;
-                    i = remainingBase - i;
-                    do {
-                        register s32 value asm("r2");
-                        register s32 coord asm("r0");
-                        s32 newX;
-                        register u16 oldAttr asm("r2");
-                        register s32 mergedAttr asm("r0");
-                        s32 finalValue;
-                        s32 attrHigh;
-                        s32 priorityBits;
-
-                        value = *currentFrame++;
-                        *raw++ = value;
-                        coord = value;
-                        coord += 140;
-                        loopOam->split.y = coord;
-
-                        value = *currentFrame++;
-                        *raw++ = value;
-                        newX = value;
-                        newX += 160;
-                        newX &= coordMask;
-                        oldAttr = loopOam->all.attr1;
-                        mergedAttr = clearX;
-                        mergedAttr &= oldAttr;
-                        mergedAttr |= newX;
-                        loopOam->all.attr1 = mergedAttr;
-
-                        finalValue = *currentFrame;
-                        *raw = finalValue;
-                        currentFrame++;
-                        attrHigh = ((u8 *)&loopOam->all.attr2)[1];
-                        priorityBits = 12;
-                        attrHigh |= priorityBits;
-                        ((u8 *)&loopOam->all.attr2)[1] = attrHigh;
-
-                        raw += 2;
-                        loopOam++;
-                        i--;
-                    } while (i != 0);
-                    i = total;
-                }
-                }
+        if (gWarioHopBonusEffect.type != 0) {
+            src = GP(sWarioHopBonusEffectOam[gWarioHopBonusEffect.animFrame].oam);
+            total += *(src++);
+            for (; i < total; i++) {
+                attr = *(src++);
+                *(raw++) = attr;
+                gOamBuffer[i].split.y = sUnk_870CCE0[gWarioHopBonusEffect.type - 2] + attr;
+                attr = *(src++);
+                *(raw++) = attr;
+                gOamBuffer[i].split.x = (attr + sUnk_870CC18[gWarioHopBonusEffect.type - 2]) & 0x1FF;
+                *(raw++) = *(src++);
+                gOamBuffer[i].split.priority = 2;
+                raw++;
             }
         }
     }
 
-#undef DRAW_FRAME_COMMON
-
-    {
-        register struct WarioHopObjState *affineState;
-        u32 affineAddress;
-        register const s16 *affineTable;
-        s32 affineZero;
-        s32 affineSine;
-        s32 affineScaleOffset;
-        register s32 affineInverse asm("r0");
-        s32 affineResult;
-        s16 *affineDst;
-
-        affineState = &gWarioHopPlayer;
-        affineAddress = affineState->angle;
-        affineAddress += 64;
-        affineAddress <<= 1;
-        affineTable = sSinCosTable;
-        affineAddress += (u32)affineTable;
-        affineZero = 0;
-        affineSine = *(s16 *)((u8 *)affineAddress + affineZero);
-        affineScaleOffset = 6;
-        affineInverse = *(s16 *)((u8 *)affineState + affineScaleOffset);
-        affineInverse = FixedInverse(affineInverse);
-        affineResult = FixedMul(affineSine, (s16)affineInverse);
-        affineDst = &affineA;
-        *affineDst = affineResult;
-    }
-    {
-        register struct WarioHopObjState *affineState;
-        u32 affineAddress;
-        register const s16 *affineTable;
-        s32 affineZero;
-        s32 affineSine;
-        s32 affineScaleOffset;
-        register s32 affineInverse asm("r0");
-        s32 affineResult;
-        s16 *affineDst;
-
-        affineState = &gWarioHopPlayer;
-        affineAddress = affineState->angle;
-        affineAddress <<= 1;
-        affineTable = sSinCosTable;
-        affineAddress += (u32)affineTable;
-        affineZero = 0;
-        affineSine = *(s16 *)(affineAddress + affineZero);
-        affineScaleOffset = 6;
-        affineInverse = *(s16 *)((u8 *)affineState + affineScaleOffset);
-        affineInverse = FixedInverse(affineInverse);
-        affineResult = FixedMul(affineSine, (s16)affineInverse);
-        affineDst = affineBPtr;
-        *affineDst = affineResult;
-    }
-    {
-        register struct WarioHopObjState *affineState;
-        u32 affineAddress;
-        register const u16 *affineTable;
-        register s32 affineSine asm("r4");
-        s32 affineScaleOffset;
-        register s32 affineInverse asm("r0");
-        s32 affineResult;
-        s16 *affineDst;
-
-        affineState = &gWarioHopPlayer;
-        affineAddress = affineState->angle;
-        affineAddress <<= 1;
-        affineTable = (const u16 *)sSinCosTable;
-        affineAddress += (u32)affineTable;
-        affineSine = *(u16 *)affineAddress;
-        affineSine = -affineSine;
-        affineSine = (s16)affineSine;
-        affineScaleOffset = 6;
-        affineInverse = *(s16 *)((u8 *)affineState + affineScaleOffset);
-        affineInverse = FixedInverse(affineInverse);
-        affineResult = FixedMul(affineSine, (s16)affineInverse);
-        affineDst = affineCPtr;
-        *affineDst = affineResult;
-    }
-    {
-        struct WarioHopObjState *affineState;
-        register u32 affineAddress;
-        register const s16 *affineTable;
-        s32 affineZero;
-        s32 affineSine;
-        register s32 affineScaleOffset asm("r2");
-        register s32 affineInverse asm("r0");
-        register s16 *affineDst asm("r3");
-
-        affineState = &gWarioHopPlayer;
-        affineAddress = affineState->angle;
-        affineAddress += 64;
-        affineAddress <<= 1;
-        affineTable = sSinCosTable;
-        affineAddress += (u32)affineTable;
-        affineZero = 0;
-        affineSine = *(s16 *)((u8 *)affineAddress + affineZero);
-        affineScaleOffset = 6;
-        asm("ldrsh %0, [%1, %2]" : "=r"(affineInverse) : "r"(affineState), "r"(affineScaleOffset));
-        affineInverse = FixedInverse(affineInverse);
-        affineDResult = FixedMul(affineSine, (s16)affineInverse);
-        affineDst = affineDPtr;
-        *(volatile s16 *)affineDst = affineDResult;
-    }
-
-    gOamBuffer[0].all.affineParam = affineA;
-    gOamBuffer[1].all.affineParam = *affineBPtr;
-    gOamBuffer[2].all.affineParam = *affineCPtr;
-    gOamBuffer[3].all.affineParam = affineDResult;
-
-    {
-        const s16 *affineTable;
-        s32 affineZero;
-        s32 affineCosTemp;
-        s32 affineSecondCos;
-        struct WarioHopMidState *affineState;
-        s32 affineScaleOffset;
-        register s32 affineInverse asm("r0");
-        s32 affineResult;
-        s16 *affineDst;
-
-        affineTable = sSinCosTable;
-        affineTable += 64;
-        affineZero = 0;
-        affineCosTemp = *(s16 *)((u8 *)affineTable + affineZero);
-        affineSecondCos = affineCosTemp;
-        affineState = &gMinigameCamera;
-        affineScaleOffset = 4;
-        affineInverse = *(s16 *)((u8 *)affineState + affineScaleOffset);
-        affineInverse = FixedInverse(affineInverse);
-        affineResult = FixedMul(affineSecondCos, (s16)affineInverse);
-        affineDst = &affineA;
-        *affineDst = affineResult;
-
-        {
-            register const s16 *affineTableB;
-            s32 affineZeroB;
-            s32 affineSineB;
-            s32 affineScaleOffsetB;
-            register s32 affineInverseB asm("r0");
-            s32 affineResultB;
-            s16 *affineDstB;
-
-            affineTableB = sSinCosTable;
-            affineZeroB = 0;
-            affineSineB = *(s16 *)((u8 *)affineTableB + affineZeroB);
-            affineScaleOffsetB = 4;
-            affineInverseB = *(s16 *)((u8 *)affineState + affineScaleOffsetB);
-            affineInverseB = FixedInverse(affineInverseB);
-            affineResultB = FixedMul(affineSineB, (s16)affineInverseB);
-            affineDstB = affineBPtr;
-            *affineDstB = affineResultB;
+    if (gWarioHopMedalEffect.type != 0) {
+        gWarioHopMedalEffect.animTimer++;
+        if (sWarioHopMedalEffectOam[gWarioHopMedalEffect.animFrame].time < gWarioHopMedalEffect.animTimer) {
+            gWarioHopMedalEffect.animTimer = 1;
+            gWarioHopMedalEffect.animFrame++;
+            if (sWarioHopMedalEffectOam[gWarioHopMedalEffect.animFrame].time == 0) {
+                gWarioHopMedalEffect.animFrame = 0;
+                gWarioHopMedalEffect.animTimer = 0;
+                gWarioHopMedalEffect.type = 0;
+            }
         }
-        {
-            const u16 *affineTableC;
-            register s32 affineSineC asm("r4");
-            s32 affineScaleOffsetC;
-            register s32 affineInverseC asm("r0");
-            s32 affineResultC;
-            s16 *affineDstC;
-
-            affineTableC = (const u16 *)sSinCosTable;
-            affineSineC = *affineTableC;
-            affineSineC = -affineSineC;
-            affineSineC = (s16)affineSineC;
-            affineScaleOffsetC = 4;
-            affineInverseC = *(s16 *)((u8 *)affineState + affineScaleOffsetC);
-            affineInverseC = FixedInverse(affineInverseC);
-            affineResultC = FixedMul(affineSineC, (s16)affineInverseC);
-            affineDstC = affineCPtr;
-            *affineDstC = affineResultC;
-        }
-        {
-            s32 affineScaleOffsetD;
-            register s32 affineInverseD asm("r0");
-            s16 *affineDstD;
-
-            affineScaleOffsetD = 4;
-            affineInverseD = *(s16 *)((u8 *)affineState + affineScaleOffsetD);
-            affineInverseD = FixedInverse(affineInverseD);
-            affineDResult2 = FixedMul(affineSecondCos, (s16)affineInverseD);
-            affineDstD = affineDPtr;
-            *affineDstD = affineDResult2;
+        if (gWarioHopMedalEffect.type != 0) {
+            src = GP(sWarioHopMedalEffectOam[gWarioHopMedalEffect.animFrame].oam);
+            total += *(src++);
+            for (; i < total; i++) {
+                attr = *(src++);
+                *(raw++) = attr;
+                gOamBuffer[i].split.y = attr + 140;
+                attr = *(src++);
+                *(raw++) = attr;
+                gOamBuffer[i].split.x = (attr + 160) & 0x1FF;
+                *(raw++) = *(src++);
+                gOamBuffer[i].split.priority = 3;
+                raw++;
+            }
         }
     }
 
-    gOamBuffer[4].all.affineParam = affineA;
-    gOamBuffer[5].all.affineParam = *affineBPtr;
-    gOamBuffer[6].all.affineParam = *affineCPtr;
-    gOamBuffer[7].all.affineParam = affineDResult2;
+    matrix[0] = FixedMul(sSinCosTable[gWarioHopPlayer.angle + 64], (s16)FixedInverse((s16)gWarioHopPlayer.scale));
+    *matrix1Ptr = FixedMul(sSinCosTable[gWarioHopPlayer.angle], (s16)FixedInverse((s16)gWarioHopPlayer.scale));
+    *matrix2Ptr =
+        FixedMul((s16)(-(u16)sSinCosTable[gWarioHopPlayer.angle]), (s16)FixedInverse((s16)gWarioHopPlayer.scale));
+    matrixD = FixedMul(sSinCosTable[gWarioHopPlayer.angle + 64], (s16)FixedInverse((s16)gWarioHopPlayer.scale));
+    *matrix3Ptr = matrixD;
+    gOamBuffer[0].all.affineParam = matrix[0];
+    gOamBuffer[1].all.affineParam = *matrix1Ptr;
+    gOamBuffer[2].all.affineParam = *matrix2Ptr;
+    gOamBuffer[3].all.affineParam = matrixD;
+
+    matrix[0] = FixedMul(sSinCosTable[64], (s16)FixedInverse((s16)gMinigameCamera.angle));
+    *matrix1Ptr = FixedMul(sSinCosTable[0], (s16)FixedInverse((s16)gMinigameCamera.angle));
+    *matrix2Ptr = FixedMul((s16)(-(u16)sSinCosTable[0]), (s16)FixedInverse((s16)gMinigameCamera.angle));
+    matrixD2 = FixedMul(sSinCosTable[64], (s16)FixedInverse((s16)gMinigameCamera.angle));
+    *matrix3Ptr = matrixD2;
+    gOamBuffer[4].all.affineParam = matrix[0];
+    gOamBuffer[5].all.affineParam = *matrix1Ptr;
+    gOamBuffer[6].all.affineParam = *matrix2Ptr;
+    gOamBuffer[7].all.affineParam = matrixD2;
 
     gOamSlotsUsed = total;
 }

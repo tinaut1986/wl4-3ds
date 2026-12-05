@@ -108,7 +108,7 @@ void UpdateAnimatedGraphics(void)
                 complementedFrameIndex = ~graphicsState->frameIndex;
                 sourceFrameIndex = complementedFrameIndex + 1;
             }
-            sourceAddress = (u32)graphicsState->tiles + (((s8)sourceFrameIndex) << 7);
+            sourceAddress = (u32)GP(graphicsState->tiles) + (((s8)sourceFrameIndex) << 7);
             destinationAddress = 0x06004000 + (slotIndex << 7);
             dmaRegisters = (vu32*)0x040000D4;
             dmaRegisters[0] = sourceAddress;
@@ -123,12 +123,12 @@ void UpdateAnimatedGraphics(void)
 
 void InitAnimatedGraphics(void)
 {
-    register struct AnimatedGraphicsState* graphicsState asm("r3");
+    register struct AnimatedGraphicsState* graphicsState PIN("r3");
     int slotIndex;
-    register const u8* switchStateTable asm("sl");
-    register const u8* slotSwitchIds asm("r9");
-    register const u16* activeAnimationIds asm("r8");
-    register const u16* inactiveAnimationIds asm("ip");
+    register const u8* switchStateTable PIN("sl");
+    register const u8* slotSwitchIds PIN("r9");
+    register const u16* activeAnimationIds PIN("r8");
+    register const u16* inactiveAnimationIds PIN("ip");
     int zeroValue;
     int animationListOffset;
     vu32* dmaRegisters;
@@ -159,8 +159,8 @@ void InitAnimatedGraphics(void)
             animationIdAddress += (u32)inactiveAnimationIds;
         }
         {
-            register u16 animationId asm("r0");
-            register u32 definitionOffset asm("r1");
+            register u16 animationId PIN("r0");
+            register u32 definitionOffset PIN("r1");
             const struct AnimatedGraphicsDefinition* definitionTable;
             animationId = *((u16*)animationIdAddress);
             definitionOffset = animationId << 3;
@@ -173,7 +173,7 @@ void InitAnimatedGraphics(void)
         graphicsState->frameCount = frameCount;
         graphicsState->frameTimer = zeroValue;
         graphicsState->frameIndex = zeroValue;
-        graphicsState->tiles = definition->tiles;
+        GP_SET(graphicsState->tiles, GP(definition->tiles));
         if ((graphicsState->mode == 3) || (graphicsState->mode == 6)) {
             u8 lastFrameIndex;
             lastFrameIndex = frameCount - 1;
@@ -186,7 +186,7 @@ void InitAnimatedGraphics(void)
             u32 destinationBase;
 
             tileFrameOffset = graphicsState->frameIndex << 7;
-            sourceAddress = (u32)graphicsState->tiles;
+            sourceAddress = (u32)GP(graphicsState->tiles);
             sourceAddress += tileFrameOffset;
             destinationAddress = slotIndex << 7;
             destinationBase = 0x06004000;
@@ -230,8 +230,8 @@ void ReloadAnimatedGraphicsForSwitch(u8 switchId)
     int zeroValue;
     vu32* dmaRegisters;
     int animationListOffset;
-    register const u16* activeAnimationIds asm("sl");
-    register const u16* inactiveAnimationIds asm("r9");
+    register const u16* activeAnimationIds PIN("sl");
+    register const u16* inactiveAnimationIds PIN("r9");
     int reversePlaybackModeStart;
     int slotLimitBias;
     int definitionOffsetCopy;
@@ -267,9 +267,9 @@ void ReloadAnimatedGraphicsForSwitch(u8 switchId)
                 }
             }
             {
-                register u32 animationId asm("r0");
+                register u32 animationId PIN("r0");
                 u32 definitionOffset;
-                register const struct AnimatedGraphicsDefinition* definitionTable asm("r0");
+                register const struct AnimatedGraphicsDefinition* definitionTable PIN("r0");
                 animationId = *((u16*)animationIdAddress);
                 definitionOffset = animationId << 3;
                 definitionOffsetCopy = definitionOffset;
@@ -282,7 +282,7 @@ void ReloadAnimatedGraphicsForSwitch(u8 switchId)
             graphicsState->frameCount = frameCount;
             graphicsState->frameTimer = zeroValue;
             graphicsState->frameIndex = zeroValue;
-            graphicsState->tiles = definition->tiles;
+            GP_SET(graphicsState->tiles, GP(definition->tiles));
             animationMode = definition->mode;
             reversePlaybackModeStart = 5;
             if ((animationMode <= 6) && (animationMode >= reversePlaybackModeStart)) {
@@ -296,7 +296,7 @@ void ReloadAnimatedGraphicsForSwitch(u8 switchId)
                 u32 destinationAddress;
                 u32 destinationBase;
                 tileFrameOffset = graphicsState->frameIndex << 7;
-                sourceAddress = (u32)graphicsState->tiles;
+                sourceAddress = (u32)GP(graphicsState->tiles);
                 sourceAddress += tileFrameOffset;
                 destinationAddress = slotIndex << 7;
                 destinationBase = 0x06004000;

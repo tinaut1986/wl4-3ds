@@ -3,15 +3,15 @@
 
 #include "types.h"
 
-struct PuffyAnimationFrame {
-    const u16* oam;
+struct AGB_ALIGN PuffyAnimationFrame {
+    GBA_PTR(const u16*) oam;
     u32 unk4;
     u8 time;
 };
 
-struct PuffyGraphicsFrame {
-    const u8* data;
-    const u16* oam;
+struct AGB_ALIGN PuffyGraphicsFrame {
+    GBA_PTR(const u8*) data;
+    GBA_PTR(const u16*) oam;
     u32 unk8;
 };
 
@@ -19,7 +19,7 @@ extern const struct PuffyAnimationFrame sPuffyTransformingAnimation[];
 extern const struct PuffyAnimationFrame sPuffyFloatingAnimation[];
 extern const struct PuffyAnimationFrame sPuffyHitCeilingAnimation[];
 extern const struct PuffyAnimationFrame sPuffyInhalingAnimation[];
-extern const struct PuffyGraphicsFrame* sPuffyGraphicsTable[];
+extern GBA_PTR(const struct PuffyGraphicsFrame*) sPuffyGraphicsTable[];
 extern const u8 sPuffyPoseData[];
 extern const u8 sPuffyPalette[];
 

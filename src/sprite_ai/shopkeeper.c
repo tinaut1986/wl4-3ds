@@ -14,18 +14,18 @@
 #include "voice_set.h"
 #include "wario.h"
 
-struct ShopkeeperDmaRegisters {
-    const void* volatile src;
-    void* volatile dst;
+struct AGB_ALIGN ShopkeeperDmaRegisters {
+    GBA_PTR(const void*) volatile src;
+    GBA_PTR(void*) volatile dst;
     volatile u32 control;
 };
 
 void ShopkeeperUpdateGraphicsScript(const u8* script)
 {
     const u8* scr;
-    register struct PrimarySpriteData* s asm("r6");
+    register struct PrimarySpriteData* s PIN("r6");
     u32 idx;
-    register u32 temp asm("r0");
+    register u32 temp PIN("r0");
     u32 frame;
     struct ShopkeeperDmaRegisters* dma;
     const u8* src;
@@ -33,7 +33,7 @@ void ShopkeeperUpdateGraphicsScript(const u8* script)
     temp = (u32)&gCurrentSprite;
     {
         u8* ptr1;
-        register u32 c1 asm("r2");
+        register u32 c1 PIN("r2");
         ptr1 = (u8*)temp;
         ptr1 += 40;
         c1 = *ptr1;
@@ -89,13 +89,13 @@ void ShopkeeperUpdateGraphicsScript(const u8* script)
         *(u8*)temp = delay;
     }
     dma = (struct ShopkeeperDmaRegisters*)0x40000D4;
-    src = (const u8*)sShopkeeperGraphicsFramePointers[frame];
-    dma->src = src;
-    dma->dst = (void*)0x6012400;
+    src = (const u8*)GP(sShopkeeperGraphicsFramePointers[frame]);
+    GP_SET(dma->src, src);
+    GP_SET(dma->dst, (void*)0x6012400);
     dma->control = 0x80000080;
     (void)dma->control;
-    dma->src = src + 0x400;
-    dma->dst = (void*)0x6012800;
+    GP_SET(dma->src, src + 0x400);
+    GP_SET(dma->dst, (void*)0x6012800);
     dma->control = 0x80000080;
     (void)dma->control;
 }
@@ -137,17 +137,17 @@ void PlayShopkeeperReadySoundCue(void)
 
 void ShopkeeperFollowWario(void)
 {
-    register u32 r0 asm("r0");
+    register u32 r0 PIN("r0");
     u32 r1;
     u32 r2;
     struct PrimarySpriteData* r3;
-    register u32 r4 asm("r4");
+    register u32 r4 PIN("r4");
     u32 r5;
 
     r3 = &gCurrentSprite;
     r0 = 128;
     r0 <<= 2;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r1 = r0;
     r2 = r3->xPosition;
     r0 = r1 + r2;
@@ -224,7 +224,7 @@ x_speed_done2:
     if (r4 < r1) {
         r0 = *(volatile u16 *)&r3->xPosition;
         /* Pure C changes the operand order and therefore the Thumb encoding. */
-        asm("" : "+r"(r0) : "r"(r2));
+        ASM_BARRIER(: "+r"(r0) : "r"(r2));
         r0 = r2 - -(int)r0;
 
         goto x_store;
@@ -242,7 +242,7 @@ x_done:
     r1 <<= 2;
 
     r0 = r1;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r2 = r3->yPosition;
     r0 += r2;
     r4 = (u16)r0;
@@ -251,7 +251,7 @@ x_done:
     /*
      * A C assignment emits mov r0, r1; the original uses add r0, r1, #0.
      */
-    asm volatile("" : "=r"(r0) : "0"(r1));
+    ASM_BARRIER_VOLATILE(: "=r"(r0) : "0"(r1));
     r5 = *(u16*)(r5 + 20);
     r0 += r5;
     r1 = (u16)r0;
@@ -290,7 +290,7 @@ y_speed_done:
     /*
      * Pure C commutes the operands, producing a different Thumb encoding.
      */
-    asm("" : "+r"(r0) : "r"(r2));
+    ASM_BARRIER(: "+r"(r0) : "r"(r2));
     r0 = r2 - -(int)r0;
 
 y_store:
@@ -300,13 +300,13 @@ y_done:;
 
 void ShopItemFollowShopkeeper(void)
 {
-    register u32 r0 asm("r0");
-    register u32 r1 asm("r1");
+    register u32 r0 PIN("r0");
+    register u32 r1 PIN("r1");
     u32 r2;
-    register u32 r3 asm("r3");
-    register u32 r4 asm("r4");
+    register u32 r3 PIN("r3");
+    register u32 r4 PIN("r4");
     u32 r5;
-    register struct PrimarySpriteData* r6 asm("r6");
+    register struct PrimarySpriteData* r6 PIN("r6");
 
     r2 = 0;
     r5 = 0;
@@ -348,7 +348,7 @@ found:
     r2 = (u32)&gCurrentSprite;
     r0 = 128;
     r0 <<= 2;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r1 = r0;
     r3 = *(u16 *)&((struct PrimarySpriteData *)r2)->xPosition;
     r0 = r1 + r3;
@@ -433,7 +433,7 @@ x_speed_done2:
     if (r4 < r3) {
         r0 = *(volatile u16 *)&((struct PrimarySpriteData *)r2)->xPosition;
         /* Pure C changes the operand order and therefore the Thumb encoding. */
-        asm("" : "+r"(r0) : "r"(r1));
+        ASM_BARRIER(: "+r"(r0) : "r"(r1));
         r0 = r1 - -(int)r0;
 
         goto x_store;
@@ -449,9 +449,9 @@ x_store:
 x_done:
     r1 = 128;
     r1 <<= 2;
-    asm volatile("" : "+r"(r1));
+    ASM_BARRIER_VOLATILE(: "+r"(r1));
     r0 = r1;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r3 = *(u16 *)&((struct PrimarySpriteData *)r2)->yPosition;
     r0 += r3;
     r4 = (u16)r0;
@@ -461,7 +461,7 @@ x_done:
     r1 += (u32)r6;
     r3 = 129;
     r3 <<= 2;
-    asm volatile("" : "+r"(r3));
+    ASM_BARRIER_VOLATILE(: "+r"(r3));
     r0 = r3;
 
     r1 = *(volatile u16*)(r1 + 8);
@@ -469,7 +469,7 @@ x_done:
      * agbcc changes the operand order for the equivalent C addition; retain
      * the target add r0, r0, r1 instruction.
      */
-    asm("" : "+r"(r0) : "r"(r1));
+    ASM_BARRIER(: "+r"(r0) : "r"(r1));
     r0 += r1;
     r3 = (u16)r0;
     if (r4 <= r3) {
@@ -507,7 +507,7 @@ y_speed_done:
     /*
      * Pure C commutes the operands, producing a different Thumb encoding.
      */
-    asm("" : "+r"(r0) : "r"(r1));
+    ASM_BARRIER(: "+r"(r0) : "r"(r1));
     r0 = r1 - -(int)r0;
 
 y_store:
@@ -544,9 +544,9 @@ void InitShopkeeper(void)
         s->xPosition = value;
         value = gCurrentPassage;
         if (value == 5 || gCurrentShopItem != 0) {
-            sWarioPoseRequestFuncTable[gWarioData.reaction](55);
+            GF(sWarioPoseRequestFuncTable[gWarioData.reaction])(55);
         } else {
-            sWarioPoseRequestFuncTable[gWarioData.reaction](56);
+            GF(sWarioPoseRequestFuncTable[gWarioData.reaction])(56);
         }
     }
 }
@@ -563,48 +563,36 @@ void SetupShopkeeperSelectedItem(void)
     struct PrimarySpriteData* s;
     u32 zero;
     u32 sixteen;
-    u32 r0;
-    register u32 r1 asm("r1");
+    u32 old;
     u32 status;
-    register u32 temp asm("r3");
+    register u32 temp PIN("r3");
+    register u32 flag PIN("r1");
+    register u16 flagCopy PIN("r0");
 
     s = &gCurrentSprite;
-    r0 = s->status;
+    old = s->status;
     status = 0xFFFB;
-    status &= r0;
+    status &= old;
     temp = 0;
-
     zero = 0;
-
-    r1 = 0x80;
-    r1 <<= 3;
-    asm volatile("" : "+r"(r1));
-    r0 = r1;
-    asm volatile("" : "+r"(r0));
-    status |= r0;
+    flagCopy = 0x400;
+    status |= flagCopy;
     status |= temp;
     s->status = status;
     s->warioCollision = temp;
-    s->drawDistanceDown = 32;
+    flag = (u32)&s->drawDistanceDown;
+    *(u8*)flag = 32;
     s->drawDistanceUp = temp;
-    /*
-     * Pure C schedules the later mov r6, #16 before incrementing r0, changing
-     * the original byte sequence. This boundary emits only the required add;
-     * the temporary macro suppresses agbcc's duplicate add afterward.
-     */
-    asm volatile(
-        "add r0, #1\n"
-        ".macro add a, b, c\n"
-        ".purgem add\n"
-        ".endm"
-    );
-    sixteen = 16;
-    s->drawDistanceLeftRight = sixteen;
+    {
+        u8* p = &s->drawDistanceLeftRight;
+        sixteen = 16;
+        *p = sixteen;
+    }
     s->hitboxExtentUp = 4;
     s->hitboxExtentDown = 4;
     s->hitboxExtentLeft = 4;
     s->hitboxExtentRight = 4;
-    s->pOamData = sSelectedShopItemOam;
+    GP_SET(s->pOamData, sSelectedShopItemOam);
     s->currentAnimationFrame = temp;
     s->animationTimer = zero;
     s->work0 = temp;
@@ -635,12 +623,11 @@ void SetupShopkeeperSelectedItem(void)
                 s->status = zero;
                 break;
         }
-        goto end;
+        return;
     }
 
     switch (gCurrentShopItem) {
         case 1:
-
             s = &gCurrentSprite;
             s->pose = 17;
             ShopkeeperUpdateGraphicsScript(sShopkeeperAppleBombGraphicsScript);
@@ -648,7 +635,6 @@ void SetupShopkeeperSelectedItem(void)
             SpriteUtilFindSpriteSlotWork3(188);
             break;
         case 2:
-
             s = &gCurrentSprite;
             s->status |= 8;
             s->pose = 19;
@@ -657,7 +643,6 @@ void SetupShopkeeperSelectedItem(void)
             SpriteUtilFindSpriteSlotWork3(190);
             break;
         case 3:
-
             s = &gCurrentSprite;
             s->status |= 8;
             s->pose = 110;
@@ -666,7 +651,6 @@ void SetupShopkeeperSelectedItem(void)
             SpriteUtilFindSpriteSlotWork3(191);
             break;
         case 4:
-
             s = &gCurrentSprite;
             s->status |= 8;
             s->pose = 114;
@@ -678,24 +662,19 @@ void SetupShopkeeperSelectedItem(void)
         case 6:
         case 7:
         case 8:
-            r1 = (u32)&gCurrentSprite;
-            status = *(u16*)r1;
-            r0 = 8;
-            r0 |= status;
-            *(u16*)r1 = r0;
-            r0 = 118;
-            *(u8*)(r1 + 28) = r0;
+            gCurrentSprite.status |= 8;
+            gCurrentSprite.pose = 118;
             ShopkeeperUpdateGraphicsScript(sShopkeeperTransformationGraphicsScript);
             break;
         default:
             if (gCurrentPassage == 5) {
                 struct ShopkeeperDmaRegisters* dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
-                dma->src = sShopkeeperItemTiles;
-                dma->dst = (void*)0x06013000;
+                GP_SET(dma->src, sShopkeeperItemTiles);
+                GP_SET(dma->dst, (void*)0x06013000);
                 dma->control = 0x80000800;
                 (void)dma->control;
                 s->status = status | 8;
-                s->pOamData = sShopkeeperIdleOam;
+                GP_SET(s->pOamData, sShopkeeperIdleOam);
                 s->pose = 55;
                 m4aSongNumStart(191);
             } else {
@@ -705,30 +684,27 @@ void SetupShopkeeperSelectedItem(void)
     }
 
     if (gCurrentSprite.status != 0 && gCurrentPassage != 5) {
-        if (gCurrentShopItem == 1) {
+        if (gCurrentShopItem == 1)
             m4aSongNumStart(171 << 2);
-        } else {
+        else
             m4aSongNumStart(0x2AB);
-        }
     }
-end:
-    return;
 }
 
 void StartShopkeeperSmileJump(void)
 {
     struct ShopkeeperDmaRegisters* dma;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     struct PrimarySpriteData* s;
-    register u32 zero8 asm("r2");
+    register u32 zero8 PIN("r2");
     u32 zero16;
     u32 status;
 
     dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
     value = (u32)sShopkeeperItemTiles;
-    dma->src = (const void*)value;
+    GP_SET(dma->src, (const void*)value);
     value = 0x06013000;
-    dma->dst = (void*)value;
+    GP_SET(dma->dst, (void*)value);
     value = 0x80000800;
     dma->control = value;
     value = dma->control;
@@ -739,7 +715,7 @@ void StartShopkeeperSmileJump(void)
     zero16 = 0;
     value |= status;
     s->status = value;
-    s->pOamData = sShopkeeperSmileJumpOam;
+    GP_SET(s->pOamData, sShopkeeperSmileJumpOam);
     *(volatile u8*)((u32)s + 22) = zero8;
     s->animationTimer = zero16;
     value = (u32)s;
@@ -768,7 +744,7 @@ void UpdateShopkeeperSmileJump(void)
     result = func_8023A60(value, result);
     if (gSpriteCollisionResult != 0) {
         s->yPosition = result;
-        s->pOamData = sShopkeeperSmileDropOam;
+        GP_SET(s->pOamData, sShopkeeperSmileDropOam);
         s->currentAnimationFrame = 0;
         s->animationTimer = 0;
         s->work0 = 160;
@@ -780,18 +756,18 @@ void UpdateShopkeeperSmileJump(void)
 void StartShopkeeperSmileDrop(void)
 {
     struct ShopkeeperDmaRegisters* dma;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     struct PrimarySpriteData* s;
-    register u32 zero8 asm("r2");
+    register u32 zero8 PIN("r2");
     u32 zero16;
     u32 status;
     u8* timer;
 
     dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
     value = (u32)sShopkeeperItemTiles;
-    dma->src = (const void*)value;
+    GP_SET(dma->src, (const void*)value);
     value = 0x06013000;
-    dma->dst = (void*)value;
+    GP_SET(dma->dst, (void*)value);
     value = 0x80000800;
     dma->control = value;
     value = dma->control;
@@ -802,7 +778,7 @@ void StartShopkeeperSmileDrop(void)
     zero16 = 0;
     value |= status;
     s->status = value;
-    s->pOamData = sShopkeeperSmileDropOam;
+    GP_SET(s->pOamData, sShopkeeperSmileDropOam);
     *(volatile u8*)((u32)s + 22) = zero8;
     s->animationTimer = zero16;
     timer = &s->work0;
@@ -831,7 +807,7 @@ void UpdateShopkeeperSmileDrop(void)
     *p = v;
     z = (u8)v;
     if (z == 0) {
-        s->pOamData = sShopkeeperIdleOam;
+        GP_SET(s->pOamData, sShopkeeperIdleOam);
         s->currentAnimationFrame = z;
         s->animationTimer = z;
         s->pose = 55;
@@ -841,7 +817,7 @@ void UpdateShopkeeperSmileDrop(void)
 void MoveShopkeeperToSmilePosition(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 x;
 
@@ -870,7 +846,7 @@ void MoveShopkeeperToSmilePosition(void)
             s->xPosition = value;
         } else {
             value = (u32)sShopkeeperSmilePositionedOam;
-            s->pOamData = (const struct AnimationFrame*)value;
+            GP_SET(s->pOamData, (const struct AnimationFrame*)value);
             value = 0;
             *(volatile u8*)((u32)s + 22) = value;
             *(volatile u16*)((u32)s + 20) = value;
@@ -888,7 +864,7 @@ void StartShopkeeperSmilePose(void)
 {
     struct PrimarySpriteData* s;
     u8* timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 zero;
     u32 temp;
     s = &gCurrentSprite;
@@ -898,7 +874,7 @@ void StartShopkeeperSmilePose(void)
     *timer = value;
     temp = (u8)value;
     if (temp == 0) {
-        s->pOamData = sShopkeeperSmilePoseOam;
+        GP_SET(s->pOamData, sShopkeeperSmilePoseOam);
         s->currentAnimationFrame = temp;
         zero = 0;
         s->animationTimer = temp;
@@ -912,13 +888,13 @@ void StartShopkeeperSmilePose(void)
 
 void UpdateShopkeeperSmilePose(void)
 {
-    register struct PrimarySpriteData* base asm("r2");
+    register struct PrimarySpriteData* base PIN("r2");
     u32 value;
     u32 index;
     const s16* table;
-    register u32 offset asm("r5");
-    register u8* indexPtr asm("r12");
-    register s32 temp asm("r1");
+    register u32 offset PIN("r5");
+    register u8* indexPtr PIN("r12");
+    register s32 temp PIN("r1");
 
     base = &gCurrentSprite;
     value = 42;
@@ -941,7 +917,7 @@ void UpdateShopkeeperSmilePose(void)
             temp += (u32)table;
             value = s->yPosition;
             temp = *(volatile u16*)temp;
-            asm("" : "+r"(value), "+r"(temp));
+            ASM_BARRIER(: "+r"(value), "+r"(temp));
             value += temp;
         } else {
             value = index + 1;
@@ -967,7 +943,7 @@ void UpdateShopkeeperSmilePose(void)
             temp = s->xPosition;
             temp += 42;
             SpawnSecondarySprite(value, temp, 70);
-            s->pOamData = sShopkeeperSmileJumpOam;
+            GP_SET(s->pOamData, sShopkeeperSmileJumpOam);
             value = 0;
             *(volatile u8*)((u32)s + 22) = value;
             s->animationTimer = offset;
@@ -1005,7 +981,7 @@ void MoveShopkeeperSmileOffscreen(void)
         value += 8;
         s->yPosition = value;
     } else {
-        s->pOamData = (const struct AnimationFrame*)sShopkeeperSmileExitOam;
+        GP_SET(s->pOamData, (const struct AnimationFrame*)sShopkeeperSmileExitOam);
         value = 0;
         s->currentAnimationFrame = value;
         value = 0;
@@ -1025,7 +1001,7 @@ void WaitForShopkeeperSmileEffect(void)
 {
     struct PrimarySpriteData* s;
     u8* timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 byte;
     u8* ptr;
     u32 zero;
@@ -1046,7 +1022,7 @@ void WaitForShopkeeperSmileEffect(void)
             value = 198;
             m4aSongNumStart(value);
         } else if (byte == 0) {
-            s->pOamData = (const struct AnimationFrame*)sShopkeeperSmileWaitOam;
+            GP_SET(s->pOamData, (const struct AnimationFrame*)sShopkeeperSmileWaitOam);
             s->currentAnimationFrame = byte;
             s->animationTimer = byte;
         }
@@ -1055,7 +1031,7 @@ void WaitForShopkeeperSmileEffect(void)
         if (value == 4) {
             value = 60;
             s->pose = value;
-            s->pOamData = (const struct AnimationFrame*)sShopkeeperSmileFinishOam;
+            GP_SET(s->pOamData, (const struct AnimationFrame*)sShopkeeperSmileFinishOam);
             s->currentAnimationFrame = zero;
             byte = 0;
             s->animationTimer = zero;
@@ -1079,9 +1055,9 @@ void RotateShopkeeperSmile(void)
     u32 r0;
     u32 r1;
     s32 trig;
-    register s32 scale asm("r5");
-    register u8* angle asm("r6");
-    register const s16* table asm("r8");
+    register s32 scale PIN("r5");
+    register u8* angle PIN("r6");
+    register const s16* table PIN("r8");
     s = &gCurrentSprite;
     r1 = s->status;
     r0 = 0x80;
@@ -1165,9 +1141,9 @@ void ShrinkShopkeeperSmile(void)
     u32 r0;
     u32 r1;
     s32 trig;
-    register u8* angle asm("r5");
-    register const s16* table asm("r6");
-    register u8* scalePtr asm("r8");
+    register u8* angle PIN("r5");
+    register const s16* table PIN("r6");
+    register u8* scalePtr PIN("r8");
     s = &gCurrentSprite;
     r1 = s->status;
     r0 = 0x80;
@@ -1182,7 +1158,7 @@ void ShrinkShopkeeperSmile(void)
     r1 = 0;
     trig = *(s16*)r0;
     r0 = 39;
-    asm("" : "+r"(r0));
+    ASM_BARRIER(: "+r"(r0));
     r0 += (u32)s;
     scalePtr = (u8*)r0;
     r0 = *(u8*)r0;
@@ -1253,7 +1229,7 @@ void ShrinkShopkeeperSmile(void)
 void MoveShopkeeperTransformationIntoPosition(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
 
     value = gCurrentPassage;
@@ -1353,7 +1329,7 @@ item8:
 void MoveShopkeeperBugleIntoPosition(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 slot;
     struct PrimarySpriteData* child;
@@ -1414,9 +1390,9 @@ void WaitForShopkeeperBugleReady(void)
     u8* timer;
     u32 value;
     u32 next;
-    register u32 byte asm("r2");
+    register u32 byte PIN("r2");
     u32 slot;
-    register u32 ff asm("r4");
+    register u32 ff PIN("r4");
     s = &gCurrentSprite;
     slot = s->work3;
     timer = &s->work2;
@@ -1428,9 +1404,9 @@ void WaitForShopkeeperBugleReady(void)
     byte = value >> 24;
     if (byte != 0) {
         value = byte;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         if (value == 50) {
-            register struct PrimarySpriteData* base asm("r1");
+            register struct PrimarySpriteData* base PIN("r1");
             base = gSpriteData;
             value = 44;
             value *= slot;
@@ -1549,12 +1525,12 @@ void MoveBugleWithShopkeeper(void)
 
 void MoveShopkeeperVizormanIntoPosition(void)
 {
-    register s32 r0 asm("r0");
+    register s32 r0 PIN("r0");
     u32 r1;
     u32 r2;
     u32 r4;
     struct PrimarySpriteData* r5;
-    register u32 r6 asm("r6");
+    register u32 r6 PIN("r6");
     volatile u8* passagePtr;
 
     passagePtr = &gCurrentPassage;
@@ -1640,7 +1616,7 @@ passage4:
     r0 = r5->xPosition;
     r0 += 2;
     r5->xPosition = r0;
-    asm volatile("" : : "i"(44));
+    ASM_BARRIER_VOLATILE(: : "i"(44));
     goto add_secondary2;
 passage5:
     r0 = r4;
@@ -1653,7 +1629,7 @@ passage5:
     r0 = r5->xPosition;
     r0 += 2;
     r5->xPosition = r0;
-    asm volatile("" : : "i"(55));
+    ASM_BARRIER_VOLATILE(: : "i"(55));
     goto add_secondary2;
 passage_default:
     r0 = r4;
@@ -1701,7 +1677,7 @@ void WaitForShopkeeperVizormanReady(void)
     u8* timer;
     u32 value;
     u32 next;
-    register u32 byte asm("r2");
+    register u32 byte PIN("r2");
     u32 slot;
     s = &gCurrentSprite;
     slot = s->work3;
@@ -1713,9 +1689,9 @@ void WaitForShopkeeperVizormanReady(void)
     byte = value >> 24;
     if (byte != 0) {
         value = byte;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         if (value == 50) {
-            register struct PrimarySpriteData* base asm("r1");
+            register struct PrimarySpriteData* base PIN("r1");
             base = gSpriteData;
             value = 44;
             value *= slot;
@@ -1820,7 +1796,7 @@ void MoveVizormanWithShopkeeper(void)
 void MoveShopkeeperBlastCannonIntoPosition(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 slot;
     u32 temp;
 
@@ -1846,7 +1822,7 @@ void MoveShopkeeperBlastCannonIntoPosition(void)
         value += 2;
         s->xPosition = value;
         {
-            register struct PrimarySpriteData* base asm("r2");
+            register struct PrimarySpriteData* base PIN("r2");
             base = gSpriteData;
             value = 44;
             temp = slot;
@@ -1877,7 +1853,7 @@ void MoveShopkeeperBlastCannonIntoPosition(void)
 void WaitForShopkeeperBlastCannonReady(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 next;
     u8* timer;
     u32 slot;
@@ -1914,10 +1890,10 @@ void WaitForShopkeeperBlastCannonReady(void)
 void StartShopkeeperBlastCannonAttack(void)
 {
     struct PrimarySpriteData* s;
-    register u32 zero asm("r1");
+    register u32 zero PIN("r1");
     u32 value;
-    register u8* p asm("r0");
-    register u8* p2 asm("r1");
+    register u8* p PIN("r0");
+    register u8* p2 PIN("r1");
     s = &gCurrentSprite;
     zero = 0;
     value = 22;
@@ -1950,7 +1926,7 @@ void MoveBlastCannonWithShopkeeper(void)
         s->xPosition -= 2;
         {
             struct PrimarySpriteData* child;
-            register struct PrimarySpriteData* base asm("r2");
+            register struct PrimarySpriteData* base PIN("r2");
             base = gSpriteData;
             value = 44;
             child = (struct PrimarySpriteData*)slot;
@@ -1962,7 +1938,7 @@ void MoveBlastCannonWithShopkeeper(void)
     } else {
         s->status = byte;
         {
-            register struct PrimarySpriteData* base asm("r1");
+            register struct PrimarySpriteData* base PIN("r1");
             base = gSpriteData;
             value = 44;
             value *= slot;
@@ -1975,7 +1951,7 @@ void MoveBlastCannonWithShopkeeper(void)
 void MoveShopkeeperAppleBombIntoPosition(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 slot;
     u32 temp;
 
@@ -2001,7 +1977,7 @@ void MoveShopkeeperAppleBombIntoPosition(void)
         value += 2;
         s->xPosition = value;
         {
-            register struct PrimarySpriteData* base asm("r2");
+            register struct PrimarySpriteData* base PIN("r2");
             base = gSpriteData;
             value = 44;
             temp = slot;
@@ -2041,9 +2017,9 @@ void MoveShopkeeperAppleBombIntoPosition(void)
 void UpdateShopkeeperAppleBombPresentation(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 slot;
-    register u32 temp asm("r2");
+    register u32 temp PIN("r2");
 
     s = &gCurrentSprite;
     value = (u32)s + 42;
@@ -2065,7 +2041,7 @@ void UpdateShopkeeperAppleBombPresentation(void)
         }
     }
     {
-        register struct PrimarySpriteData* sp asm("r12");
+        register struct PrimarySpriteData* sp PIN("r12");
         sp = &gCurrentSprite;
         value = sp->work1;
         if (value == 0) {
@@ -2086,7 +2062,7 @@ void UpdateShopkeeperAppleBombPresentation(void)
                     temp -= 84;
                     child->xPosition = temp;
                     {
-                        register struct PrimarySpriteData* q2 asm("r2");
+                        register struct PrimarySpriteData* q2 PIN("r2");
                         q2 = sp;
                         temp = q2->yPosition;
                     }
@@ -2108,7 +2084,7 @@ void UpdateShopkeeperAppleBombPresentation(void)
                     temp += 100;
                     child->xPosition = temp;
                     {
-                        register struct PrimarySpriteData* q2 asm("r2");
+                        register struct PrimarySpriteData* q2 PIN("r2");
                         q2 = sp;
                         temp = q2->yPosition;
                     }
@@ -2125,7 +2101,7 @@ void UpdateShopkeeperAppleBombPresentation(void)
                 value += 12;
                 q->xPosition = value;
             } else if (value == 4) {
-                register struct PrimarySpriteData* q2 asm("r2");
+                register struct PrimarySpriteData* q2 PIN("r2");
                 q2 = sp;
                 value = q2->xPosition;
                 value += 4;
@@ -2159,7 +2135,7 @@ void BeginShopkeeperItemWait(void)
 void UpdateShopkeeperItemWait(void)
 {
     struct PrimarySpriteData* sprite;
-    register u8* timer asm("r1");
+    register u8* timer PIN("r1");
     u32 value;
 
     sprite = &gCurrentSprite;
@@ -2207,17 +2183,17 @@ void UpdateShopkeeperPostItemIdle(void)
 void InitShopkeeperTransition(void)
 {
     struct ShopkeeperDmaRegisters* dma;
-    register u32 r0 asm("r0");
+    register u32 r0 PIN("r0");
     u32 r1;
-    register u32 r2 asm("r2");
+    register u32 r2 PIN("r2");
     struct PrimarySpriteData* s;
-    register u32 status asm("r4");
-    register u32 zero asm("r5");
+    register u32 status PIN("r4");
+    register u32 zero PIN("r5");
     dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
     r0 = (u32)sShopkeeperItemTiles;
-    dma->src = (const void*)r0;
+    GP_SET(dma->src, (const void*)r0);
     r0 = 0x06013000;
-    dma->dst = (void*)r0;
+    GP_SET(dma->dst, (void*)r0);
     r0 = 0x80000800;
     dma->control = r0;
     r0 = dma->control;
@@ -2225,7 +2201,7 @@ void InitShopkeeperTransition(void)
     r1 = s->status;
     r2 = 129;
     r2 <<= 3;
-    asm("" : "+r"(r2));
+    ASM_BARRIER(: "+r"(r2));
     r0 = r2;
 
     zero = 0;
@@ -2246,7 +2222,7 @@ void InitShopkeeperTransition(void)
     s->hitboxExtentDown = 4;
     s->hitboxExtentLeft = 4;
     s->hitboxExtentRight = 4;
-    s->pOamData = sShopkeeperTransitionInitialOam;
+    GP_SET(s->pOamData, sShopkeeperTransitionInitialOam);
     s->currentAnimationFrame = zero;
     s->animationTimer = r2;
     s->work3 = zero;
@@ -2278,11 +2254,11 @@ void InitShopkeeperTransition(void)
 
 void UpdateShopkeeperTransitionFall(void)
 {
-    register struct PrimarySpriteData* s asm("r2");
-    register u8* indexPtr asm("r12");
+    register struct PrimarySpriteData* s PIN("r2");
+    register u8* indexPtr PIN("r12");
     u32 index;
     const s16* table;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     s32 signedValue;
     u32 velocity;
     struct PrimarySpriteData* sp;
@@ -2322,14 +2298,14 @@ void UpdateShopkeeperTransitionFall(void)
     value = func_8023A60(sp->yPosition, sp->xPosition);
     index = value;
     if (gSpriteCollisionResult != 0) {
-        register u32 zero asm("r1");
-        register u32 zeroHalf asm("r2");
+        register u32 zero PIN("r1");
+        register u32 zeroHalf PIN("r2");
         zero = 0;
         zeroHalf = 0;
         sp->yPosition = index;
         sp->pose = 111;
         sp->work0 = 8;
-        sp->pOamData = sShopkeeperTransitionImpactOam;
+        GP_SET(sp->pOamData, sShopkeeperTransitionImpactOam);
         sp->currentAnimationFrame = zero;
         sp->animationTimer = zeroHalf;
         value = 27;
@@ -2350,7 +2326,7 @@ void FinishShopkeeperTransitionWait(void)
     *timer = value;
     zero = (u8)value;
     if (zero == 0) {
-        sprite->pOamData = sShopkeeperSmileDropOam;
+        GP_SET(sprite->pOamData, sShopkeeperSmileDropOam);
         sprite->currentAnimationFrame = zero;
         sprite->animationTimer = zero;
         *timer = 60;
@@ -2371,13 +2347,13 @@ void StartShopkeeperTransitionLanding(void)
     *timer = value;
     zero = (u8)value;
     if (zero == 0) {
-        sprite->pOamData = sShopkeeperTransitionLandingOam;
+        GP_SET(sprite->pOamData, sShopkeeperTransitionLandingOam);
         sprite->currentAnimationFrame = zero;
         sprite->animationTimer = zero;
         *timer = 60;
         sprite->pose = 115;
         {
-            register u32 distance asm("r1");
+            register u32 distance PIN("r1");
             u32 bg;
             distance = sprite->xPosition >> 2;
             bg = gBg1XPosition >> 2;
@@ -2394,8 +2370,8 @@ void StartShopkeeperTransitionLanding(void)
 
 void UpdateShopkeeperTransitionRun(void)
 {
-    register struct PrimarySpriteData* s asm("r2");
-    register u32 value asm("r0");
+    register struct PrimarySpriteData* s PIN("r2");
+    register u32 value PIN("r0");
     u32 tmp;
     struct PrimarySpriteData* sp;
     s = &gCurrentSprite;
@@ -2411,7 +2387,7 @@ void UpdateShopkeeperTransitionRun(void)
     }
     sp->xPosition = value;
     {
-        register struct PrimarySpriteData* p asm("r4");
+        register struct PrimarySpriteData* p PIN("r4");
         p = sp;
         value = *(volatile u32*)((u32)p + 20);
         tmp = 0xFFFFFF;
@@ -2428,11 +2404,11 @@ void UpdateShopkeeperTransitionRun(void)
         value -= tmp;
         tmp = (u16)value;
         if (tmp == 80 || tmp == 152) {
-            p->pOamData = sShopkeeperTransitionRunOam;
+            GP_SET(p->pOamData, sShopkeeperTransitionRunOam);
             value = 0;
             *(volatile u8*)((u32)p + 22) = value;
             {
-                register u32 zero2 asm("r2");
+                register u32 zero2 PIN("r2");
                 zero2 = 0;
 
                 p->animationTimer = value;
@@ -2460,8 +2436,8 @@ void WaitForWarioTransitionPose(void)
 {
     struct PrimarySpriteData* s;
     u8* timer;
-    register u32 t asm("r1");
-    register u32 value asm("r0");
+    register u32 t PIN("r1");
+    register u32 value PIN("r0");
     s = &gCurrentSprite;
     timer = &s->work0;
     t = *timer;
@@ -2479,7 +2455,7 @@ void WaitForWarioTransitionPose(void)
         *timer = value;
         value = (u8)value;
         if (value > 89) {
-            s->pOamData = sShopkeeperTransitionWaitOam;
+            GP_SET(s->pOamData, sShopkeeperTransitionWaitOam);
             *(volatile u8*)((u32)s + 22) = t;
             *(volatile u16*)((u32)s + 20) = t;
             s->pose = 117;
@@ -2503,13 +2479,13 @@ void WaitForWarioTransitionPose(void)
 void BeginShopkeeperTransformationReturn(void)
 {
     u32 value;
-    register u32 sprite asm("r1");
+    register u32 sprite PIN("r1");
 
     value = gBossSequenceState;
     if (value > 15) {
         sprite = (u32)&gCurrentSprite;
         value = (u32)sShopkeeperSmileDropOam;
-        *(const struct AnimationFrame**)(sprite + 4) = (const struct AnimationFrame*)value;
+        GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(sprite + 4), (const struct AnimationFrame*)value);
         value = 0;
         *(volatile u8*)(sprite + 22) = value;
         *(volatile u16*)(sprite + 20) = value;
@@ -2527,7 +2503,7 @@ void BeginShopkeeperTransitionReturn(void)
     if (value == 17) {
         value = (u32)&gCurrentSprite;
         temp = (u32)sShopkeeperTransitionRunOam;
-        *(const struct AnimationFrame**)(value + 4) = (const struct AnimationFrame*)temp;
+        GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(value + 4), (const struct AnimationFrame*)temp);
         temp = 0;
         *(volatile u8*)(value + 22) = temp;
         *(volatile u16*)(value + 20) = temp;
@@ -2543,7 +2519,7 @@ void UpdateShopkeeperTransitionDeparture(void)
 {
     struct PrimarySpriteData* s;
     u32 saved;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     s = &gCurrentSprite;
     {
@@ -2556,7 +2532,7 @@ void UpdateShopkeeperTransitionDeparture(void)
             *timer = value;
             temp = (u8)value;
             if (temp == 0) {
-                s->pOamData = sShopkeeperIdleOam;
+                GP_SET(s->pOamData, sShopkeeperIdleOam);
                 s->currentAnimationFrame = temp;
                 s->animationTimer = temp;
                 s->status &= 0xFFBF;
@@ -2568,7 +2544,7 @@ void UpdateShopkeeperTransitionDeparture(void)
         m4aSongNumStart(27);
     }
     {
-        register u32 x asm("r0");
+        register u32 x PIN("r0");
         u32 bg;
         x = s->xPosition;
         x += 6;
@@ -2580,7 +2556,7 @@ void UpdateShopkeeperTransitionDeparture(void)
         x -= bg;
         x = (u16)x;
         if (x > 212) {
-            s->pOamData = sShopkeeperTransitionDepartureOam;
+            GP_SET(s->pOamData, sShopkeeperTransitionDepartureOam);
             x = 0;
             s->currentAnimationFrame = x;
             s->animationTimer = saved;
@@ -2596,10 +2572,10 @@ done:;
 
 void InitAppleBomb(void)
 {
-    register volatile u8* s asm("r12");
-    register u32 value asm("r0");
+    register volatile u8* s PIN("r12");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 flag asm("r2");
+    register u32 flag PIN("r2");
     u32 zeroHalf;
     u32 down;
     u32 side;
@@ -2607,7 +2583,7 @@ void InitAppleBomb(void)
     temp = *(volatile u16*)s;
     flag = 0x80;
     flag <<= 3;
-    asm("" : "+r"(flag));
+    ASM_BARRIER(: "+r"(flag));
     value = flag;
     flag = 0;
     zeroHalf = 0;
@@ -2636,7 +2612,7 @@ void InitAppleBomb(void)
     *(volatile u8*)value = temp;
     value = (u32)sAppleBombIdleOam;
     temp = (u32)s;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = flag;
     *(volatile u16*)(temp + 20) = zeroHalf;
     if (gCurrentRoom == 0) {
@@ -2651,7 +2627,7 @@ void StartAppleBombFuse(void)
 {
     struct PrimarySpriteData* s;
     s = &gCurrentSprite;
-    s->pOamData = sAppleBombFuseOam;
+    GP_SET(s->pOamData, sAppleBombFuseOam);
     s->currentAnimationFrame = 0;
     s->animationTimer = 0;
     s->work0 = 58;
@@ -2662,7 +2638,7 @@ void UpdateAppleBombFuse(void)
 {
     struct PrimarySpriteData* s;
     u8* p;
-    register u32 v asm("r0");
+    register u32 v PIN("r0");
     u32 z;
     s = &gCurrentSprite;
     p = &s->work0;
@@ -2678,7 +2654,7 @@ void UpdateAppleBombFuse(void)
         }
     } else {
         s->pose = 24;
-        s->pOamData = sAppleBombExplosionOam;
+        GP_SET(s->pOamData, sAppleBombExplosionOam);
         s->currentAnimationFrame = z;
         s->animationTimer = z;
     }
@@ -2688,8 +2664,8 @@ void StartAppleBombExplosion(void)
 {
     volatile u8* s;
     u32 p;
-    register u32 z asm("r1");
-    register u32 v asm("r0");
+    register u32 z PIN("r1");
+    register u32 v PIN("r0");
     s = (volatile u8*)&gCurrentSprite;
     p = (u32)s;
     p += 39;
@@ -2711,9 +2687,9 @@ void UpdateAppleBombFlight(void)
     u32 r2;
     struct PrimarySpriteData* r3;
     u32 r4;
-    register const s16* r5 asm("r5");
-    register u32 r6 asm("r6");
-    register u8* ip asm("r12");
+    register const s16* r5 PIN("r5");
+    register u32 r6 PIN("r6");
+    register u8* ip PIN("r12");
     struct PrimarySpriteData* s;
 
     s = &gCurrentSprite;
@@ -2729,7 +2705,7 @@ void UpdateAppleBombFlight(void)
     r0 &= r1;
     if (r0 == 0) {
         r1 = s->roomSlot;
-        asm volatile("" : : "r"(r1));
+        ASM_BARRIER_VOLATILE(: : "r"(r1));
         r3 = (struct PrimarySpriteData*)(u32)s->yPosition;
         r3 = (struct PrimarySpriteData*)((u32)r3 - 32);
         r0 = s->xPosition;
@@ -2745,7 +2721,7 @@ void UpdateAppleBombFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r0 = 42;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             r0 += (u32)r3;
             ip = (u8*)r0;
             r2 = *(u8*)r0;
@@ -2767,7 +2743,7 @@ void UpdateAppleBombFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -2779,7 +2755,7 @@ void UpdateAppleBombFlight(void)
             r0 += 16;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -2791,7 +2767,7 @@ void UpdateAppleBombFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -2803,7 +2779,7 @@ void UpdateAppleBombFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -2845,7 +2821,7 @@ fallback:
     r0 += 12;
     s->xPosition = r0;
     r6 = 42;
-    asm volatile("" : "+r"(r6));
+    ASM_BARRIER_VOLATILE(: "+r"(r6));
     r6 += (u32)s;
     ip = (u8*)r6;
     r2 = *(u8*)r6;
@@ -2893,14 +2869,14 @@ end:;
 void UpdateAppleBombBurst(void)
 {
     u32 r0;
-    register u32 r1 asm("r1");
+    register u32 r1 PIN("r1");
     struct PrimarySpriteData* r2;
     struct PrimarySpriteData* r3;
-    register u8* ip asm("r12");
+    register u8* ip PIN("r12");
 
     r3 = &gCurrentSprite;
     r0 = 39;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r0 += (u32)r3;
     ip = (u8*)r0;
     r0 = *(u8*)r0;
@@ -2918,7 +2894,7 @@ void UpdateAppleBombBurst(void)
         case 55:
             r0 = *(volatile u16*)((u8*)r2 + 8);
             r0 -= 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto y_to_r3_x_minus;
         case 50:
             r0 = *(volatile u16*)((u8*)r2 + 8);
@@ -2928,7 +2904,7 @@ void UpdateAppleBombBurst(void)
 
             r0 = *(volatile u16*)((u8*)r2 + 10);
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_to_r1;
         case 40:
             r0 = *(volatile u16*)((u8*)r2 + 8);
@@ -2938,7 +2914,7 @@ void UpdateAppleBombBurst(void)
 
             r0 = *(volatile u16*)((u8*)r2 + 10);
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_to_r1;
         case 29:
             r0 = *(volatile u16*)((u8*)r2 + 8);
@@ -2952,7 +2928,7 @@ void UpdateAppleBombBurst(void)
 
             r0 = *(volatile u16*)((u8*)r2 + 10);
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_to_r1;
         case 20:
         case 45:
@@ -3005,21 +2981,21 @@ end:;
 
 void InitPurchasedItemDisplay(void)
 {
-    register volatile u8* s asm("r12");
-    register u32 value asm("r0");
+    register volatile u8* s PIN("r12");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 flag asm("r2");
+    register u32 flag PIN("r2");
     u32 zero;
-    register u32 zeroHalf asm("r4");
+    register u32 zeroHalf PIN("r4");
 
     s = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)s;
 
     flag = 0x80;
     flag <<= 3;
-    asm("" : "+r"(flag));
+    ASM_BARRIER(: "+r"(flag));
     value = flag;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero = 0;
     zeroHalf = 0;
     value |= temp;
@@ -3059,19 +3035,19 @@ void InitPurchasedItemDisplay(void)
     flag = (u32)s;
     switch (value) {
         case 0:
-            *(const struct AnimationFrame**)(flag + 4) = sPurchasedAppleBombOam;
+            GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(flag + 4), sPurchasedAppleBombOam);
             break;
         case 1:
-            *(const struct AnimationFrame**)(flag + 4) = sPurchasedBlastCannonOam;
+            GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(flag + 4), sPurchasedBlastCannonOam);
             break;
         case 4:
-            *(const struct AnimationFrame**)(flag + 4) = sPurchasedBlackDogOam;
+            GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(flag + 4), sPurchasedBlackDogOam);
             break;
         case 6:
-            *(const struct AnimationFrame**)(flag + 4) = sPurchasedBigFistOam;
+            GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(flag + 4), sPurchasedBigFistOam);
             break;
         case 7:
-            *(const struct AnimationFrame**)(flag + 4) = sPurchasedBlackDragonOam;
+            GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(flag + 4), sPurchasedBlackDragonOam);
             break;
         default:
             *(volatile u16*)flag = 0;
@@ -3126,10 +3102,10 @@ void SpritePurchasedItemDisplay(void)
 
 void InitBlastCannon(void)
 {
-    register volatile u8* s asm("r12");
-    register u32 value asm("r0");
+    register volatile u8* s PIN("r12");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 flag asm("r2");
+    register u32 flag PIN("r2");
     u32 zeroHalf;
     u32 down;
     u32 side;
@@ -3137,7 +3113,7 @@ void InitBlastCannon(void)
     temp = *(volatile u16*)s;
     flag = 0x80;
     flag <<= 3;
-    asm("" : "+r"(flag));
+    ASM_BARRIER(: "+r"(flag));
     value = flag;
     flag = 0;
     zeroHalf = 0;
@@ -3166,7 +3142,7 @@ void InitBlastCannon(void)
     *(volatile u8*)value = temp;
     value = (u32)sBlastCannonIdleOam;
     temp = (u32)s;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = flag;
     *(volatile u16*)(temp + 20) = zeroHalf;
     if (gCurrentRoom == 0) {
@@ -3181,7 +3157,7 @@ void StartBlastCannonCountdown(void)
 {
     struct PrimarySpriteData* s;
     s = &gCurrentSprite;
-    s->pOamData = sBlastCannonCountdownOam;
+    GP_SET(s->pOamData, sBlastCannonCountdownOam);
     s->currentAnimationFrame = 0;
     s->animationTimer = 0;
     s->work0 = 64;
@@ -3191,9 +3167,9 @@ void StartBlastCannonCountdown(void)
 void UpdateBlastCannonCountdown(void)
 {
     struct PrimarySpriteData* s;
-    register u32 old asm("r0");
-    register u32 dec asm("r1");
-    register u32 value asm("r2");
+    register u32 old PIN("r0");
+    register u32 dec PIN("r1");
+    register u32 value PIN("r2");
     u8* p;
     s = &gCurrentSprite;
     p = &s->work0;
@@ -3206,7 +3182,7 @@ void UpdateBlastCannonCountdown(void)
     if (value == 0) {
         goto zero;
     }
-    asm("" : "=r"(old) : "0"(value));
+    ASM_BARRIER(: "=r"(old) : "0"(value));
     if (old != 32) {
         goto done;
     }
@@ -3216,7 +3192,7 @@ void UpdateBlastCannonCountdown(void)
 zero:
     old = 24;
     s->pose = old;
-    s->pOamData = sBlastCannonIdleOam;
+    GP_SET(s->pOamData, sBlastCannonIdleOam);
     s->currentAnimationFrame = value;
     s->animationTimer = value;
 done:;
@@ -3224,20 +3200,20 @@ done:;
 
 void InitBlastCannonball(void)
 {
-    register volatile u8* s asm("r12");
-    register u32 value asm("r0");
+    register volatile u8* s PIN("r12");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 flag asm("r2");
+    register u32 flag PIN("r2");
     u32 zero;
-    register u32 zeroHalf asm("r4");
+    register u32 zeroHalf PIN("r4");
     s = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)s;
 
     flag = 0x80;
     flag <<= 3;
-    asm("" : "+r"(flag));
+    ASM_BARRIER(: "+r"(flag));
     value = flag;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero = 0;
     zeroHalf = 0;
     value |= temp;
@@ -3264,7 +3240,7 @@ void InitBlastCannonball(void)
     *(volatile u8*)value = temp;
     value = (u32)sBlastCannonballOam;
     temp = (u32)s;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = zero;
     *(volatile u16*)(temp + 20) = zeroHalf;
     temp += 39;
@@ -3284,9 +3260,9 @@ void UpdateBlastCannonballFlight(void)
     u32 r2;
     struct PrimarySpriteData* r3;
     u32 r4;
-    register const s16* r5 asm("r5");
-    register u32 r6 asm("r6");
-    register u8* ip asm("r12");
+    register const s16* r5 PIN("r5");
+    register u32 r6 PIN("r6");
+    register u8* ip PIN("r12");
     struct PrimarySpriteData* s;
 
     s = &gCurrentSprite;
@@ -3302,7 +3278,7 @@ void UpdateBlastCannonballFlight(void)
     r0 &= r1;
     if (r0 == 0) {
         r1 = s->roomSlot;
-        asm volatile("" : : "r"(r1));
+        ASM_BARRIER_VOLATILE(: : "r"(r1));
         r3 = (struct PrimarySpriteData*)(u32)s->yPosition;
         r3 = (struct PrimarySpriteData*)((u32)r3 - 32);
         r0 = s->xPosition;
@@ -3318,7 +3294,7 @@ void UpdateBlastCannonballFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r0 = 42;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             r0 += (u32)r3;
             ip = (u8*)r0;
             r2 = *(u8*)r0;
@@ -3340,7 +3316,7 @@ void UpdateBlastCannonballFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -3352,7 +3328,7 @@ void UpdateBlastCannonballFlight(void)
             r0 += 16;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -3364,7 +3340,7 @@ void UpdateBlastCannonballFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -3376,7 +3352,7 @@ void UpdateBlastCannonballFlight(void)
             r0 += 12;
             r3->xPosition = r0;
             r6 = 42;
-            asm volatile("" : "+r"(r6));
+            ASM_BARRIER_VOLATILE(: "+r"(r6));
             r6 += (u32)r3;
             ip = (u8*)r6;
             r2 = *(u8*)r6;
@@ -3418,7 +3394,7 @@ fallback:
     r0 += 12;
     s->xPosition = r0;
     r6 = 42;
-    asm volatile("" : "+r"(r6));
+    ASM_BARRIER_VOLATILE(: "+r"(r6));
     r6 += (u32)s;
     ip = (u8*)r6;
     r2 = *(u8*)r6;
@@ -3466,14 +3442,14 @@ end:;
 void UpdateBlastCannonballBurst(void)
 {
     u32 r0;
-    register u32 r1 asm("r1");
+    register u32 r1 PIN("r1");
     struct PrimarySpriteData* r2;
     struct PrimarySpriteData* r3;
-    register u8* ip asm("r12");
+    register u8* ip PIN("r12");
 
     r3 = &gCurrentSprite;
     r0 = 39;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r0 += (u32)r3;
     ip = (u8*)r0;
     r0 = *(u8*)r0;
@@ -3491,7 +3467,7 @@ void UpdateBlastCannonballBurst(void)
         case 55:
             r0 = *(volatile u16*)((u8*)r2 + 8);
             r0 -= 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto y_to_r3_x_minus;
         case 50:
             r0 = *(volatile u16*)((u8*)r2 + 8);
@@ -3501,7 +3477,7 @@ void UpdateBlastCannonballBurst(void)
 
             r0 = *(volatile u16*)((u8*)r2 + 10);
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_to_r1;
         case 40:
             r0 = *(volatile u16*)((u8*)r2 + 8);
@@ -3511,7 +3487,7 @@ void UpdateBlastCannonballBurst(void)
 
             r0 = *(volatile u16*)((u8*)r2 + 10);
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_to_r1;
         case 30:
             r0 = *(volatile u16*)((u8*)r2 + 8);
@@ -3525,7 +3501,7 @@ void UpdateBlastCannonballBurst(void)
 
             r0 = *(volatile u16*)((u8*)r2 + 10);
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_to_r1;
         case 20:
         case 45:
@@ -3647,7 +3623,7 @@ void UpdateVizormanBeamPalette(void)
     u32 value;
     u32 temp;
     u32 test;
-    register struct ShopkeeperDmaRegisters* dma asm("r2");
+    register struct ShopkeeperDmaRegisters* dma PIN("r2");
     value = gMainTimer;
     test = 1;
     test &= value;
@@ -3667,9 +3643,9 @@ void UpdateVizormanBeamPalette(void)
         value <<= 5;
         temp = (u32)sVizormanBeamPaletteFrames;
         value += temp;
-        dma->src = (const void*)value;
+        GP_SET(dma->src, (const void*)value);
         value = 0x50003A0;
-        dma->dst = (void*)value;
+        GP_SET(dma->dst, (void*)value);
         value = 0x80000010;
         dma->control = value;
         value = dma->control;
@@ -3679,10 +3655,10 @@ void InitVizorman(void)
 {
     struct PrimarySpriteData* s;
     u32 input;
-    register u32 value asm("r0");
-    register u32 status asm("r4");
-    register u32 zero asm("r5");
-    register u32 temp asm("r2");
+    register u32 value PIN("r0");
+    register u32 status PIN("r4");
+    register u32 zero PIN("r5");
+    register u32 temp PIN("r2");
     u32 down;
     u32 side;
 
@@ -3690,7 +3666,7 @@ void InitVizorman(void)
     input = s->status;
     temp = 0x80;
     temp <<= 3;
-    asm("" : "+r"(temp));
+    ASM_BARRIER(: "+r"(temp));
     value = temp;
     zero = 0;
     temp = 0;
@@ -3719,7 +3695,7 @@ void InitVizorman(void)
     value++;
     *(volatile u8*)value = input;
     value = (u32)sVizormanIdleOam;
-    s->pOamData = (const struct AnimationFrame*)value;
+    GP_SET(s->pOamData, (const struct AnimationFrame*)value);
     s->currentAnimationFrame = zero;
     s->animationTimer = temp;
     if (gCurrentRoom == 0) {
@@ -3746,16 +3722,16 @@ void SpawnVizormanBeamActors(void)
 void InitVizormanBeamCore(void)
 {
     volatile u8* sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 zero asm("r2");
+    register u32 zero PIN("r2");
     u32 zeroHalf;
 
     sprite = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)sprite;
     zero = 0x80;
     zero <<= 3;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = zero;
     zero = 0;
     zeroHalf = 0;
@@ -3783,7 +3759,7 @@ void InitVizormanBeamCore(void)
     *(volatile u8*)value = temp;
     value = (u32)sVizormanBeamCoreInitialOam;
     temp = (u32)sprite;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = zero;
     *(volatile u16*)(temp + 20) = zeroHalf;
     value = 18;
@@ -3805,7 +3781,7 @@ void StartVizormanBeamCoreActive(void)
     v = *p - 1;
     *p = v;
     if ((u8)v == 0) {
-        s->pOamData = sVizormanBeamCoreActiveOam;
+        GP_SET(s->pOamData, sVizormanBeamCoreActiveOam);
         s->currentAnimationFrame = 0;
         s->animationTimer = 0;
         s->pose = 20;
@@ -3822,7 +3798,7 @@ void StartVizormanBeamCoreEnd(void)
     v = *p - 1;
     *p = v;
     if ((u8)v == 0) {
-        s->pOamData = sVizormanBeamCoreEndOam;
+        GP_SET(s->pOamData, sVizormanBeamCoreEndOam);
         s->currentAnimationFrame = 0;
         s->animationTimer = 0;
         s->pose = 22;
@@ -3843,17 +3819,17 @@ void UpdateVizormanBeamCoreEnd(void)
 
 void InitVizormanBeamGlow(void)
 {
-    register volatile u8* sprite asm("r12");
-    register u32 value asm("r0");
+    register volatile u8* sprite PIN("r12");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 zero asm("r2");
+    register u32 zero PIN("r2");
     u32 zeroHalf;
 
     sprite = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)sprite;
     zero = 0x80;
     zero <<= 3;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = zero;
     zero = 0;
     zeroHalf = 0;
@@ -3881,7 +3857,7 @@ void InitVizormanBeamGlow(void)
     *(volatile u8*)value = temp;
     value = (u32)sVizormanBeamGlowInitialOam;
     temp = (u32)sprite;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = zero;
     *(volatile u16*)(temp + 20) = zeroHalf;
     value = 18;
@@ -3902,9 +3878,9 @@ void StartVizormanBeamGlow(void)
     *timer = value;
     if ((s32)(value << 24) == 0) {
         if (gCurrentPassage != 0) {
-            s->pOamData = sVizormanBeamGlowStartOam;
+            GP_SET(s->pOamData, sVizormanBeamGlowStartOam);
         } else {
-            s->pOamData = sVizormanBeamGlowActiveOam;
+            GP_SET(s->pOamData, sVizormanBeamGlowActiveOam);
         }
         s->currentAnimationFrame = 0;
         s->animationTimer = 0;
@@ -3917,8 +3893,8 @@ void UpdateVizormanBeamGlowLifetime(void)
 {
     struct PrimarySpriteData* s;
     u8* p;
-    register u32 old asm("r0");
-    register u32 n asm("r1");
+    register u32 old PIN("r0");
+    register u32 n PIN("r1");
     s = &gCurrentSprite;
     p = &s->work0;
     old = *p;
@@ -3990,10 +3966,10 @@ void SpriteVizormanBeamGlow(void)
 
 void InitBugle(void)
 {
-    register volatile u8* s asm("r12");
-    register u32 value asm("r0");
+    register volatile u8* s PIN("r12");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 r2 asm("r2");
+    register u32 r2 PIN("r2");
     u32 zeroHalf;
     u32 down;
     u32 side;
@@ -4001,7 +3977,7 @@ void InitBugle(void)
     temp = *(volatile u16*)s;
     r2 = 0x80;
     r2 <<= 3;
-    asm("" : "+r"(r2));
+    ASM_BARRIER(: "+r"(r2));
     value = r2;
     r2 = 0;
     zeroHalf = 0;
@@ -4030,7 +4006,7 @@ void InitBugle(void)
     *(volatile u8*)value = temp;
     value = (u32)sBugleIdleOam;
     temp = (u32)s;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = r2;
     *(volatile u16*)(temp + 20) = zeroHalf;
     if (gCurrentRoom == 0) {
@@ -4045,7 +4021,7 @@ void StartBugleAttack(void)
 {
     struct PrimarySpriteData* s;
     s = &gCurrentSprite;
-    s->pOamData = sBugleAttackOam;
+    GP_SET(s->pOamData, sBugleAttackOam);
     s->currentAnimationFrame = 0;
     s->animationTimer = 0;
     s->work0 = 0;
@@ -4058,7 +4034,7 @@ void UpdateBugleAttack(void)
 {
     struct PrimarySpriteData* s;
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 zero;
 
     s = &gCurrentSprite;
@@ -4117,7 +4093,7 @@ void UpdateBugleAttack(void)
         temp = (u32)s;
     }
     {
-        register u8* ptr asm("r2");
+        register u8* ptr PIN("r2");
         ptr = (u8*)temp;
         ptr += 39;
         value = *ptr;
@@ -4129,7 +4105,7 @@ void UpdateBugleAttack(void)
             value = 24;
             ((struct PrimarySpriteData*)temp)->pose = value;
             value = (u32)sBugleIdleOam;
-            *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+            GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
             ((struct PrimarySpriteData*)temp)->currentAnimationFrame = zero;
             ((struct PrimarySpriteData*)temp)->animationTimer = zero;
         }
@@ -4138,12 +4114,12 @@ void UpdateBugleAttack(void)
 
 void SelectBugleNoteAnimation(void)
 {
-    register volatile u8* sprite asm("r12");
-    register u32 r0 asm("r0");
+    register volatile u8* sprite PIN("r12");
+    register u32 r0 PIN("r0");
     u32 r1;
-    register u32 r2 asm("r2");
+    register u32 r2 PIN("r2");
     u32 r3;
-    register u32 r4 asm("r4");
+    register u32 r4 PIN("r4");
     r0 = (u32)&gCurrentSprite;
     sprite = (volatile u8*)r0;
     r1 = *(volatile u16*)r0;
@@ -4151,7 +4127,7 @@ void SelectBugleNoteAnimation(void)
     r2 = 144;
     r2 <<= 3;
 
-    asm("" : "=r"(r0) : "0"(r2));
+    ASM_BARRIER(: "=r"(r0) : "0"(r2));
     r4 = 0;
     r3 = 0;
     r0 |= r1;
@@ -4243,15 +4219,15 @@ done:;
 
 void UpdateBugleNoteAffine(void)
 {
-    register u32 r0 asm("r0");
+    register u32 r0 PIN("r0");
     u32 r1;
-    register struct PrimarySpriteData* r2 asm("r2");
+    register struct PrimarySpriteData* r2 PIN("r2");
     struct PrimarySpriteData* r3;
     s32 r4;
     s32 r5;
-    register struct PrimarySpriteData* r6 asm("r6");
+    register struct PrimarySpriteData* r6 PIN("r6");
     s32 r7;
-    register u8* r8 asm("r8");
+    register u8* r8 PIN("r8");
 
     r7 = 0;
     r3 = &gCurrentSprite;
@@ -4311,7 +4287,7 @@ void UpdateBugleNoteAffine(void)
         set_affine_bit:
             r1 = r3->status;
             r2 = (struct PrimarySpriteData*)(129 << 7);
-            asm volatile("" : "+r"(r2));
+            ASM_BARRIER_VOLATILE(: "+r"(r2));
             r0 = (u32)r2;
             r0 |= r1;
             r3->status = r0;
@@ -4347,13 +4323,13 @@ scale_ready:
          * constraints preserve the target's zero-index register allocation. */
         r2 = 0;
         {
-            register u32 r0Live asm("r0");
-            register u32 r1Live asm("r1");
+            register u32 r0Live PIN("r0");
+            register u32 r1Live PIN("r1");
 
             /* Both registers must be unavailable for the C signed load to use r2. */
-            asm("" : "=r"(r0Live), "=r"(r1Live));
+            ASM_BARRIER(: "=r"(r0Live), "=r"(r1Live));
             r4 = *(const s16 *)r4;
-            asm("" : : "r"(r0Live), "r"(r1Live));
+            ASM_BARRIER(: : "r"(r0Live), "r"(r1Live));
         }
         r0 = r7;
         r0 = FixedInverse(r0);
@@ -4376,7 +4352,7 @@ scale_ready:
     } else {
         r5 = (s32)sSinCosTable;
         r0 = 39;
-        asm volatile("" : "+r"(r0));
+        ASM_BARRIER_VOLATILE(: "+r"(r0));
         r0 += (u32)r6;
         r8 = (u8*)r0;
         r0 = *(u8*)r0;
@@ -4397,12 +4373,12 @@ scale_ready:
         r0 += r5;
         r1 = 0;
         {
-            register u32 r2Live asm("r2");
+            register u32 r2Live PIN("r2");
 
             /* Preserve r1 as the index register for this existing C read. */
-            asm("" : "=r"(r2Live));
+            ASM_BARRIER(: "=r"(r2Live));
             r4 = *(s16 *)(r0 + r1);
-            asm("" : : "r"(r2Live));
+            ASM_BARRIER(: : "r"(r2Live));
         }
         r0 = r7;
         r0 = FixedInverse(r0);
@@ -4416,12 +4392,12 @@ scale_ready:
         r0 += r5;
         r1 = 0;
         {
-            register u32 r2Live asm("r2");
+            register u32 r2Live PIN("r2");
 
             /* Preserve r1 as the index register for this existing C read. */
-            asm("" : "=r"(r2Live));
+            ASM_BARRIER(: "=r"(r2Live));
             r4 = *(s16 *)(r0 + r1);
-            asm("" : : "r"(r2Live));
+            ASM_BARRIER(: : "r"(r2Live));
         }
         r4 = -r4;
         r0 = r7;
@@ -4437,12 +4413,12 @@ scale_ready:
         r0 += r5;
         r1 = 0;
         {
-            register u32 r2Live asm("r2");
+            register u32 r2Live PIN("r2");
 
             /* Preserve r1 as the index register for this existing C read. */
-            asm("" : "=r"(r2Live));
+            ASM_BARRIER(: "=r"(r2Live));
             r4 = *(s16 *)(r0 + r1);
-            asm("" : : "r"(r2Live));
+            ASM_BARRIER(: : "r"(r2Live));
         }
         r0 = r7;
         r0 = FixedInverse(r0);
@@ -4537,16 +4513,16 @@ done:;
 void InitBlackDog(void)
 {
     volatile u8* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 r2 asm("r2");
+    register u32 r2 PIN("r2");
     u32 zero;
     u32 side;
     s = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)s;
     r2 = 0x81;
     r2 <<= 3;
-    asm("" : "+r"(r2));
+    ASM_BARRIER(: "+r"(r2));
     value = r2;
     zero = 0;
     r2 = 0;
@@ -4577,7 +4553,7 @@ void InitBlackDog(void)
     value++;
     *(volatile u8*)value = temp;
     value = (u32)sBlackDogIdleOam;
-    *(const struct AnimationFrame**)(s + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(s + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(s + 22) = zero;
     *(volatile u16*)(s + 20) = r2;
     if (gCurrentRoom == 0) {
@@ -4599,15 +4575,15 @@ void StartBlackDogAttack(void)
     u32 r0;
     s32 r1;
     struct PrimarySpriteData* r2;
-    register u32 r3 asm("r3");
+    register u32 r3 PIN("r3");
     s32 r4;
     const s16* r5;
     u32 r6;
-    register u8* ip asm("r12");
+    register u8* ip PIN("r12");
 
     r2 = &gCurrentSprite;
     r0 = 42;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r0 += (u32)r2;
     ip = (u8*)r0;
     r3 = *(u8*)r0;
@@ -4700,10 +4676,10 @@ void UpdateBlackDogAttack(void)
 {
     u32 r0;
     u32 r1;
-    register u32 r2 asm("r2");
+    register u32 r2 PIN("r2");
     struct PrimarySpriteData* r3;
-    register u32 r4 asm("r4");
-    register u32 r5 asm("r5");
+    register u32 r4 PIN("r4");
+    register u32 r5 PIN("r5");
 
     r3 = &gCurrentSprite;
     r0 = r3->yPosition;
@@ -4755,13 +4731,13 @@ void UpdateBlackDogAttack(void)
             r0 = r2;
 
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 30:
         case 80:
             r0 = r4;
             r0 -= 32;
-            asm volatile("" : : : "cc");
+            ASM_BARRIER_VOLATILE(: : : "cc");
             goto y_done_x_minus;
         case 25:
         case 75:
@@ -4772,7 +4748,7 @@ void UpdateBlackDogAttack(void)
 
             r0 = r2;
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 15:
         case 65:
@@ -4783,7 +4759,7 @@ void UpdateBlackDogAttack(void)
 
             r0 = r2;
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 10:
         case 35:
@@ -4840,7 +4816,7 @@ void UpdateBlackDogCollision(void)
     u32 index;
     const s16* table;
     u32 value;
-    register s32 signedValue asm("r1");
+    register s32 signedValue PIN("r1");
     u32 velocity;
     u32 zero;
     s = &gCurrentSprite;
@@ -4871,7 +4847,7 @@ void UpdateBlackDogCollision(void)
             s->pose = 111;
             s->status ^= 0x40;
         } else {
-            register u8* timer asm("r1");
+            register u8* timer PIN("r1");
             s->pose = 22;
             timer = &s->work0;
             value = 60;
@@ -4884,7 +4860,7 @@ void FinishBlackDogAttack(void)
 {
     struct PrimarySpriteData* s;
     u32 v;
-    register u8* p asm("r1");
+    register u8* p PIN("r1");
     s = &gCurrentSprite;
     p = &s->work0;
     v = *p;
@@ -4931,17 +4907,17 @@ void SpriteBlackDog(void)
 void InitLargeLips(void)
 {
     volatile u8* s;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 flag asm("r2");
+    register u32 flag PIN("r2");
     u32 zero;
-    register u32 side asm("r5");
+    register u32 side PIN("r5");
     s = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)s;
 
     flag = 129;
     flag <<= 3;
-    asm("" : "+r"(flag));
+    ASM_BARRIER(: "+r"(flag));
     value = flag;
 
     zero = 0;
@@ -4969,7 +4945,7 @@ void InitLargeLips(void)
     value++;
     *(volatile u8*)value = temp;
     value = (u32)sLargeLipsIdleOam;
-    *(const struct AnimationFrame**)(s + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(s + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(s + 22) = zero;
     *(volatile u16*)(s + 20) = flag;
     if (gCurrentRoom == 0) {
@@ -4989,12 +4965,12 @@ void InitLargeLips(void)
 void MoveLargeLipsIntoPosition(void)
 {
     struct PrimarySpriteData* s;
-    register u32 value asm("r0");
-    register u8* indexPtr asm("r12");
-    register u32 index asm("r3");
-    register const s16* table asm("r5");
-    register u32 offset asm("r4");
-    register u32 zero asm("r6");
+    register u32 value PIN("r0");
+    register u8* indexPtr PIN("r12");
+    register u32 index PIN("r3");
+    register const s16* table PIN("r5");
+    register u32 offset PIN("r4");
+    register u32 zero PIN("r6");
     s32 tmp;
 
     s = &gCurrentSprite;
@@ -5065,7 +5041,7 @@ void MoveLargeLipsIntoPosition(void)
         }
     }
     zero = 39;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     zero += (u32)s;
     value = *(volatile u8*)zero;
     value -= 1;
@@ -5074,7 +5050,7 @@ void MoveLargeLipsIntoPosition(void)
     if (index == 0) {
         tmp = 18;
         s->pose = tmp;
-        s->pOamData = sLargeLipsMoveOam;
+        GP_SET(s->pOamData, sLargeLipsMoveOam);
         s->currentAnimationFrame = index;
         s->animationTimer = index;
         *(volatile u8*)zero = tmp;
@@ -5086,7 +5062,7 @@ void StartLargeLipsKiss(void)
     struct PrimarySpriteData* s;
     u8* timer;
     u32 value;
-    register u32 zero asm("r1");
+    register u32 zero PIN("r1");
     u32 z;
     volatile u32 stackSlot;
     s = &gCurrentSprite;
@@ -5096,7 +5072,7 @@ void StartLargeLipsKiss(void)
     z = (u8)value;
     if (z == 0) {
         s->pose = 19;
-        s->pOamData = sLargeLipsKissOam;
+        GP_SET(s->pOamData, sLargeLipsKissOam);
         s->currentAnimationFrame = z;
         zero = 0;
         s->animationTimer = z;
@@ -5108,8 +5084,12 @@ void StartLargeLipsKiss(void)
         value = s->xPosition;
         value -= 64;
         stackSlot = value;
-        asm("" ::: "r1");
+        ASM_BARRIER_ARM(::: "r1");
+#ifdef PORTABLE
+        SpawnHighPriorityPrimarySprite(201, 0, 0, z, stackSlot);
+#else
         ((void (*)(u32, u32, u32, u32))SpawnHighPriorityPrimarySprite)(201, 0, 0, z);
+#endif
         func_8026E78();
         m4aSongNumStart(513);
     }
@@ -5117,163 +5097,52 @@ void StartLargeLipsKiss(void)
 
 void UpdateLargeLipsKiss(void)
 {
-    register s32 r0 asm("r0");
-    register u32 r1 asm("r1");
-    u32 r2;
-    u32 r3;
-    u8* r4;
-    struct PrimarySpriteData* s;
-    volatile u32 stackSlot;
+    struct PrimarySpriteData *s = &gCurrentSprite;
+    u8 *work2 = &s->work2;
+    u8 timer;
 
-    s = &gCurrentSprite;
-    r4 = &s->work2;
-    r0 = *r4;
-    r1 = r0 + 1;
-    *r4 = r1;
-    r0 <<= 24;
-    r1 = (u32)r0 >> 24;
-    r0 = gCurrentPassage;
-    if (r0 == 1) {
-        goto passage1;
-    }
-    /*
-     * Equivalent C comparisons make agbcc invert and reorder this branch tree.
-     * Keep only the target cmp/blt pair; all state logic remains in C.
-     */
-    asm volatile("cmp r0, #1\n\tblt .L_test51ed8_countdown");
-    if (r0 > 5) {
-        goto countdown;
-    }
-    if (r1 != 25) {
-        goto check50;
-    }
+    timer = (*work2)++;
 
-    r3 = s->yPosition;
-    r3 -= 128;
-    r0 = s->xPosition;
-    r0 -= 64;
-    stackSlot = r0;
-    r0 = 201;
-    r1 = 1;
-
-    goto call_spawn;
-
-passage1:
-    if (r1 != 40) {
-        goto passage1_check80;
+    switch (gCurrentPassage) {
+        case 1:
+            if (timer == 40) {
+                SpawnHighPriorityPrimarySprite(201, 1, 0, s->yPosition - 128, s->xPosition - 64);
+            } else if (timer == 80) {
+                SpawnHighPriorityPrimarySprite(201, 2, 0, s->yPosition - 128, s->xPosition - 64);
+            } else if (timer == 120) {
+                SpawnHighPriorityPrimarySprite(201, 0, 0, s->yPosition - 128, s->xPosition - 64);
+            } else if (timer == 160) {
+                SpawnHighPriorityPrimarySprite(201, 1, 0, s->yPosition - 128, s->xPosition - 64);
+            }
+            break;
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+            if (timer == 25) {
+                SpawnHighPriorityPrimarySprite(201, 1, 0, s->yPosition - 128, s->xPosition - 64);
+            } else if (timer == 50) {
+                SpawnHighPriorityPrimarySprite(201, 2, 0, s->yPosition - 128, s->xPosition - 64);
+            } else if (timer == 75) {
+                SpawnHighPriorityPrimarySprite(201, 0, 0, s->yPosition - 128, s->xPosition - 64);
+                *work2 = 0;
+            }
+            break;
     }
 
-    r3 = s->yPosition;
-    r3 -= 128;
-    r0 = s->xPosition;
-    r0 -= 64;
-    stackSlot = r0;
-    r0 = 201;
-    r1 = 1;
-    asm volatile("" : : "i"(140));
-    goto call_spawn;
-passage1_check80:
-    if (r1 == 80) {
-        goto spawn2;
+    if (--gCurrentSprite.work0 == 0) {
+        gCurrentSprite.status ^= 0x40;
+        gCurrentSprite.pose = 20;
+        GP_SET(gCurrentSprite.pOamData, sLargeLipsIdleOam);
+        gCurrentSprite.currentAnimationFrame = 0;
+        gCurrentSprite.animationTimer = 0;
+        gCurrentSprite.work0 = 112;
+        gCurrentSprite.work3 = 0;
+        if (gCurrentPassage == 5) {
+            m4aSongNumStart(0x2AD);
+            gCurrentSprite.pose = 110;
+        }
     }
-    if (r1 != 120) {
-        goto passage1_check160;
-    }
-    r3 = s->yPosition;
-    r3 -= 128;
-    r0 = s->xPosition;
-    r0 -= 64;
-    stackSlot = r0;
-    r0 = 201;
-    r1 = 0;
-    goto call_spawn;
-passage1_check160:
-    if (r1 != 160) {
-        goto countdown;
-    }
-
-    r3 = s->yPosition;
-    r3 -= 128;
-    r0 = s->xPosition;
-    r0 -= 64;
-    stackSlot = r0;
-    r0 = 201;
-    r1 = 1;
-    asm volatile("" : : "i"(260));
-    goto call_spawn;
-
-check50:
-    if (r1 == 50) {
-        goto spawn2;
-    }
-    goto check75;
-
-spawn2:
-    r3 = s->yPosition;
-    r3 -= 128;
-    r0 = s->xPosition;
-    r0 -= 64;
-    stackSlot = r0;
-    r0 = 201;
-    r1 = 2;
-call_spawn:
-    r2 = 0;
-    ((void (*)(u32, u32, u32, u32))SpawnHighPriorityPrimarySprite)(r0, r1, r2, r3);
-    goto countdown;
-
-check75:
-    if (r1 != 75) {
-        goto countdown;
-    }
-    r3 = s->yPosition;
-    r3 -= 128;
-    r0 = s->xPosition;
-    r0 -= 64;
-    stackSlot = r0;
-    r0 = 201;
-    r1 = 0;
-    r2 = 0;
-    ((void (*)(u32, u32, u32, u32))SpawnHighPriorityPrimarySprite)(r0, r1, r2, r3);
-    r0 = 0;
-    *r4 = r0;
-
-countdown:
-    /* Target of the localized cmp/blt boundary above; emits no instruction. */
-    asm volatile(".L_test51ed8_countdown:");
-    r4 = (u8*)&gCurrentSprite;
-    r3 = (u32)r4;
-    r3 += 39;
-    r0 = *(u8*)r3;
-    r0--;
-    *(u8*)r3 = r0;
-    r2 = (u8)r0;
-    if (r2 != 0) {
-        goto end;
-    }
-    r0 = *(u16*)r4;
-    r1 = 64;
-    r0 ^= r1;
-    r1 = 0;
-    *(u16*)r4 = r0;
-    r0 = 20;
-    r4[28] = r0;
-    *(const struct AnimationFrame**)(r4 + 4) = sLargeLipsIdleOam;
-    r4[22] = r1;
-    ((struct PrimarySpriteData*)r4)->animationTimer = r2;
-    r0 = 112;
-    *(u8*)r3 = r0;
-    r0 = (u32)r4;
-    r0 += 42;
-    *(u8*)r0 = r1;
-    r0 = gCurrentPassage;
-    if (r0 != 5) {
-        goto end;
-    }
-    r0 = 0x2AD;
-    m4aSongNumStart(r0);
-    r0 = 110;
-    r4[28] = r0;
-end:;
 }
 
 void UpdateLargeLipsRetreat(void)
@@ -5324,7 +5193,7 @@ void UpdateLargeLipsCollision(void)
     const s16* table;
     u32 value;
     s32 signedValue;
-    register u32 velocity asm("r3");
+    register u32 velocity PIN("r3");
     u32 zero;
     s = &gCurrentSprite;
     indexPtr = &s->work3;
@@ -5357,20 +5226,20 @@ void UpdateLargeLipsCollision(void)
 
 void InitLargeLipsKissEffect(void)
 {
-    register volatile u8* s asm("r12");
-    register u32 value asm("r0");
+    register volatile u8* s PIN("r12");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 flag asm("r2");
+    register u32 flag PIN("r2");
     u32 zero;
-    register u32 zeroHalf asm("r4");
+    register u32 zeroHalf PIN("r4");
     s = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)s;
 
     flag = 137;
     flag <<= 7;
-    asm("" : "+r"(flag));
+    ASM_BARRIER(: "+r"(flag));
     value = flag;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero = 0;
     zeroHalf = 0;
     value |= temp;
@@ -5417,13 +5286,13 @@ void InitLargeLipsKissEffect(void)
 case1:
     value = (u32)sLargeLipsKissEffectBOam;
     flag = (u32)s;
-    *(const struct AnimationFrame**)(flag + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(flag + 4), (const struct AnimationFrame*)value);
     goto done;
 case2:
     value = (u32)sLargeLipsKissEffectCOam;
     temp = (u32)s;
 store:
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
 done:;
 }
 
@@ -5431,7 +5300,7 @@ void ToggleLargeLipsKissEffectFlip(void)
 {
     struct PrimarySpriteData* s;
     u8* p;
-    register u32 work asm("r1");
+    register u32 work PIN("r1");
     u32 v;
     s = &gCurrentSprite;
     p = &s->work2;
@@ -5449,7 +5318,7 @@ void ToggleLargeLipsKissEffectFlip(void)
     }
     s->status = v;
     {
-        register u8* q asm("r1");
+        register u8* q PIN("r1");
         q = &s->work2;
         v = *q;
         v++;
@@ -5461,7 +5330,7 @@ void ToggleLargeLipsKissEffectFlipReverse(void)
 {
     struct PrimarySpriteData* s;
     u8* p;
-    register u32 work asm("r1");
+    register u32 work PIN("r1");
     u32 v;
     s = &gCurrentSprite;
     p = &s->work2;
@@ -5479,7 +5348,7 @@ void ToggleLargeLipsKissEffectFlipReverse(void)
     }
     s->status = v;
     {
-        register u8* q asm("r1");
+        register u8* q PIN("r1");
         q = &s->work2;
         v = *q;
         v++;
@@ -5559,11 +5428,11 @@ void MoveLargeLipsKissEffect(void)
 {
     struct PrimarySpriteData* s;
     u32 r0;
-    register u32 r1 asm("r1");
+    register u32 r1 PIN("r1");
     u32 r2;
     u32 r3;
     s32 r4;
-    register s32 r5 asm("r5");
+    register s32 r5 PIN("r5");
     u8* work3;
     s32 scale;
     s32 ended;
@@ -5578,7 +5447,7 @@ void MoveLargeLipsKissEffect(void)
     }
     ended = 0;
     r1 = 42;
-    asm("" : "+r"(r1));
+    ASM_BARRIER(: "+r"(r1));
     r1 += (u32)s;
     work3 = (u8*)r1;
     r2 = *(u8*)r1;
@@ -5655,12 +5524,12 @@ void FadeLargeLipsKissEffect(void)
 {
     struct PrimarySpriteData* s;
     register u32 r0;
-    register u32 r1 asm("r1");
+    register u32 r1 PIN("r1");
     u32 r2;
-    register u32 r3 asm("r3");
+    register u32 r3 PIN("r3");
     s32 r4;
     s32 r5;
-    register u8* work3 asm("r12");
+    register u8* work3 PIN("r12");
     s32 scale;
     s = &gCurrentSprite;
     r1 = (u32)s;
@@ -5676,7 +5545,7 @@ void FadeLargeLipsKissEffect(void)
         goto done;
     }
     r0 = 42;
-    asm("" : "+r"(r0));
+    ASM_BARRIER(: "+r"(r0));
     r0 += (u32)s;
     work3 = (u8*)r0;
     r3 = *(u8*)r0;
@@ -5707,12 +5576,12 @@ void FadeLargeLipsKissEffect(void)
     r0 = (s16)r5;
     r0 *= r2;
     r4 = s->yPosition;
-    asm("" : "+r"(r4));
+    ASM_BARRIER(: "+r"(r4));
     r0 += r4;
     s->yPosition = r0;
     r1 = (s16)r1;
 
-    asm("" : "=r"(r0) : "0"(r1));
+    ASM_BARRIER(: "=r"(r0) : "0"(r1));
     r0 *= r2;
     r1 = s->xPosition;
 
@@ -5723,7 +5592,7 @@ void FadeLargeLipsKissEffect(void)
     r3 = 0;
     /* Keep the existing r1 and r2 values live so the signed load uses r3. */
     r5 = *(const s16 *)r0;
-    asm("" : : "r"(r1), "r"(r2));
+    ASM_BARRIER(: : "r"(r1), "r"(r2));
     r0 = scale;
     r0 = FixedInverse(r0);
     r1 = r0;
@@ -5758,7 +5627,7 @@ done:;
 void SpriteLargeLips(void)
 {
     struct PrimarySpriteData* s;
-    register s32 v asm("r0");
+    register s32 v PIN("r0");
     s = &gCurrentSprite;
     v = 1;
     s->disableWarioCollisionTimer = v;
@@ -5791,7 +5660,7 @@ void SpriteLargeLips(void)
 void SpriteLargeLipsKissEffect(void)
 {
     struct PrimarySpriteData* s;
-    register s32 pose asm("r1");
+    register s32 pose PIN("r1");
     struct PrimarySpriteData* copy;
     s = &gCurrentSprite;
     pose = 1;
@@ -5821,16 +5690,16 @@ void InitBigFist(void)
 {
     struct PrimarySpriteData* s;
     u32 r0;
-    register u32 r1 asm("r1");
-    register u32 r2 asm("r2");
-    register s32 r4 asm("r4");
+    register u32 r1 PIN("r1");
+    register u32 r2 PIN("r2");
+    register s32 r4 PIN("r4");
     struct PrimarySpriteData* sp;
     s32 scale;
-    register s32 cosine asm("r8");
+    register s32 cosine PIN("r8");
     s = &gCurrentSprite;
     r1 = s->status;
     r2 = 0x4488;
-    asm("" : "+r"(r2));
+    ASM_BARRIER(: "+r"(r2));
     r0 = r2;
 
     r4 = 0;
@@ -5841,7 +5710,7 @@ void InitBigFist(void)
     r1 = 0xFFFB;
     r0 &= r1;
     s->status = r0;
-    asm("" : "+r"(r4));
+    ASM_BARRIER(: "+r"(r4));
     s->warioCollision = r4;
     r1 = (u32)s + 32;
     r0 = 64;
@@ -5860,8 +5729,8 @@ void InitBigFist(void)
     *(u8*)r0 = r1;
     r0++;
     *(u8*)r0 = r1;
-    s->pOamData = sBigFistIdleOam;
-    asm("" : "+r"(r4));
+    GP_SET(s->pOamData, sBigFistIdleOam);
+    ASM_BARRIER(: "+r"(r4));
     s->currentAnimationFrame = r4;
     s->animationTimer = r2;
     {
@@ -6083,7 +5952,7 @@ void UpdateBigFistAttack(void)
 {
     u32 r0;
     u32 r1;
-    register u32 r2 asm("r2");
+    register u32 r2 PIN("r2");
     u32 r3;
     struct PrimarySpriteData* r4;
     u32 r5;
@@ -6141,7 +6010,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 -= 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 80:
             r0 = r3;
@@ -6149,7 +6018,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 += 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 75:
             r0 = r3;
@@ -6157,7 +6026,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 -= 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 70:
             r0 = r3;
@@ -6165,7 +6034,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 -= 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 65:
             r0 = r3;
@@ -6173,7 +6042,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 += 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 60:
             r0 = r3;
@@ -6181,7 +6050,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 -= 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 55:
             r0 = r3;
@@ -6189,7 +6058,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 += 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 50:
             r0 = r3;
@@ -6197,7 +6066,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 -= 64;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 45:
             r0 = r3;
@@ -6216,12 +6085,12 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 20:
             r0 = r3;
             r0 -= 32;
-            asm volatile("" : : "r"(r0) : "memory");
+            ASM_BARRIER_VOLATILE(: : "r"(r0) : "memory");
             goto y_done_x_minus;
         case 15:
             r0 = r3;
@@ -6229,7 +6098,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 5:
             r0 = r3;
@@ -6237,7 +6106,7 @@ void UpdateBigFistAttack(void)
             r3 = (u16)r0;
             r0 = r2;
             r0 += 32;
-            asm volatile("" : "+r"(r0));
+            ASM_BARRIER_VOLATILE(: "+r"(r0));
             goto x_done;
         case 25:
         case 0:
@@ -6275,7 +6144,7 @@ maybe_spawn:
 
 timer_zero:
     r1 = r4->roomSlot;
-    asm volatile("" : : "r"(r1));
+    ASM_BARRIER_VOLATILE(: : "r"(r1));
     r3 = r4->yPosition;
     r0 = r4->xPosition;
     r0 += 64;
@@ -6344,11 +6213,11 @@ end:;
 
 void UpdateBigFistCollision(void)
 {
-    register struct PrimarySpriteData* s asm("r2");
-    register u8* indexPtr asm("r12");
+    register struct PrimarySpriteData* s PIN("r2");
+    register u8* indexPtr PIN("r12");
     u32 index;
     const s16* table;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     s32 signedValue;
     u32 velocity;
     struct PrimarySpriteData* sp;
@@ -6430,9 +6299,9 @@ void PlayBlackDragonAttackSoundCue(void)
 void InitBlackDragon(void)
 {
     volatile u8* sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 zero asm("r2");
+    register u32 zero PIN("r2");
     u32 zeroByte;
     u32 pose;
 
@@ -6440,7 +6309,7 @@ void InitBlackDragon(void)
     temp = *(volatile u16*)sprite;
     zero = 129;
     zero <<= 3;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = zero;
     zeroByte = 0;
     zero = 0;
@@ -6471,7 +6340,7 @@ void InitBlackDragon(void)
     value++;
     *(volatile u8*)value = temp;
     value = (u32)sBlackDragonIdleOam;
-    *(const struct AnimationFrame**)(sprite + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(sprite + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(sprite + 22) = zeroByte;
     *(volatile u16*)(sprite + 20) = zero;
     if (*(volatile u8*)&gCurrentRoom == 0) {
@@ -6492,13 +6361,13 @@ void InitBlackDragon(void)
 void MoveBlackDragonIntoAttackPosition(void)
 {
     struct PrimarySpriteData* sprite;
-    register u8* indexPtr asm("r12");
-    register u32 index asm("r3");
-    register const s16* table asm("r5");
+    register u8* indexPtr PIN("r12");
+    register u32 index PIN("r3");
+    register const s16* table PIN("r5");
     const s16* velocityPtr;
-    register u32 velocity asm("r4");
-    register u32 zero asm("r6");
-    register u32 temp asm("r0");
+    register u32 velocity PIN("r4");
+    register u32 zero PIN("r6");
+    register u32 temp PIN("r0");
     u32 y;
 
     sprite = &gCurrentSprite;
@@ -6557,17 +6426,17 @@ void MoveBlackDragonIntoAttackPosition(void)
         }
     } else if (temp == 60) {
         temp = (u32)sBlackDragonMoveOam;
-        sprite->pOamData = (const struct AnimationFrame*)temp;
+        GP_SET(sprite->pOamData, (const struct AnimationFrame*)temp);
         temp = 0;
         sprite->currentAnimationFrame = temp;
         /* agbcc reuses r0 here; this single move preserves the required second zero before strh. */
-        asm volatile("" : "=r"(temp));
+        ASM_BARRIER_VOLATILE(: "=r"(temp));
         temp = 0;
         sprite->animationTimer = 0;
     }
 
     zero = 39;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     zero += (u32)sprite;
     temp = *(volatile u8*)zero;
     temp--;
@@ -6577,7 +6446,7 @@ void MoveBlackDragonIntoAttackPosition(void)
         temp = 18;
         sprite->pose = temp;
         temp = (u32)sBlackDragonAttackOam;
-        sprite->pOamData = (const struct AnimationFrame*)temp;
+        GP_SET(sprite->pOamData, (const struct AnimationFrame*)temp);
         sprite->currentAnimationFrame = index;
         y = 0;
         sprite->animationTimer = index;
@@ -6632,8 +6501,8 @@ void UpdateBlackDragonAttackReturn(void)
         const s16* table;
         const s16* velocityPtr;
         u32 velocity;
-        register u32 zero asm("r4");
-        register s32 signedVelocity asm("r1");
+        register u32 zero PIN("r4");
+        register s32 signedVelocity PIN("r1");
         u8* work1Ptr;
 
         indexPtr = &sprite->work3;
@@ -6662,7 +6531,7 @@ void UpdateBlackDragonAttackReturn(void)
         if (timer > 1) {
             timer = 19;
             sprite->pose = timer;
-            sprite->pOamData = sBlackDragonIdleOam;
+            GP_SET(sprite->pOamData, sBlackDragonIdleOam);
             *(volatile u8*)((u32)sprite + 22) = temp;
             timer = 0;
             sprite->animationTimer = timer;
@@ -6688,182 +6557,75 @@ void UpdateBlackDragonAttackReturn(void)
 
 void UpdateBlackDragonAttack(void)
 {
-    u32 r0;
-    register s32 r1 asm("r1");
-    struct PrimarySpriteData* r2;
-    struct PrimarySpriteData* r3;
-    register s32 r4 asm("r4");
-    register const s16* r5 asm("r5");
-    register u32 r6 asm("r6");
-    register u8* ip asm("r12");
-    u32 remaining;
+    register u16 offset PIN("r4");
 
-    r0 = gCurrentPassage;
-    if (r0 == 2) {
-        goto passage2;
-    }
-    if (r0 == 5) {
-        goto passage5;
+    switch (gCurrentPassage) {
+        case 2:
+            if (gCurrentSprite.work0 <= 71) {
+                u32 index;
+                u8* counter;
+                gCurrentSprite.xPosition -= 8;
+                counter = &gCurrentSprite.work3;
+                index = *counter;
+                offset = sBlackDragonBobPath[index];
+                if (sBlackDragonBobPath[index] == 0x7FFF) {
+                    offset = sBlackDragonBobPath[0];
+                    index = 0;
+                }
+                *counter = index + 1;
+                gCurrentSprite.yPosition += offset;
+            } else if (gCurrentSprite.work0 == 73) {
+                gCurrentSprite.status ^= 0x40;
+                m4aSongNumStart(0x2AD);
+            }
+            break;
+        case 5:
+            if (gCurrentSprite.work0 <= 31) {
+                u32 index;
+                u8* counter;
+                gCurrentSprite.xPosition -= 4;
+                counter = &gCurrentSprite.work3;
+                index = *counter;
+                offset = sBlackDragonBobPath[index];
+                if (sBlackDragonBobPath[index] == 0x7FFF) {
+                    offset = sBlackDragonBobPath[0];
+                    index = 0;
+                }
+                *counter = index + 1;
+                gCurrentSprite.yPosition += offset;
+            } else if (gCurrentSprite.work0 == 33) {
+                gCurrentSprite.status ^= 0x40;
+            }
+            break;
+        default:
+            if (gCurrentSprite.work0 <= 144) {
+                u32 index;
+                u8* counter;
+                gCurrentSprite.xPosition -= 4;
+                counter = &gCurrentSprite.work3;
+                index = *counter;
+                offset = sBlackDragonBobPath[index];
+                if (sBlackDragonBobPath[index] == 0x7FFF) {
+                    offset = sBlackDragonBobPath[0];
+                    index = 0;
+                }
+                *counter = index + 1;
+                gCurrentSprite.yPosition += offset;
+            } else if (gCurrentSprite.work0 == 145) {
+                gCurrentSprite.status ^= 0x40;
+                m4aSongNumStart(0x2AD);
+            }
+            break;
     }
 
-    r2 = &gCurrentSprite;
-    r0 = r2->work0;
-    if (r0 > 144) {
-        goto default_end;
+    if (--gCurrentSprite.work0 == 0) {
+        if (gCurrentPassage == 5) {
+            gCurrentSprite.status ^= 0x40;
+            gCurrentSprite.pose = 20;
+        } else {
+            gCurrentSprite.status = 0;
+        }
     }
-    r3 = r2;
-    r0 = r3->xPosition;
-    r0 -= 4;
-    r3->xPosition = r0;
-    r0 = 42;
-    r0 += (u32)r3;
-    ip = (u8*)r0;
-    r2 = (struct PrimarySpriteData*)(u32)(*ip);
-    r5 = sBlackDragonBobPath;
-    r0 = (u32)r2 << 1;
-    r0 += (u32)r5;
-    r4 = *(u16*)r0;
-    r6 = 0;
-    r1 = *(s16*)(r0 + r6);
-    r0 = 0x7FFF;
-    /* agbcc chooses beq-reset/b-done here. Rewrite only those two branches
-     * to the original bne-done/b-reset form without emitting extra code. */
-    asm volatile(
-        ".macro beq target\n"
-        ".set .L52_saved_reset, \\target\n"
-        ".endm\n"
-        ".macro b target\n"
-        ".purgem beq\n"
-        ".purgem b\n"
-        "bne \\target\n"
-        "b .L52_saved_reset\n"
-        ".endm"
-    );
-    if (r1 == r0) {
-        goto default_table_reset;
-    }
-    goto default_table_done;
-
-passage2:
-    r2 = &gCurrentSprite;
-    r0 = r2->work0;
-    if (r0 > 71) {
-        goto passage2_end;
-    }
-    r0 = r2->xPosition;
-    r0 -= 8;
-    r2->xPosition = r0;
-    r0 = 42;
-    r0 += (u32)r2;
-    ip = (u8*)r0;
-    r3 = (struct PrimarySpriteData*)(u32)(*ip);
-    goto shared_table;
-passage2_end:
-    if (r0 != 73) {
-        goto common;
-    }
-    r0 = r2->status;
-    r1 = 0x40;
-    r0 ^= r1;
-    r2->status = r0;
-    r0 = 0x2AD;
-    m4aSongNumStart(r0);
-    goto common;
-
-passage5:
-    r2 = &gCurrentSprite;
-    r0 = r2->work0;
-    if (r0 > 31) {
-        goto passage5_end;
-    }
-    r0 = r2->xPosition;
-    r0 -= 4;
-    r2->xPosition = r0;
-    r6 = 42;
-    asm volatile("" : "+r"(r6));
-    r6 += (u32)r2;
-    ip = (u8*)r6;
-    r3 = (struct PrimarySpriteData*)(u32)(*(u8*)r6);
-shared_table:
-    r5 = sBlackDragonBobPath;
-    r0 = (u32)r3 << 1;
-    r0 += (u32)r5;
-    r4 = *(u16*)r0;
-    r6 = 0;
-    r1 = *(s16*)(r0 + r6);
-    r0 = 0x7FFF;
-    if (r1 != r0) {
-        goto shared_table_done;
-    }
-    r4 = *(u16*)r5;
-    r3 = 0;
-shared_table_done:
-    r0 = (u32)r3 + 1;
-    r1 = (u32)ip;
-    *(u8*)r1 = r0;
-    r0 = r2->yPosition;
-    r0 += r4;
-    r2->yPosition = r0;
-    goto common;
-passage5_end:
-    if (r0 != 33) {
-        goto common;
-    }
-    r0 = r2->status;
-    r1 = 0x40;
-    r0 ^= r1;
-    r2->status = r0;
-    goto common;
-
-default_table_reset:
-
-    r4 = *(u16*)r5;
-    r2 = 0;
-default_table_done:
-    r0 = (u32)r2 + 1;
-    r6 = (u32)ip;
-    *(u8*)r6 = r0;
-    r0 = r3->yPosition;
-    r0 += r4;
-    r3->yPosition = r0;
-    goto common;
-
-default_end:
-    if (r0 != 145) {
-        goto common;
-    }
-    r0 = *(volatile u16*)r2;
-    r1 = 0x40;
-    r0 ^= r1;
-    *(volatile u16*)r2 = r0;
-    r0 = 0x2AD;
-    m4aSongNumStart(r0);
-
-common:
-    r2 = &gCurrentSprite;
-    r1 = (u32)&r2->work0;
-    r0 = *(volatile u8*)r1;
-    r0--;
-    *(volatile u8*)r1 = r0;
-    remaining = (u8)r0;
-
-    if (remaining != 0) {
-        goto end;
-    }
-    r0 = gCurrentPassage;
-    if (r0 != 5) {
-        goto clear_status;
-    }
-    r0 = r2->status;
-    r1 = 0x40;
-    r0 ^= r1;
-    r2->status = r0;
-    r0 = 20;
-    r2->pose = r0;
-    goto end;
-clear_status:
-    r2->status = remaining;
-end:
 }
 
 void UpdateBlackDragonBob(void)
@@ -6902,19 +6664,19 @@ void UpdateBlackDragonBob(void)
 
 void InitBlackDragonFire(void)
 {
-    register volatile u8* sprite asm("r12");
+    register volatile u8* sprite PIN("r12");
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 size;
-    register u32 zero asm("r3");
-    register u32 zeroHalf asm("r4");
+    register u32 zero PIN("r3");
+    register u32 zeroHalf PIN("r4");
 
     sprite = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)sprite;
     size = 0x400;
-    asm("" : "+r"(size), "+r"(temp));
+    ASM_BARRIER(: "+r"(size), "+r"(temp));
     value = size;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero = 0;
     zeroHalf = 0;
     value |= temp;
@@ -6944,7 +6706,7 @@ void InitBlackDragonFire(void)
     *(volatile u8*)value = temp;
     value = (u32)sBlackDragonFireOam;
     temp = (u32)sprite;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = zero;
     *(volatile u16*)(temp + 20) = zeroHalf;
     *(volatile u8*)(temp + 28) = size;
@@ -7012,8 +6774,8 @@ void UpdateBlackDragonFireCollision(void)
 {
     volatile u8* sprite;
     volatile u8* data;
-    register u32 value asm("r0");
-    register u32 counter asm("r1");
+    register u32 value PIN("r0");
+    register u32 counter PIN("r1");
 
     sprite = (volatile u8*)&gCurrentSprite;
     data = (volatile u8*)gSpriteData;
@@ -7029,7 +6791,7 @@ void UpdateBlackDragonFireCollision(void)
     data = sprite;
     data += 39;
     value = *data;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     counter = value + 1;
     *data = counter;
     value = 7;
@@ -7103,7 +6865,7 @@ void UpdateBlackDragonFireCollision(void)
 void UpdateBlackDragonFireLifetime(void)
 {
     struct PrimarySpriteData* sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u8* timerPtr;
 
     sprite = &gCurrentSprite;
@@ -7172,20 +6934,20 @@ void SpriteBlackDragonFire(void)
 
 void InitBossTreasureChest(void)
 {
-    register volatile u8* sprite asm("r12");
+    register volatile u8* sprite PIN("r12");
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 collision;
-    register u32 zero asm("r4");
-    register u32 zeroHalf asm("r5");
-    register u32 extent asm("r3");
+    register u32 zero PIN("r4");
+    register u32 zeroHalf PIN("r5");
+    register u32 extent PIN("r3");
 
     sprite = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)sprite;
     collision = 0x408;
-    asm("" : : "r"(collision));
+    ASM_BARRIER(: : "r"(collision));
     value = collision;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero = 0;
     zeroHalf = 0;
     value |= temp;
@@ -7213,7 +6975,7 @@ void InitBossTreasureChest(void)
     *(volatile u8*)value = temp;
     value = (u32)sBossTreasureChestInitialOam;
     temp = (u32)sprite;
-    *(const struct AnimationFrame**)(temp + 4) = (const struct AnimationFrame*)value;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame*) *)(temp + 4), (const struct AnimationFrame*)value);
     *(volatile u8*)(temp + 22) = zero;
     *(volatile u16*)(temp + 20) = zeroHalf;
     *(volatile u8*)(temp + 28) = collision;
@@ -7245,7 +7007,7 @@ void StartBossTreasureChestOpening(void)
             u8* workPtr;
 
             animation = sBossTreasureChestOpeningOam;
-            sprite->pOamData = animation;
+            GP_SET(sprite->pOamData, animation);
             sprite->currentAnimationFrame = timerValue;
             zero = 0;
             sprite->animationTimer = timerValue;
@@ -7350,7 +7112,7 @@ void UpdateBossTreasureChestOpening(void)
         return;
     }
 
-    sprite->pOamData = sBossTreasureChestDespawnOam;
+    GP_SET(sprite->pOamData, sBossTreasureChestDespawnOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = timerValue;
     sprite->pose = 22;
@@ -7405,7 +7167,7 @@ void SpawnBossTreasureRewards(void)
     struct PrimarySpriteData* sprite;
     u8* timerPtr;
     u32 value;
-    register u32 status asm("r1");
+    register u32 status PIN("r1");
 
     sprite = &gCurrentSprite;
     status = sprite->status;
@@ -7461,17 +7223,17 @@ void UpdateBossTreasureRewards(void)
 {
     register struct PrimarySpriteData* sprite;
     u32 r0;
-    register s32 r1 asm("r1");
-    register u32 r2 asm("r2");
+    register s32 r1 PIN("r1");
+    register u32 r2 PIN("r2");
     u32 r3;
-    register u32 offset asm("r4");
-    register u32 velocity asm("r5");
-    register const s16* table asm("r6");
+    register u32 offset PIN("r4");
+    register u32 velocity PIN("r5");
+    register const s16* table PIN("r6");
     u8* indexPtr;
 
     r2 = (u32)&gCurrentSprite;
     r0 = 42;
-    asm volatile("" : "+r"(r0));
+    ASM_BARRIER_VOLATILE(: "+r"(r0));
     r0 += r2;
     indexPtr = (u8*)r0;
     r3 = *(u8*)r0;
@@ -7668,7 +7430,7 @@ offset_done:
     r0 = 112;
     sprite->pose = r0;
     r0 = (u32)sBossTreasureRewardOam;
-    sprite->pOamData = (const struct AnimationFrame*)r0;
+    GP_SET(sprite->pOamData, (const struct AnimationFrame*)r0);
     sprite->currentAnimationFrame = r1;
     sprite->animationTimer = r2;
     r0 = 22;
@@ -7832,16 +7594,16 @@ void SpriteShopkeeper(void)
 
 void UpdateShopkeeperCommonAnimation(void)
 {
-    register volatile u8* sprite asm("r12");
+    register volatile u8* sprite PIN("r12");
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 zero;
-    register u32 zeroHalf asm("r3");
+    register u32 zeroHalf PIN("r3");
 
     sprite = (volatile u8*)&gCurrentSprite;
     temp = *(volatile u16*)sprite;
     zero = 0x400;
-    asm("" : : "r"(zero));
+    ASM_BARRIER(: : "r"(zero));
     value = zero;
     zero = 0;
     zeroHalf = 0;
@@ -7887,7 +7649,7 @@ void SpriteShopEffectShortB(void)
     sprite->disableWarioCollisionTimer = 1;
     if (sprite->pose == 0) {
         UpdateShopkeeperCommonAnimation();
-        sprite->pOamData = sShopEffectShortBOam;
+        GP_SET(sprite->pOamData, sShopEffectShortBOam);
         sprite->work0 = 25;
     }
     timerPtr = &sprite->work0;
@@ -7907,7 +7669,7 @@ void SpriteShopEffectShortA(void)
     sprite->disableWarioCollisionTimer = 1;
     if (sprite->pose == 0) {
         UpdateShopkeeperCommonAnimation();
-        sprite->pOamData = sShopEffectShortAOam;
+        GP_SET(sprite->pOamData, sShopEffectShortAOam);
         sprite->work0 = 25;
     }
     timerPtr = &sprite->work0;
@@ -7927,7 +7689,7 @@ void SpriteShopEffectLong(void)
     sprite->disableWarioCollisionTimer = 1;
     if (sprite->pose == 0) {
         UpdateShopkeeperCommonAnimation();
-        sprite->pOamData = sShopEffectLongOam;
+        GP_SET(sprite->pOamData, sShopEffectLongOam);
         sprite->work0 = 43;
     }
     timerPtr = &sprite->work0;

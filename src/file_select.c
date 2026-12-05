@@ -57,13 +57,13 @@ extern const u8 sFileSelectBaseTilemapCompressed[];
 extern const u8 sFileSelectDefaultTilemapCompressed[];
 extern const u8 sFileSelectAlternateTilemapCompressed[];
 extern const u8 sFileSelectInterfaceTiles[];
-extern const u8* const sFileSelectCursorPositionPaths[];
-extern const u8* const sFileSelectCursorPathOffsets[];
-extern const u8* const sFileSelectSpriteAnimations[];
-extern const u8* const sFileSelectStageNameTableLanguage1[];
-extern const u8* const sFileSelectStageNameTableLanguage0[];
-extern const u8* const sFileSelectPassageNameTableLanguage1[];
-extern const u8* const sFileSelectPassageNameTableLanguage0[];
+extern GBA_PTR(const u8*) const sFileSelectCursorPositionPaths[];
+extern GBA_PTR(const u8*) const sFileSelectCursorPathOffsets[];
+extern GBA_PTR(const u8*) const sFileSelectSpriteAnimations[];
+extern GBA_PTR(const u8*) const sFileSelectStageNameTableLanguage1[];
+extern GBA_PTR(const u8*) const sFileSelectStageNameTableLanguage0[];
+extern GBA_PTR(const u8*) const sFileSelectPassageNameTableLanguage1[];
+extern GBA_PTR(const u8*) const sFileSelectPassageNameTableLanguage0[];
 
 void FileSelectVBlankCallback(void);
 void FileSelectSoundMainCallback(void);
@@ -134,7 +134,7 @@ void FileSelectSoundMainCallback(void)
 
 u32 InitializeFileSelect(void)
 {
-    register u32 mode asm("r6");
+    register u32 mode PIN("r6");
     u8* workPointer;
     u32 narrowedMode;
     u32 count;
@@ -160,7 +160,7 @@ u32 InitializeFileSelect(void)
         const u32* paletteSource;
         const u32* objectPaletteSource;
         u32 dmaAddress;
-        register u32 scanline asm("r0");
+        register u32 scanline PIN("r0");
 
         dmaAddress = 0x040000D4;
         ((vu32*)dmaAddress)[0] = (u32)sFileSelectBackgroundTiles;
@@ -196,8 +196,8 @@ u32 InitializeFileSelect(void)
 
     {
         u8* destination;
-        register s32 remaining asm("r2");
-        register u8 zero asm("r0");
+        register s32 remaining PIN("r2");
+        register u8 zero PIN("r0");
 
         destination = (u8*)0x06003FE0;
         zero = 0;
@@ -214,13 +214,13 @@ u32 InitializeFileSelect(void)
     {
         vu32* dma;
         const u8* backgroundSource;
-        register s32 decompressedSize asm("r2");
-        register u32 dmaCount asm("r0");
+        register s32 decompressedSize PIN("r2");
+        register u32 dmaCount PIN("r0");
 
         backgroundSource = sFileSelectBaseTilemapCompressed;
         workPointer = (u8*)0x0201F040;
         decompressedSize = (s32)DecompressRoomBackground(0, backgroundSource, workPointer);
-        asm("" : "+r"(decompressedSize));
+        ASM_BARRIER(: "+r"(decompressedSize));
         dma = DMA3;
         dma[0] = (u32)workPointer;
         dma[1] = 0x0600D000;
@@ -239,7 +239,7 @@ u32 InitializeFileSelect(void)
             }
         }
         decompressedSize = (s32)DecompressRoomBackground(0, backgroundSource, workPointer);
-        asm("" : "+r"(decompressedSize));
+        ASM_BARRIER(: "+r"(decompressedSize));
         dma[0] = (u32)workPointer;
         dma[1] = 0x0600E000;
         dmaCount = (u32)(decompressedSize / 2);
@@ -249,8 +249,8 @@ u32 InitializeFileSelect(void)
 
     {
         vu16* destination;
-        register u16 tile asm("r1");
-        register s32 remaining asm("r2");
+        register u16 tile PIN("r1");
+        register s32 remaining PIN("r2");
 
         destination = (vu16*)0x0600C000;
         remaining = 0x01FE;
@@ -275,9 +275,9 @@ u32 InitializeFileSelect(void)
     }
 
     {
-        register u32 byteZero asm("r3");
+        register u32 byteZero PIN("r3");
         u32 halfwordZero;
-        register vu16* blendAlphaRegister asm("r1");
+        register vu16* blendAlphaRegister PIN("r1");
         vu16* blendAlphaEvbPointer;
         u32 blendValue;
         vu32* dma;
@@ -417,7 +417,7 @@ u32 InitializeFileSelect(void)
         songTable = (const u8*)gSongTable;
         songOffset = 0x13E4;
         songIndex = *(const u16*)(songTable + songOffset);
-        musicPlayer = musicTable[songIndex].info;
+        musicPlayer = GP(musicTable[songIndex].info);
         m4aMPlayVolumeControl(musicPlayer, 0xFFFF, 180);
     }
 
@@ -436,9 +436,9 @@ void InitializeFileSelectAnimations(u32 inputMode)
     u8* data;
     const u8* styleTable;
     u8* field58;
-    register u32 mode asm("r4");
+    register u32 mode PIN("r4");
     u8 value;
-    register u8 zero asm("r0");
+    register u8 zero PIN("r0");
     u8* languagePointer;
     u32 language;
     u32 tableIndex;
@@ -446,7 +446,7 @@ void InitializeFileSelectAnimations(u32 inputMode)
     u16 coordinate;
 
     /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-    asm("" : "=r"(mode) : "0"(inputMode));
+    ASM_BARRIER(: "=r"(mode) : "0"(inputMode));
     mode = (u8)mode;
     data = (u8*)&gUnk_3004A70;
     styleTable = sFileSelectStyleAnimationTypes;
@@ -510,15 +510,15 @@ void DrawFileSelectDifficultyTiles(u8 saveIndex)
     u8* saveData;
     u32 saveOffset;
     u32 language;
-    register u32 tableIndex asm("r1");
+    register u32 tableIndex PIN("r1");
     u32 baseTile;
     u32 tilemapOffset;
     s32 i;
-    register u32 attributes asm("r6");
-    register u32 attributeLiteral asm("r0");
+    register u32 attributes PIN("r6");
+    register u32 attributeLiteral PIN("r0");
     u32 bottomTile;
     vu16* bottomRow;
-    register vu16* topRow asm("r2");
+    register vu16* topRow PIN("r2");
     u32 address;
 
     table = (const u16*)sFileSelectDifficultyTileBases;
@@ -537,7 +537,7 @@ void DrawFileSelectDifficultyTiles(u8 saveIndex)
     i = 0;
     attributeLiteral = 0xFFFFE000;
     /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-    asm("" : "+r"(attributeLiteral));
+    ASM_BARRIER(: "+r"(attributeLiteral));
     attributes = attributeLiteral;
     bottomTile = baseTile;
     bottomTile += 32;
@@ -610,7 +610,7 @@ void DrawFileSelectScoreTiles(u8 idx, u8 hidden)
         saveOffset = idx << 3;
         {
             u32 hiddenTile;
-            register u32 hiddenDigit asm("r0");
+            register u32 hiddenDigit PIN("r0");
             u16* digitPointer;
 
             u32 hiddenAddress;
@@ -620,7 +620,7 @@ void DrawFileSelectScoreTiles(u8 idx, u8 hidden)
             hiddenTile |= hiddenDigit;
             hiddenAddress = (u32)digits;
             /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-            asm("" : "+r"(hiddenAddress));
+            ASM_BARRIER(: "+r"(hiddenAddress));
             hiddenAddress += 10;
             digitPointer = (u16*)hiddenAddress;
             do {
@@ -629,7 +629,7 @@ void DrawFileSelectScoreTiles(u8 idx, u8 hidden)
             } while ((s32)digitPointer >= (s32)digits);
         }
     } else {
-        value = *(u32*)(sPrimarySaveHeaderBuffers[idx] + 32);
+        value = *(u32*)(GP(sPrimarySaveHeaderBuffers[idx]) + 32);
         digits[0] = (value / 10000) % 10;
         if (digits[0] != 0) {
             digits[0] |= attributes;
@@ -660,7 +660,7 @@ void DrawFileSelectScoreTiles(u8 idx, u8 hidden)
         u16* source;
         u32 rowOffset;
         u32 bottomBase;
-        register vu16* bottom asm("r1");
+        register vu16* bottom PIN("r1");
         u32 topBase;
         vu16* top;
         s32 remaining;
@@ -678,7 +678,7 @@ void DrawFileSelectScoreTiles(u8 idx, u8 hidden)
         top = (vu16*)(tilemapOffset + topBase);
         remaining = 5;
         do {
-            register u32 digit asm("r0");
+            register u32 digit PIN("r0");
 
             digit = *source;
             *top = digit;
@@ -701,8 +701,8 @@ void DrawFileSelectTreasureCountTiles(u8 idx, u8 hidden)
     u32 count;
     u32 saveOffset;
     u32 attributes;
-    register s32 row asm("r5");
-    register s32 column asm("r4");
+    register s32 row PIN("r5");
+    register s32 column PIN("r4");
     u32 mask;
 
     count = 0;
@@ -714,7 +714,7 @@ void DrawFileSelectTreasureCountTiles(u8 idx, u8 hidden)
         digits[1] = attributes | 11;
         saveOffset = idx << 3;
     } else {
-        register u32 entryAddress asm("r0");
+        register u32 entryAddress PIN("r0");
         u32 tableOffset;
         const u8* entry;
         u32 loopMask;
@@ -724,25 +724,25 @@ void DrawFileSelectTreasureCountTiles(u8 idx, u8 hidden)
         tableOffset += entryAddress;
         entryAddress = *(u32*)tableOffset;
         /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-        asm("" : "+r"(entryAddress));
+        ASM_BARRIER(: "+r"(entryAddress));
         entry = (const u8*)entryAddress;
         entry += 36;
         row = 0;
         column = idx << 3;
         /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-        asm("" : "+r"(column));
+        ASM_BARRIER(: "+r"(column));
         saveOffset = column;
         loopMask = 16;
         do {
             column = 0;
             do {
                 u32 entryValue;
-                register u32 maskedValue asm("r0");
+                register u32 maskedValue PIN("r0");
 
                 entryValue = entry[0];
                 maskedValue = loopMask;
                 /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-                asm("" : "+r"(maskedValue));
+                ASM_BARRIER(: "+r"(maskedValue));
                 maskedValue &= entryValue;
                 if (maskedValue != 0 && column <= 3 && row != 0) {
                     count++;
@@ -787,12 +787,12 @@ void DrawFileSelectTreasureCountTiles(u8 idx, u8 hidden)
     {
         u32 savedOffset;
         u32 combinedOffset;
-        register u32 tilemapOffset asm("r5");
+        register u32 tilemapOffset PIN("r5");
         u16* source;
-        register u32 rowOffset asm("r4");
+        register u32 rowOffset PIN("r4");
         u32 bottomBase;
-        register vu16* bottomRow asm("r2");
-        register u32 topBase asm("r4");
+        register vu16* bottomRow PIN("r2");
+        register u32 topBase PIN("r4");
         vu16* topRow;
         s32 remaining;
 
@@ -803,17 +803,17 @@ void DrawFileSelectTreasureCountTiles(u8 idx, u8 hidden)
         rowOffset = 215;
         rowOffset <<= 1;
         /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-        asm("" : "+r"(rowOffset));
+        ASM_BARRIER(: "+r"(rowOffset));
         combinedOffset = tilemapOffset + rowOffset;
         bottomBase = 0x0600D040;
         bottomRow = (vu16*)(combinedOffset + bottomBase);
         topBase = 0x0600D000;
         /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-        asm("" : "+r"(topBase));
+        ASM_BARRIER(: "+r"(topBase));
         topRow = (vu16*)(combinedOffset + topBase);
         remaining = 1;
         do {
-            register u32 tile asm("r0");
+            register u32 tile PIN("r0");
 
             tile = *source;
             *topRow = tile;
@@ -837,10 +837,10 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
     const u8* saveData;
     const u8* entry;
     volatile u32 saveOffset;
-    register u32 commonFlag asm("r6");
+    register u32 commonFlag PIN("r6");
     u32 saveIndex;
     u16* secondaryBase;
-    const u8* const* saveTable;
+    GBA_TYPEOF(const u8* const*, &(sPrimarySaveHeaderBuffers)[0]) saveTable;
     u32 hiddenFlag;
 
     saveIndex = idx;
@@ -868,7 +868,7 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
         } while (remaining >= 0);
     }
 
-    saveData = saveTable[saveIndex];
+    saveData = GP(saveTable[saveIndex]);
     entry = saveData + 172;
     {
         u32 commonValue;
@@ -879,14 +879,14 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
         commonFlag &= commonValue;
     }
     {
-        register u32 offsetValue asm("r0");
+        register u32 offsetValue PIN("r0");
         offsetValue = saveIndex;
-        asm("" : : "r"(offsetValue));
+        ASM_BARRIER(: : "r"(offsetValue));
         offsetValue <<= 3;
         saveOffset = offsetValue;
     }
     if (hiddenFlag == 0) {
-        register u32 bitMask asm("r9");
+        register u32 bitMask PIN("r9");
         s32 secondaryAddress;
         s32 primaryAddress;
         s32 tileOffset;
@@ -895,9 +895,9 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
 
         entry -= 120;
         {
-            register u32 bitMaskValue asm("r2");
+            register u32 bitMaskValue PIN("r2");
             bitMaskValue = 32;
-            asm("" : "+r"(bitMaskValue));
+            ASM_BARRIER(: "+r"(bitMaskValue));
             bitMask = bitMaskValue;
         }
         secondaryStart = (s32)secondaryBase;
@@ -910,7 +910,7 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
         primaryAddress = (s32)primary;
         specialTile = (s16)0xC1EA;
         do {
-            register u32 entryFlags asm("r1");
+            register u32 entryFlags PIN("r1");
 
             entryFlags = *entry;
             if ((bitMask & entryFlags) != 0 || commonFlag != 0) {
@@ -939,9 +939,9 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
         u16* primaryPointer;
         vu16* thirdRow;
         vu16* secondRow;
-        register vu16* firstRow asm("r2");
-        register u32 tilemapOffset asm("r0");
-        register u32 rowBase asm("r6");
+        register vu16* firstRow PIN("r2");
+        register u32 tilemapOffset PIN("r0");
+        register u32 rowBase PIN("r6");
 
         tilemapOffset = saveOffset;
         tilemapOffset += saveIndex;
@@ -987,7 +987,7 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
             secondaryPointer++;
             primaryPointer++;
             {
-                register u16* endPointer asm("r0");
+                register u16* endPointer PIN("r0");
 
                 endPointer = primary;
                 endPointer += 5;
@@ -1002,11 +1002,11 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
 void RefreshFileSelectSaveSummary(u8 saveIndex)
 {
     u8 index;
-    register u8* saveData asm("r2");
+    register u8* saveData PIN("r2");
     u32 tableOffset;
     u32 saveOffset;
     u8* save;
-    const u8* const* tableEntry;
+    GBA_TYPEOF(const u8* const*, &(sPrimarySaveHeaderBuffers)[0]) tableEntry;
     u8 saveType;
 
     index = saveIndex;
@@ -1015,23 +1015,23 @@ void RefreshFileSelectSaveSummary(u8 saveIndex)
     save = (u8*)(saveOffset + (u32)saveData);
     tableEntry = sPrimarySaveHeaderBuffers;
     tableOffset = index << 2;
-    tableEntry = (const u8* const*)(tableOffset + (u32)tableEntry);
-    save[2] = (*tableEntry)[25];
-    save[3] = (*tableEntry)[26];
-    save[4] = (*tableEntry)[24];
+    tableEntry = (GBA_TYPEOF(const u8* const*, tableEntry))(tableOffset + (u32)tableEntry);
+    save[2] = (GP(*tableEntry))[25];
+    save[3] = (GP(*tableEntry))[26];
+    save[4] = (GP(*tableEntry))[24];
     saveType = save[0];
     if (saveType == 3) {
-        const u8* const* alternateEntry;
+        GBA_PTR(const u8*) const * alternateEntry;
 
-        alternateEntry = (const u8* const*)((const u8*)sStageSelectionSaveBuffers + tableOffset);
-        save[2] = (*alternateEntry)[1];
-        save[3] = (*alternateEntry)[2];
+        alternateEntry = (GBA_TYPEOF(const u8* const*, alternateEntry))((const u8*)sStageSelectionSaveBuffers + tableOffset);
+        save[2] = (GP(*alternateEntry))[1];
+        save[3] = (GP(*alternateEntry))[2];
     } else if (saveType == 2) {
-        const u8* const* alternateEntry;
+        GBA_PTR(const u8*) const * alternateEntry;
 
-        alternateEntry = (const u8* const*)((const u8*)sMainSaveDataBuffers + tableOffset);
-        save[2] = (*alternateEntry)[25];
-        save[3] = (*alternateEntry)[26];
+        alternateEntry = (GBA_TYPEOF(const u8* const*, alternateEntry))((const u8*)sMainSaveDataBuffers + tableOffset);
+        save[2] = (GP(*alternateEntry))[25];
+        save[3] = (GP(*alternateEntry))[26];
     }
     {
         u8* finalSave;
@@ -1050,7 +1050,7 @@ void DrawFileSelectSaveNameTiles(u8 saveIndex)
     u32 index;
     vu16* destination;
     u8* save;
-    register const u8* text asm("r5");
+    register const u8* text PIN("r5");
     u8* saveBase;
     u32 offset;
 
@@ -1072,14 +1072,14 @@ void DrawFileSelectSaveNameTiles(u8 saveIndex)
         }
     } else if (save[3] <= 5) {
         u32 language;
-        register const u8* const* table asm("r3");
+        register GBA_TYPEOF(const u8* const*, &(sFileSelectPassageNameTableLanguage1)[0]) table PIN("r3");
         u32 tableIndex;
         u32 saveValue;
-        register u32 valueOffset asm("r0");
+        register u32 valueOffset PIN("r0");
 
         language = gLanguage;
         if (language == 0) {
-            table = sFileSelectPassageNameTableLanguage0;
+            table = GBA_AS(table, sFileSelectPassageNameTableLanguage0);
         } else {
             table = sFileSelectPassageNameTableLanguage1;
         }
@@ -1091,26 +1091,26 @@ void DrawFileSelectSaveNameTiles(u8 saveIndex)
         valueOffset <<= 3;
         tableIndex += valueOffset;
         tableIndex += (u32)table;
-        text = *(const u8**)tableIndex;
+        text = GP(*(GBA_PTR(const u8*) *)tableIndex);
     } else {
         u32 language;
-        register const u8* const* table asm("r1");
+        register GBA_TYPEOF(const u8* const*, &(sFileSelectStageNameTableLanguage1)[0]) table PIN("r1");
         u32 tableIndex;
 
         language = gLanguage;
         if (language == 0) {
-            table = sFileSelectStageNameTableLanguage0;
+            table = GBA_AS(table, sFileSelectStageNameTableLanguage0);
         } else {
             table = sFileSelectStageNameTableLanguage1;
         }
         tableIndex = save[2];
         tableIndex <<= 2;
         tableIndex += (u32)table;
-        text = *(const u8**)tableIndex;
+        text = GP(*(GBA_PTR(const u8*) *)tableIndex);
     }
     {
         u32 highMask;
-        register u32 lowMask asm("r8");
+        register u32 lowMask PIN("r8");
         u32 attributeLiteral;
         u32 attributes;
         vu16* bottomRow;
@@ -1120,14 +1120,14 @@ void DrawFileSelectSaveNameTiles(u8 saveIndex)
         highMask = 0xE0;
         lowMask = 0x1F;
         attributeLiteral = 0xFFFFE000;
-        asm("" : : "r"(attributeLiteral));
+        ASM_BARRIER(: : "r"(attributeLiteral));
         attributes = attributeLiteral;
         bottomRow = destination + 32;
         topRow = destination;
         remaining = 25;
         do {
-            register u32 character asm("r0");
-            register u32 mask asm("r1");
+            register u32 character PIN("r0");
+            register u32 mask PIN("r1");
             u32 tile;
 
             character = text[0];
@@ -1158,13 +1158,13 @@ void DrawFileSelectLabelTiles(void)
     vu16* topRow;
     vu16* bottomRow;
     const u8* source;
-    register u32 index asm("r1");
+    register u32 index PIN("r1");
 
     {
         vu16* base;
 
         base = (vu16*)0x0600C4AC;
-        asm("" : "+r"(base));
+        ASM_BARRIER(: "+r"(base));
         index = 0;
         source = sFileSelectLabelTileData;
         bottomRow = base;
@@ -1215,7 +1215,7 @@ void LoadSelectedFileState(void)
     u8* output;
     u8* saveData;
     u8* selectedFile;
-    register u8 loadedFlag asm("r1");
+    register u8 loadedFlag PIN("r1");
     u32 saveFlag;
     u32 offset;
 
@@ -1327,7 +1327,7 @@ u32 UpdateFileSelectSaveRecovery(void)
                 switch (saveType) {
                     case 1: {
                         vu32* dma;
-                        const u8* const* destinationTable;
+                        GBA_TYPEOF(const u8* const*, &(sMainSaveDataBuffers)[0]) destinationTable;
                         u32 destinationAddress;
 
                         u16* fillPointer;
@@ -1352,11 +1352,11 @@ u32 UpdateFileSelectSaveRecovery(void)
                     }
                     case 2: {
                         vu32* dma;
-                        register const u8* const* table asm("r1");
+                        register GBA_TYPEOF(const u8* const*, &(sPrimarySaveHeaderBuffers)[0]) table PIN("r1");
                         u32 tableAddress;
 
                         dma = (vu32*)0x040000D4;
-                        table = sSecondarySaveHeaderBuffers;
+                        table = GBA_AS(table, sSecondarySaveHeaderBuffers);
                         tableAddress = selectedIndex << 2;
                         tableAddress += (u32)table;
                         dma[0] = *(u32*)tableAddress;
@@ -1376,7 +1376,7 @@ u32 UpdateFileSelectSaveRecovery(void)
                     }
                     case 3: {
                         vu32* dma;
-                        const u8* const* destinationTable;
+                        GBA_TYPEOF(const u8* const*, &(sPrimarySaveHeaderBuffers)[0]) destinationTable;
                         u32 destinationAddress;
 
                         fillValue = 0;
@@ -1421,14 +1421,17 @@ u32 FileSelectSubroutine(void)
     gUnk_300188E++;
     switch (gSubGameMode) {
         case 0: {
-            register s16* modePointer asm("r4");
+            register s16* modePointer PIN("r4");
             u32 nextMode;
 
             u32 initResult;
 
             initResult = InitializeFileSelect();
             /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-            asm("" : "=r"(modePointer));
+            ASM_BARRIER(: "=r"(modePointer));
+#ifdef PORTABLE
+            modePointer = &gSubGameMode;  // r4 holds it from the switch on the GBA
+#endif
             nextMode = 1;
             if (initResult != 0) {
                 nextMode = 8;
@@ -1460,7 +1463,7 @@ u32 FileSelectSubroutine(void)
                 if (action == 2) {
                     {
                         const struct MusicPlayer* musicPlayers;
-                        register u32 songAddress asm("r0");
+                        register u32 songAddress PIN("r0");
                         u32 songOffsetOrIndex;
 
                         musicPlayers = gMPlayTable;
@@ -1472,7 +1475,7 @@ u32 FileSelectSubroutine(void)
                         songAddress += songOffsetOrIndex;
                         songAddress <<= 2;
                         songAddress += (u32)musicPlayers;
-                        m4aMPlayFadeOut(*(struct MusicPlayerInfo**)songAddress, 2);
+                        m4aMPlayFadeOut(GP(*(GBA_PTR(struct MusicPlayerInfo*) *)songAddress), 2);
                     }
                     {
                         u8* cutsceneState;
@@ -1577,8 +1580,8 @@ u32 FileSelectSubroutine(void)
 void SetFileSelectInteractionMode(u8 inputMode)
 {
     s32 mode;
-    register u32 value asm("r3");
-    register u8* state asm("r0");
+    register u32 value PIN("r3");
+    register u8* state PIN("r0");
 
     mode = inputMode;
     if (mode == 1) {
@@ -1617,7 +1620,7 @@ mode_one: {
 
 other_mode: {
     u8* otherState;
-    register u32 zero asm("r0");
+    register u32 zero PIN("r0");
 
     otherState = gFileSelectState;
     zero = 0;
@@ -1628,7 +1631,7 @@ other_mode: {
 
 mode_three: {
     u8* modeThreeState;
-    register u32 zero asm("r0");
+    register u32 zero PIN("r0");
 
     modeThreeState = gFileSelectState;
     zero = 0;
@@ -1696,7 +1699,7 @@ void ExecuteFileSelectAction(void)
     u32 preserveAction;
     u8* state;
     u32 switchIndex;
-    register u32 actionValue asm("r0");
+    register u32 actionValue PIN("r0");
     u8 expectedAnimation;
 
     {
@@ -1727,7 +1730,7 @@ void ExecuteFileSelectAction(void)
 
     preserveAction = 0;
     {
-        register u8* stateBase asm("r1");
+        register u8* stateBase PIN("r1");
 
         stateBase = gFileSelectState;
         switchIndex = stateBase[3];
@@ -1869,11 +1872,11 @@ action_twelve:
 
 action_nine: {
     vu32* dma;
-    register u32 zero asm("r6");
-    register u8* selectedFile asm("r4");
+    register u32 zero PIN("r6");
+    register u8* selectedFile PIN("r4");
     u8* saveData;
     u32 index;
-    const u8* const* table;
+    GBA_TYPEOF(const u8* const*, &(sMainSaveDataBuffers)[0]) table;
     u32 tableAddress;
 
     u16* fillPointer;
@@ -1883,7 +1886,7 @@ action_nine: {
     *fillPointer = zero;
     dma = DMA3;
     dma[0] = (u32)fillPointer;
-    table = sPrimarySaveHeaderBuffers;
+    table = GBA_AS(table, sPrimarySaveHeaderBuffers);
     selectedFile = &gSelectedSaveFile;
     index = *selectedFile;
     index <<= 2;
@@ -1978,7 +1981,7 @@ action_sixteen: {
     tableOffset += songIndex;
     tableOffset <<= 2;
     tableOffset += (u32)mplayTable;
-    mplayInfo = *(void**)tableOffset;
+    mplayInfo = GP(*(GBA_PTR(void*) *)tableOffset);
     trackMask = 0xFFFF;
     volume = 40;
     m4aMPlayVolumeControl(mplayInfo, trackMask, volume);
@@ -2098,7 +2101,7 @@ void SetFileSelectActionAndSound(u8 action, u8 sound)
             tableOffset += songIndex;
             tableOffset <<= 2;
             tableOffset += (u32)mplayTable;
-            mplayInfo = *(void**)tableOffset;
+            mplayInfo = GP(*(GBA_PTR(void*) *)tableOffset);
             trackMask = 0xFFFF;
             volume = 0x8C;
             m4aMPlayVolumeControl(mplayInfo, trackMask, volume);
@@ -2148,7 +2151,7 @@ void StartFileSelectClosingAnimation(void)
 
 void HandleFileSelectInput(void)
 {
-    register char* state asm("r0");
+    register char* state PIN("r0");
 
     state = (char*)gFileSelectState;
     switch (state[1]) {
@@ -2277,7 +2280,7 @@ void HandleFileOperationInput(void)
 
 void HandleFileConfirmationInput(void)
 {
-    register u16 buttons asm("r2");
+    register u16 buttons PIN("r2");
 
     buttons = gButtonsPressed;
     if ((buttons & 0x40) != 0) {
@@ -2331,7 +2334,7 @@ u32 UpdateFileSelectFadeOut(void)
 
 void UpdateFileSelectMainAnimationPosition(void)
 {
-    register u8* statePointer asm("r0");
+    register u8* statePointer PIN("r0");
     u8* state;
     u32 stateMode;
 
@@ -2353,18 +2356,18 @@ void UpdateFileSelectMainAnimationPosition(void)
         u8* saveData;
         u32 saveOffset;
         u32 saveValue;
-        register u32 maskedValue asm("r1");
+        register u32 maskedValue PIN("r1");
         u32 hasSave;
-        const u8* const* offsetTables;
+        GBA_TYPEOF(const u8* const*, &(sFileSelectCursorPathOffsets)[0]) offsetTables;
         u32 tableOffset;
         s32 stateIndex;
         const u8* offsetTable;
         u32 offsetAddress;
         u32 pathOffset;
-        const u8* const* pathTables;
+        GBA_TYPEOF(const u8* const*, &(sFileSelectCursorPositionPaths)[0]) pathTables;
         u32 pathTableOffset;
-        const u8* const* pathEntry;
-        register const u8* path asm("r3");
+        GBA_PTR(const u8*) const * pathEntry;
+        register const u8* path PIN("r3");
         u32 markerAddress;
         s32 marker;
 
@@ -2383,7 +2386,7 @@ void UpdateFileSelectMainAnimationPosition(void)
         tableOffset = hasSave << 2;
         tableOffset += (u32)offsetTables;
         stateIndex = state[1];
-        offsetTable = *(const u8* const*)tableOffset;
+        offsetTable = GP(*(GBA_PTR(const u8*) const *)tableOffset);
         offsetAddress = (u32)offsetTable + stateIndex;
         pathOffset = *(const u8*)offsetAddress;
         switch (stateIndex) {
@@ -2400,14 +2403,14 @@ void UpdateFileSelectMainAnimationPosition(void)
 
         pathTables = sFileSelectCursorPositionPaths;
         pathTableOffset = hasSave << 2;
-        pathEntry = (const u8* const*)(pathTableOffset + (u32)pathTables);
-        path = *pathEntry;
+        pathEntry = (GBA_TYPEOF(const u8* const*, pathEntry))(pathTableOffset + (u32)pathTables);
+        path = GP(*pathEntry);
         markerAddress = (u32)path + pathOffset;
         marker = *(const s8*)markerAddress;
         pathOffset++;
         if (marker == 1) {
             u8* data;
-            register u32 valueAddress asm("r0");
+            register u32 valueAddress PIN("r0");
             s32 value;
             u32 coordinate;
             const u8* secondPath;
@@ -2421,7 +2424,7 @@ void UpdateFileSelectMainAnimationPosition(void)
             coordinate = *(u16*)(data + 12);
             value += coordinate;
             *(u16*)(data + 0) = value;
-            secondPath = *pathEntry;
+            secondPath = GP(*pathEntry);
             secondAddress = pathOffset + (u32)secondPath;
             secondValue = *(const s8*)(secondAddress + 2);
             secondCoordinate = *(u16*)(data + 14);
@@ -2440,12 +2443,12 @@ void UpdateFileSelectMainAnimationPosition(void)
             stateValue = *(volatile u8*)state;
             /* Keep the path offset live so agbcc preserves the original add operand order. */
             /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
-            asm("" : : "r"(pathOffset));
+            ASM_BARRIER(: : "r"(pathOffset));
             valueAddress = pathOffset + stateValue;
             valueAddress = ((u32)path) - (-(valueAddress));
             value = *(const s8*)valueAddress;
             *(u16*)(data + 0) = value;
-            secondPath = *pathEntry;
+            secondPath = GP(*pathEntry);
             secondAddress = pathOffset + (u32)secondPath;
             secondValue = *(const s8*)(secondAddress + 2);
             *(u16*)(data + 2) = secondValue;
@@ -2486,7 +2489,7 @@ mode_one: {
         u32 saveOffset;
         u8* languagePointer;
         u32 language;
-        register u32 tableIndex asm("r0");
+        register u32 tableIndex PIN("r0");
         u32 difficulty;
 
         table = sFileSelectStyle1DifficultyAnimationTypes;
@@ -2507,7 +2510,7 @@ mode_one: {
         u8* saveData;
         u32 saveOffset;
         u8* languagePointer;
-        register u32 tableIndex asm("r0");
+        register u32 tableIndex PIN("r0");
         u32 difficulty;
 
         table = sFileSelectStyle0DifficultyAnimationTypes;
@@ -2530,7 +2533,7 @@ mode_one: {
 mode_two: {
     const u8* table;
     u8* languagePointer;
-    register u32 tableIndex asm("r0");
+    register u32 tableIndex PIN("r0");
     u32 stateValue;
 
     table = sFileSelectOperationChoiceAnimationTypes;
@@ -2663,9 +2666,9 @@ void UpdateFileSelectSlotAnimationTypes(void)
         if (firstMask != 0) {
             const u8* table;
             u32 language;
-            register u32 index asm("r2");
+            register u32 index PIN("r2");
             u32 currentSlot;
-            register u32 address asm("r0");
+            register u32 address PIN("r0");
             u8 value;
             u8* destination;
 
@@ -2690,7 +2693,7 @@ void UpdateFileSelectSlotAnimationTypes(void)
         u32 currentSlot;
         u32 address;
         u8 value;
-        register u8* destination asm("r1");
+        register u8* destination PIN("r1");
 
         table = sFileSelectSlotAnimationTypes;
         language = gLanguage;
@@ -2791,28 +2794,28 @@ void RefreshFileSelectSlotAnimationTypes(void)
 void UpdateAndDrawFileSelectSprites(void)
 {
     u16* destination;
-    register u32 slots asm("r9");
+    register u32 slots PIN("r9");
     u32 oldSlots;
     u32 i;
-    register u32 next asm("r6");
+    register u32 next PIN("r6");
     u32 yOffset;
     s32 xOffset;
-    register const u8* animation asm("r5");
+    register const u8* animation PIN("r5");
     const u16* source;
     u32 indexOffset;
     u32 twice;
-    register u32 offset asm("r1");
-    register u32 combinedIndex asm("r0");
-    register struct SaveClearAnimationState* firstState asm("r3");
-    const u8* const* animationTable;
+    register u32 offset PIN("r1");
+    register u32 combinedIndex PIN("r0");
+    register struct SaveClearAnimationState* firstState PIN("r3");
+    GBA_TYPEOF(const u8* const*, &(sFileSelectSpriteAnimations)[0]) animationTable;
     u32 type;
-    register u32 switchType asm("r0");
+    register u32 switchType PIN("r0");
     u32 xPosition;
     u8* oam;
 
     destination = (u16*)gOamBuffer;
     {
-        register u8* slotsPointer asm("r2");
+        register u8* slotsPointer PIN("r2");
         u32 initialSlots;
 
         slotsPointer = &gOamSlotsUsed;
@@ -2828,7 +2831,7 @@ loop:
     offset = twice + i;
     offset <<= 2;
     {
-        register u8* stateBase asm("r2");
+        register u8* stateBase PIN("r2");
 
         stateBase = (u8*)&gUnk_3004A70;
         firstState = (struct SaveClearAnimationState*)(offset + (u32)stateBase);
@@ -2840,7 +2843,7 @@ loop:
         goto end_iteration;
     }
     switchType = type;
-    asm("" : "+r"(switchType));
+    ASM_BARRIER(: "+r"(switchType));
     switch (switchType) {
         case 1:
         case 3:
@@ -2880,7 +2883,7 @@ loop:
         case 42:
         case 43: {
             struct SaveClearAnimationState* state;
-            register u8* stateBase asm("r5");
+            register u8* stateBase PIN("r5");
 
             animationTable = sFileSelectSpriteAnimations;
             combinedIndex = indexOffset;
@@ -2888,7 +2891,7 @@ loop:
             combinedIndex <<= 2;
             stateBase = (u8*)&gUnk_3004A70;
             state = (struct SaveClearAnimationState*)(combinedIndex + (u32)stateBase);
-            animation = animationTable[state->type];
+            animation = GP(animationTable[state->type]);
             if (state->timer >= animation[(state->frame << 3) + 4]) {
                 state->timer = 0;
                 state->frame++;
@@ -2901,7 +2904,7 @@ loop:
         case 2:
         case 34: {
             struct SaveClearAnimationState* state;
-            register u8* stateBase asm("r5");
+            register u8* stateBase PIN("r5");
 
             animationTable = sFileSelectSpriteAnimations;
             combinedIndex = indexOffset;
@@ -2909,7 +2912,7 @@ loop:
             combinedIndex <<= 2;
             stateBase = (u8*)&gUnk_3004A70;
             state = (struct SaveClearAnimationState*)(combinedIndex + (u32)stateBase);
-            animation = animationTable[state->type];
+            animation = GP(animationTable[state->type]);
             if (state->timer >= animation[(state->frame << 3) + 4]) {
                 state->timer = 0;
                 state->frame++;
@@ -2926,7 +2929,7 @@ loop:
         case 23:
         case 32: {
             struct SaveClearAnimationState* state;
-            register u8* stateBase asm("r5");
+            register u8* stateBase PIN("r5");
 
             animationTable = sFileSelectSpriteAnimations;
             combinedIndex = indexOffset;
@@ -2934,7 +2937,7 @@ loop:
             combinedIndex <<= 2;
             stateBase = (u8*)&gUnk_3004A70;
             state = (struct SaveClearAnimationState*)(combinedIndex + (u32)stateBase);
-            animation = animationTable[state->type];
+            animation = GP(animationTable[state->type]);
             if (state->timer >= animation[(state->frame << 3) + 4]) {
                 state->timer = 0;
                 state->frame++;
@@ -2974,7 +2977,7 @@ loop:
         x -= backgroundX;
         xPosition = (u16)x;
         animation += state->frame << 3;
-        source = *(const u16* const*)animation;
+        source = GP(*(GBA_PTR(const u16*) const *)animation);
         slots += *source;
         source++;
     }
@@ -2984,7 +2987,7 @@ loop:
         goto end_iteration;
     }
     {
-        register u8* oamBase asm("r0");
+        register u8* oamBase PIN("r0");
         u32 oamOffset;
         u32 count;
 
@@ -2995,15 +2998,15 @@ loop:
         count = slots - oldSlots;
         do {
             u32 attribute;
-            register u32 attribute1 asm("r1");
+            register u32 attribute1 PIN("r1");
 
             attribute = *source;
             source++;
             {
-                register u16* writePointer asm("r2");
+                register u16* writePointer PIN("r2");
 
                 writePointer = destination;
-                asm("" : "+r"(writePointer));
+                ASM_BARRIER(: "+r"(writePointer));
                 *writePointer = attribute;
             }
             destination++;
@@ -3011,16 +3014,16 @@ loop:
             attribute1 = *source;
             source++;
             {
-                register u16* writePointer asm("r2");
+                register u16* writePointer PIN("r2");
 
                 writePointer = destination;
-                asm("" : "+r"(writePointer));
+                ASM_BARRIER(: "+r"(writePointer));
                 *writePointer = attribute1;
             }
             destination++;
             attribute1 += xOffset;
             {
-                register u32 mask9 asm("r2");
+                register u32 mask9 PIN("r2");
 
                 mask9 = 0x1FF;
                 attribute1 &= mask9;
@@ -3051,10 +3054,10 @@ loop:
                 oam[5] = clearMask;
             }
             {
-                register u32 destinationStep asm("r2");
+                register u32 destinationStep PIN("r2");
 
                 destinationStep = 4;
-                asm("" : "+r"(destinationStep));
+                ASM_BARRIER(: "+r"(destinationStep));
                 destination = (u16*)((u8*)destination + destinationStep);
             }
             oam += 8;
@@ -3069,8 +3072,8 @@ end_iteration:
         goto loop;
     }
     {
-        register u32 finalSlots asm("r0");
-        register u8* slotsPointer asm("r5");
+        register u32 finalSlots PIN("r0");
+        register u8* slotsPointer PIN("r5");
 
         finalSlots = slots;
         slotsPointer = &gOamSlotsUsed;

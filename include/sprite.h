@@ -429,9 +429,9 @@ enum SpriteCollisionFlags {
     SPRITE_COLLISION_ANY = SPRITE_COLLISION_VERTICAL | SPRITE_COLLISION_HORIZONTAL,
 };
 
-struct PrimarySpriteData {
+struct AGB_ALIGN PrimarySpriteData {
     /* 0x00 */ u16 status;
-    /* 0x04 */ const struct AnimationFrame* pOamData;
+    /* 0x04 */ GBA_PTR(const struct AnimationFrame*) pOamData;
     /* 0x08 */ u16 yPosition;
     /* 0x0A */ u16 xPosition;
     /* 0x0C */ u16 affinePA;
@@ -468,7 +468,7 @@ extern struct PrimarySpriteData gSpriteData[MAX_SPRITE_COUNT];
 extern u8 gPersistentSpriteData[16][MAX_SPRITE_SLOTS_PER_ROOM];
 #define MAKE_PERSISTENT_DATA(pose, status) (((pose) << 4) | (status))
 extern struct PrimarySpriteData gCurrentSprite;
-extern const u16* gCurrentSpriteOamData;
+extern GBA_PTR(const u16*) gCurrentSpriteOamData;
 
 extern u8 gSpriteCollisionResult;
 extern u8 gSpriteCollisionTileType;

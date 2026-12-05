@@ -6,13 +6,14 @@
 #include "sound.h"
 #include "voice_set.h"
 #include "wario.h"
+#include "wario/normal.h"
 #include "wario/swimming.h"
 #include "wario/flaming.h"
 #include "wario_palette.h"
 
 u8 UpdateFlamingWario(void)
 {
-    return sFlamingWarioPoseTable[gWarioData.pose]();
+    return GF(sFlamingWarioPoseTable[gWarioData.pose])();
 }
 
 u8 FlamingWarioBlue(void)
@@ -240,9 +241,9 @@ u8 FlamingWarioEngulfed(void)
 {
     struct WarioData *wario;
     const struct FlamingWarioGraphicsFrame *frames;
-    register u16 held asm("r3");
+    register u16 held PIN("r3");
     u32 active;
-    register u16 direction asm("r1");
+    register u16 direction PIN("r1");
     u16 timer;
     u8 zero;
 
@@ -576,12 +577,12 @@ void UpdateFlamingWarioMotion(void)
         xVelocity <<= 16;
         xVelocity >>= 16;
         {
-            register u32 delta asm("r2");
+            register u32 delta PIN("r2");
             struct WarioData *positionWario;
             u16 xPosition;
 
             delta = xVelocity;
-            asm("" : "+r"(delta));
+            ASM_BARRIER(: "+r"(delta));
             positionWario = &gWarioData;
             xPosition = positionWario->xPosition;
             xPosition += delta;
@@ -703,22 +704,22 @@ void ProcessFlamingWarioCollision(void)
 void LoadFlamingWarioGraphics(int variant)
 {
     u32 graphicsVariant;
-    register const u8 *palette asm("r5");
+    register const u8 *palette PIN("r5");
     const struct FlamingWarioGraphicsFrame *frame;
     const u8 *gfx;
 
     graphicsVariant = (u8)variant;
     UpdateWarioPositionHistory();
-    frame = sFlamingWarioGraphicsTable[gWarioData.pose][graphicsVariant];
+    frame = GP(sFlamingWarioGraphicsTable[gWarioData.pose][graphicsVariant]);
     frame += gWarioData.unk_1F;
-    gfx = frame->gfx;
+    gfx = GP(frame->gfx);
     gWarioData.objData1Size = gfx[0] << 5;
     gfx++;
     gWarioData.objData2Size = gfx[0] << 5;
     gfx++;
-    gWarioData.pObjData1 = (u8 *)gfx;
-    gWarioData.pObjData2 = (u8 *)gfx + gWarioData.objData1Size;
-    gWarioData.pOamData = frame->oam;
+    GP_SET(gWarioData.pObjData1, (u8 *)gfx);
+    GP_SET(gWarioData.pObjData2, (u8 *)gfx + gWarioData.objData1Size);
+    GP_SET(gWarioData.pOamData, GP(frame->oam));
     gWarioPaletteSize = 0x40;
 
     switch (gWarioData.pose) {
@@ -769,18 +770,18 @@ void LoadFlamingWarioGraphics(int variant)
 
 void UpdateFlamingWarioMusic(void)
 {
-    register struct MusicPlayerInfo *player0 asm("r8");
-    register struct MusicPlayerInfo *player1 asm("r6");
+    register struct MusicPlayerInfo *player0 PIN("r8");
+    register struct MusicPlayerInfo *player1 PIN("r6");
     const struct MusicPlayer *table;
-    register int tracks asm("r4");
+    register int tracks PIN("r4");
     int value;
 
     if (gWarioMusicState != 6) {
         table = gMPlayTable;
-        player0 = table[0].info;
+        player0 = GP(table[0].info);
         value = 350;
         { struct MusicPlayerInfo *a0; int a1; a0=player0; a1=value; m4aMPlayTempoControl(a0,a1); }
-        player1 = table[1].info;
+        player1 = GP(table[1].info);
         { struct MusicPlayerInfo *a0; int a1; a0=player1; a1=value; m4aMPlayTempoControl(a0,a1); }
         tracks = 0xFFFF;
         value -= 94;

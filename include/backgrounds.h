@@ -3,10 +3,10 @@
 
 #include "types.h"
 
-struct BgTileLookupPointers {
-    u8* bg0;
-    u8* bg1;
-    u8* bg2;
+struct AGB_ALIGN BgTileLookupPointers {
+    GBA_PTR(u8*) bg0;
+    GBA_PTR(u8*) bg1;
+    GBA_PTR(u8*) bg2;
 };
 
 void BackgroundProcessMain();

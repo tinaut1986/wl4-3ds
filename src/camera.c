@@ -3,12 +3,12 @@
 #include "global_data.h"
 #include "wario.h"
 
-struct CameraTargetPosition {
+struct AGB_ALIGN CameraTargetPosition {
     u16 x;
     u16 y;
 };
 
-extern const u8* const* const sRoomCameraControlDataTable[];
+extern GBA_PTR(GBA_PTR(const u8*) const*) const sRoomCameraControlDataTable[];
 
 void MoveCameraTowardTarget(s32 x, s32 y);
 s32 GetCameraXForControlArea(const struct CameraControlArea* area, const struct CameraTargetPosition* position);
@@ -50,7 +50,7 @@ void MoveCameraTowardTarget(s32 x, s32 y)
     u32 targetX;
     u16* positionY;
     u16* positionX;
-    register u16* pointer asm("r0");
+    register u16* pointer PIN("r0");
     s32 targetY;
     s32 delta;
     s32 movement;
@@ -63,7 +63,7 @@ void MoveCameraTowardTarget(s32 x, s32 y)
     if (gSubGameMode != 0) {
         pointer = &gBg1YPosition;
         /* Preserve the original pointer register lifetime across this smoothing path. */
-        asm volatile("" : "+r"(pointer));
+        ASM_BARRIER_VOLATILE(: "+r"(pointer));
         positionY = pointer;
         if (targetY != *positionY) {
             movement = gWarioData.yPosition - gPreviousYPosition;
@@ -99,7 +99,7 @@ void MoveCameraTowardTarget(s32 x, s32 y)
 
         pointer = &gBg1XPosition;
         /* Preserve the original pointer register lifetime across this smoothing path. */
-        asm volatile("" : "+r"(pointer));
+        ASM_BARRIER_VOLATILE(: "+r"(pointer));
         positionX = pointer;
         if (targetX != *positionX) {
             movement = gWarioData.xPosition - gPreviousXPosition;
@@ -175,31 +175,31 @@ s32 GetCameraYForControlArea(const struct CameraControlArea* area, const struct 
 
 void LoadCurrentRoomCameraControlData(void)
 {
-    const u8* const* list;
+    GBA_TYPEOF(const u8* const*, GP(sRoomCameraControlDataTable[0])) list;
     const u8* entry;
-    const u8** output;
-    register u8* roomPtr asm("r4");
+    GBA_TYPEOF(const u8**, &gCurrentRoomCameraControlData) output;
+    register u8* roomPtr PIN("r4");
     u8 room;
     s32 roomId;
 
-    list = sRoomCameraControlDataTable[gStageRoomTableIndex];
+    list = GP(sRoomCameraControlDataTable[gStageRoomTableIndex]);
     roomPtr = &gCurrentRoom;
     output = &gCurrentRoomCameraControlData;
-    while ((roomId = (entry = *list)[0]) != (room = *roomPtr) && roomId != 0xFF) {
+    while ((roomId = (entry = GP(*list))[0]) != (room = *roomPtr) && roomId != 0xFF) {
         list++;
     }
-    *output = entry;
+    GP_SET(*output, entry);
 }
 
 void BuildCurrentRoomCameraControlAreas(void)
 {
-    register u32 value asm("r0");
-    register u32 countOrBoundary asm("r1");
-    register u32 baseAddress asm("r2");
+    register u32 value PIN("r0");
+    register u32 countOrBoundary PIN("r1");
+    register u32 baseAddress PIN("r2");
     s32 offsetOrLimit;
     u32 recordAddress;
     u32 areaAddress;
-    register u32 backgroundInfoAddress asm("r6");
+    register u32 backgroundInfoAddress PIN("r6");
     struct CameraControlArea* areas;
     u32 xTile;
     u32 remaining;
@@ -466,7 +466,7 @@ updateOtherCameraModes:
 
 dispatchClamp:
     /* Taking this label as a zero-output operand preserves agbcc's original block split. */
-    asm volatile("" : : "g"(&&dispatchClamp));
+    ASM_BARRIER_VOLATILE(: : "g"(&&dispatchClamp));
     goto clampCamera;
 
 clampCamera:
@@ -512,8 +512,8 @@ void UpdateStandardCamera(const struct CameraTargetPosition* position)
     s32 value;
     s32 limit;
     s32 positionValue;
-    register s32 cameraTarget asm("r3");
-    register s32 positionAddress asm("r4");
+    register s32 cameraTarget PIN("r3");
+    register s32 positionAddress PIN("r4");
     s32 boundsAddress;
     s32 cameraStateAddress;
     s16* subGameModePtr;

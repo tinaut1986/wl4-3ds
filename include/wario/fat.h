@@ -4,14 +4,14 @@
 #include "types.h"
 #include "wario.h"
 
-struct FatWarioGraphicsFrame {
-    const u8* gfx;
-    const u16* oam;
+struct AGB_ALIGN FatWarioGraphicsFrame {
+    GBA_PTR(const u8*) gfx;
+    GBA_PTR(const u16*) oam;
     u8 time;
     u8 pad_09[3];
 };
 
-extern const struct FatWarioGraphicsFrame* const sFatWarioGraphicsTable[][2];
+extern GBA_PTR(const struct FatWarioGraphicsFrame*) const sFatWarioGraphicsTable[][2];
 extern const u8 sFatWarioPoseProperties[][8];
 extern const struct FatWarioGraphicsFrame sFatWarioTransformingFrames[];
 extern const struct FatWarioGraphicsFrame sFatWarioTurningFrames[];

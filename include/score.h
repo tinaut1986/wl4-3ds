@@ -106,7 +106,7 @@ enum ScoreSpriteID {
     SSPRITE_MAX = 90
 };
 
-struct ItemCollection {
+struct AGB_ALIGN ItemCollection {
     u8 jewelPieceNE : 1;
     u8 jewelPieceSE : 1;
     u8 jewelPieceSW : 1;
@@ -123,7 +123,7 @@ struct ItemCollection {
 #define DIVA_DEFEATED cd
 
 extern const struct AnimationFrame sUnk_840FB94[];
-extern void (*const sSecondarySpriteAITable[])(void);
+extern GBA_FUNC_PTR(ProcedureFunc) const sSecondarySpriteAITable[];
 
 extern struct ItemCollection gCurrentCollection[PASSAGE_MAX][STAGE_MAX];
 extern s32 gHighScoreTable[PASSAGE_MAX][NORMAL_STAGE_COUNT];
@@ -150,8 +150,8 @@ extern u8 gCollectedCD;
 extern u8 gCollectedKeyzer;
 extern u8 gSwitchPressed;
 extern u8 gUnk_3000C0E;
-extern u8* gCurrentHeartMeterGfx;
-extern u8* gCurrentHeartGaugeGfx;
+extern GBA_PTR(u8*) gCurrentHeartMeterGfx;
+extern GBA_PTR(u8*) gCurrentHeartGaugeGfx;
 extern u8 gVortexGfxSlot;
 extern u16 gVortexYPosition;
 extern u16 gVortexXPosition;

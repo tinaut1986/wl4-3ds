@@ -29,19 +29,19 @@ void BossTreasureInit(void)
 
     switch (gBossTreasureType) {
         case 1:
-            gCurrentSprite.pOamData = sBossTreasureOam_83DF9E8;
+            GP_SET(gCurrentSprite.pOamData, sBossTreasureOam_83DF9E8);
             break;
         case 2:
-            gCurrentSprite.pOamData = sBossTreasureOam_83BA7BC;
+            GP_SET(gCurrentSprite.pOamData, sBossTreasureOam_83BA7BC);
             break;
         case 3:
-            gCurrentSprite.pOamData = sBossTreasureOam_83DAB40;
+            GP_SET(gCurrentSprite.pOamData, sBossTreasureOam_83DAB40);
             break;
         case 4:
-            gCurrentSprite.pOamData = sBossTreasureOam_83CF72C;
+            GP_SET(gCurrentSprite.pOamData, sBossTreasureOam_83CF72C);
             break;
         default:
-            gCurrentSprite.pOamData = sAerodentOam_83DABA0;
+            GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DABA0);
             break;
     }
 }
@@ -53,13 +53,13 @@ void SpriteBossTreasure(void)
     u32 relativeY;
     u8 one;
     s32 completed;
-    register u32 coordinate asm("r1");
+    register u32 coordinate PIN("r1");
     struct PrimarySpriteData* current;
     s32 pose;
     u32 backgroundPosition;
     u8* indexPtr;
     u8* indexBase;
-    register const s16* velocities asm("r8");
+    register const s16* velocities PIN("r8");
 
     completed = 0;
     sprite = &gCurrentSprite;
@@ -369,7 +369,7 @@ void SpriteBossTreasure(void)
         }
 
         case SPOSE_73: {
-            register u8* timer asm("r5");
+            register u8* timer PIN("r5");
             timer = &sprite->work0;
             if (--*timer != 0) {
                 break;

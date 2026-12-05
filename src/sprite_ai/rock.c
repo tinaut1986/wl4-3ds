@@ -5,6 +5,7 @@
 #include "sprite_util.h"
 #include "wario.h"
 
+#ifndef PORTABLE
 const u16 sRockOam_Frame1[] = {
     2,
     OAM_ENTRY(-10, -16, SPRITE_SIZE_16x16, 0, 512, 8, 0),
@@ -29,6 +30,14 @@ const u16 sRockOam_UnusedFrame4[] = {
 };
 
 const struct AnimationFrame sRockOamData[] = {{sRockOam_Frame1, 0xC8}, ANIMATION_TERMINATOR};
+#else
+extern const u16 sRockOam_Frame1[];
+extern const u16 sRockOam_UnusedFrame1[];
+extern const u16 sRockOam_UnusedFrame2[];
+extern const u16 sRockOam_UnusedFrame3[];
+extern const u16 sRockOam_UnusedFrame4[];
+extern const struct AnimationFrame sRockOamData[];
+#endif
 
 void RockInit(void)
 {
@@ -45,7 +54,7 @@ void RockInit(void)
 void RockIdleInit(void)
 {
     gCurrentSprite.animationTimer = gCurrentSprite.currentAnimationFrame = 0;
-    gCurrentSprite.pOamData = sRockOamData;
+    GP_SET(gCurrentSprite.pOamData, sRockOamData);
     gCurrentSprite.pose = SPOSE_IDLE;
     gCurrentSprite.warioCollision = 5;
     gCurrentSprite.status &= ~(SPRITE_STATUS_CAN_HIT_OTHER_SPRITES | SPRITE_STATUS_MAYBE_DEAD);

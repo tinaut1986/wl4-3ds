@@ -13,9 +13,49 @@
 
 #define ALIGNED(n) __attribute__((aligned(n)))
 
-#define SOUND_INFO_PTR (*(struct SoundInfo **)0x3007FF0)
+// Pins a local to a register so agbcc allocates it as the original did.
+// Portable builds drop the pin and let the compiler choose.
+#ifdef PORTABLE
+#define PIN(reg)
+#else
+#define PIN(reg) asm(reg)
+#endif
+
+// A few matched functions are declared non-void but return without a value, and every
+// caller ignores the result. Portable builds return the given value so the compiler accepts them.
+#ifdef PORTABLE
+#define RETURN_NO_VALUE(value) return value
+#else
+#define RETURN_NO_VALUE(value) return
+#endif
+
+// Empty asm statements that steer agbcc's register allocation and scheduling. The operands
+// follow the template, e.g. ASM_BARRIER(: "+r"(x)). Portable builds keep them, because some
+// carry a value: ASM_BARRIER(: "=r"(x) : "0"(y)) sets x to y. ASM_BARRIER_ARM is for the
+// ones that name ARM registers and carry no value; portable builds drop those.
+#define ASM_BARRIER(...) asm("" __VA_ARGS__)
+#define ASM_BARRIER_VOLATILE(...) asm volatile("" __VA_ARGS__)
+#ifdef PORTABLE
+#define ASM_BARRIER_ARM(...)
+#define ASM_BARRIER_ARM_VOLATILE(...)
+#else
+#define ASM_BARRIER_ARM(...) asm("" __VA_ARGS__)
+#define ASM_BARRIER_ARM_VOLATILE(...) asm volatile("" __VA_ARGS__)
+#endif
+
+// GBA_CALL_AS(func, type) is matched code calling func through a cast function type, e.g. to
+// read a u8 result as u32. agbcc passes and returns every integer in a full register, so on the
+// GBA the cast only steers code generation. On 64-bit ABIs the upper bits of narrow values are
+// undefined, so portable builds call func through its real prototype.
+#ifdef PORTABLE
+#define GBA_CALL_AS(func, ...) (func)
+#else
+#define GBA_CALL_AS(func, ...) ((__VA_ARGS__)(func))
+#endif
+
+#define SOUND_INFO_PTR (*(GBA_PTR(struct SoundInfo *) *)0x3007FF0)
 #define INTR_CHECK     (*(u16 *)0x3007FF8)
-#define INTR_VECTOR    (*(void **)0x3007FFC)
+#define INTR_VECTOR    (*(GBA_PTR(void *) *)0x3007FFC)
 
 #define EWRAM_START 0x02000000
 #define EWRAM_SIZE  0x40000

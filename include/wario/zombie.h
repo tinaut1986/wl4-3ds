@@ -4,14 +4,14 @@
 #include "types.h"
 #include "wario.h"
 
-struct ZombieWarioGraphicsFrame {
-    const u8* gfx;
-    const u16* oam;
+struct AGB_ALIGN ZombieWarioGraphicsFrame {
+    GBA_PTR(const u8*) gfx;
+    GBA_PTR(const u16*) oam;
     u8 time;
     u8 pad_09[3];
 };
 
-extern const struct ZombieWarioGraphicsFrame* const sZombieWarioGraphicsTable[][2];
+extern GBA_PTR(const struct ZombieWarioGraphicsFrame*) const sZombieWarioGraphicsTable[][2];
 extern const u8 sZombieWarioPoseProperties[][8];
 extern const u8 sZombieWarioPalette[];
 extern const u8 sZombieWarioPoseUnk05Values[];

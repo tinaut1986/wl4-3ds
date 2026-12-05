@@ -3,7 +3,7 @@
 
 #include "types.h"
 
-struct AnimatedGraphicsState {
+struct AGB_ALIGN AnimatedGraphicsState {
     u8 mode;
     u8 frameDelay;
     u8 frameTimer;
@@ -12,15 +12,15 @@ struct AnimatedGraphicsState {
     u8 pad5;
     u8 pad6;
     u8 pad7;
-    const void* tiles;
+    GBA_PTR(const void*) tiles;
 };
 
-struct AnimatedGraphicsDefinition {
+struct AGB_ALIGN AnimatedGraphicsDefinition {
     u8 mode;
     u8 frameDelay;
     u8 frameCount;
     u8 pad3;
-    const void* tiles;
+    GBA_PTR(const void*) tiles;
 };
 
 extern struct AnimatedGraphicsState gAnimatedGraphicsStates[];
