@@ -175,6 +175,25 @@ static void DrawTop(C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
     C2D_Flush();
 }
 
+// The time spent waiting for the GPU frame (the previous frame's display and drawing), in CPU
+// ticks, so the profile can tell the waiting from the work.
+static u64 sWaitTicks;
+
+static bool BeginTop(void)
+{
+    u64 t = svcGetSystemTick();
+    bool ok = PlatformGpu3DS_BeginCustomTop();
+    sWaitTicks += svcGetSystemTick() - t;
+    return ok;
+}
+
+unsigned long long Video3dsTakeWaitTicks(void)
+{
+    u64 t = sWaitTicks;
+    sWaitTicks = 0;
+    return t;
+}
+
 void Video3dsRenderFrame(void)
 {
     PpuGpu3DSFrameView view;
@@ -190,12 +209,12 @@ void Video3dsRenderFrame(void)
     // The frame is built while the GPU may still draw the previous one when the renderer can
     // (build ahead); otherwise the GPU frame is claimed first (docs of port_ppu_gpu_3ds.h).
     ahead = PortPpuGpu3DS_BuildsAhead();
-    ok = ahead || PlatformGpu3DS_BeginCustomTop();
+    ok = ahead || BeginTop();
     ok = ok && PortPpuGpu3DS_Preflight(&view);
     if (ahead)
-        ok = PlatformGpu3DS_BeginCustomTop() && ok;
+        ok = BeginTop() && ok;
     ok = ok && PortPpuGpu3DS_Commit(&view);
-    if (!sFrameActive && !PlatformGpu3DS_BeginCustomTop()) {
+    if (!sFrameActive && !BeginTop()) {
         sStats.dropped++;
         return;
     }

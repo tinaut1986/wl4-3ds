@@ -311,8 +311,15 @@ int main(void)
     Thread watchdog;
 
     Os3dsInstallExceptionHandler();
-    // New 3DS: 804 MHz and the L2 cache (no effect on the original models).
-    osSetSpeedupEnable(true);
+    // New 3DS: 804 MHz and the L2 cache (no effect on the original models). no-speedup.flag in the
+    // data folder leaves it off, to measure an Old 3DS's speed on a New 3DS.
+    {
+        FILE *flag = fopen(WL4_3DS_DATA_DIR "no-speedup.flag", "r");
+        if (flag)
+            fclose(flag);
+        else
+            osSetSpeedupEnable(true);
+    }
     gfxInitDefault();
     consoleInit(GFX_BOTTOM, &sConsole);
     sConsoleReady = 1;
@@ -444,8 +451,12 @@ int main(void)
 #ifdef WL4_3DS_FTP
             DebugLink_SetFps(frames);
             // Where each second went, in ms: game logic, video, audio and saves.
-            DebugLink_SetTimes((unsigned)(gameTicks / CPU_TICKS_PER_MSEC), (unsigned)(videoTicks / CPU_TICKS_PER_MSEC),
-                               (unsigned)(audioTicks / CPU_TICKS_PER_MSEC));
+            {
+                u64 wait = Video3dsTakeWaitTicks();
+                DebugLink_SetTimes((unsigned)(gameTicks / CPU_TICKS_PER_MSEC),
+                                   (unsigned)((videoTicks - wait) / CPU_TICKS_PER_MSEC),
+                                   (unsigned)(wait / CPU_TICKS_PER_MSEC), (unsigned)(audioTicks / CPU_TICKS_PER_MSEC));
+            }
             gameTicks = videoTicks = audioTicks = 0;
             // The console joins Wi-Fi a few seconds after an application starts: until the
             // server is up, try again every 3 seconds.

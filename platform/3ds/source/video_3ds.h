@@ -25,6 +25,8 @@ void Video3dsRenderFrame(void);
 void Video3dsSetStyle(enum Video3dsStyle style);
 enum Video3dsStyle Video3dsStyle(void);
 void Video3dsGetStats(struct Video3dsStats *out);
+// CPU ticks spent waiting for the GPU frame since the last call (the profile in main_3ds.c).
+unsigned long long Video3dsTakeWaitTicks(void);
 void Video3dsExit(void);
 
 #endif  // WL4_3DS_VIDEO_3DS_H
