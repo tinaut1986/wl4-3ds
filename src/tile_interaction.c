@@ -685,7 +685,7 @@ void BreakTrackedAdjacentTiles(struct TileInteractionContext* ctx)
         count = &gRoomTransitionTileDataCount;
         value = *count;
         value <<= 1;
-        base = 0x02039F80;
+        base = GBA_HW(0x02039F80);
         value += base;
         *(u16*)value = replacement;
         base = (u32)GP(background->pBg1Data);
@@ -694,7 +694,7 @@ void BreakTrackedAdjacentTiles(struct TileInteractionContext* ctx)
         replacement = *(u16*)value;
         value = *count;
         value <<= 1;
-        base = 0x02039F82;
+        base = GBA_HW(0x02039F82);
         value += base;
         *(u16*)value = replacement;
         value = *count;
@@ -1178,7 +1178,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
             ActivateSwitchTile(&ctx, 0);
             break;
         case 2:
-            entry = (u16*)0x02039F00;
+            entry = (u16*)GBA_HW(0x02039F00);
             i = 0;
             {
                 u32 stored;
@@ -1223,7 +1223,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
             result = 1;
             break;
         case 3:
-            entry = (u16*)0x02039F00;
+            entry = (u16*)GBA_HW(0x02039F00);
             i = 0;
             {
                 u32 stored;
@@ -1258,7 +1258,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
                 }
             }
             if (result == 0) {
-                entry = (u16*)0x02039F00;
+                entry = (u16*)GBA_HW(0x02039F00);
                 i = 0;
                 {
                     struct TileInteractionContext* state;
@@ -2350,7 +2350,7 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x)
             count = &gClearedRoomTileCount;
             offset = *count;
             offset <<= 1;
-            list = (u16*)0x0203A000;
+            list = (u16*)GBA_HW(0x0203A000);
             offset += (u32)list;
             mapEntry = (u16*)((s32)mapEntry >> 1);
             *(u16*)offset = (u32)mapEntry;
@@ -2384,11 +2384,11 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x)
                 u32 nextIndex;
                 const u16* tiles;
 
-                dst = (volatile u16*)0x06001000;
+                dst = (volatile u16*)GBA_HW(0x06001000);
                 work = 16;
                 work &= xReg;
                 if (work != 0) {
-                    dst = (volatile u16*)0x06001800;
+                    dst = (volatile u16*)GBA_HW(0x06001800);
                 }
                 mask = 15;
                 work = xReg;
@@ -2501,9 +2501,9 @@ void SetBg1TileAndGraphics(u32 tile, u32 y, u32 x)
             u32 nextIndex;
             register u32 tableReg PIN("r3");
 
-            dst = (volatile u16*)0x06001000;
+            dst = (volatile u16*)GBA_HW(0x06001000);
             if (xReg & 16) {
-                dst = (volatile u16*)0x06001800;
+                dst = (volatile u16*)GBA_HW(0x06001800);
             }
 
             work = 15;
@@ -2600,9 +2600,9 @@ void SetBg2TileAndGraphics(u16 tile, u16 y, u16 x)
     value += arg1;
     *(u16*)value = tileValue;
 
-    dst = 0x06002000;
+    dst = GBA_HW(0x06002000);
     if (arg2 & 16) {
-        dst = 0x06002800;
+        dst = GBA_HW(0x06002800);
     }
 
     value = 15;

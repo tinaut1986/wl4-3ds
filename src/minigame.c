@@ -58,11 +58,11 @@ u32 MinigameSubroutine(void)
     gOamSlotsUsed = 0;
     switch (gSubGameMode) {
         case 0:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitMinigameMenuSelection();
             gSubGameMode++;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
         case 1:
             UploadColorFadePalettes();
@@ -108,18 +108,18 @@ u32 MinigameSubroutine(void)
             }
             break;
         case 4:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitMinigameResultsMenu();
             gSubGameMode = 1;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
         case 5:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitHomerunDerby();
             gSubGameMode++;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
         case 6:
             UploadColorFadePalettes();
@@ -147,11 +147,11 @@ u32 MinigameSubroutine(void)
         case 16:
             goto outro;
         case 9:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             WarioHopInit();
             gSubGameMode++;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
         case 10:
             UploadColorFadePalettes();
@@ -175,11 +175,11 @@ u32 MinigameSubroutine(void)
             }
             break;
         case 13:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitRouletteGame();
             gSubGameMode++;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
         case 14:
             UploadColorFadePalettes();
@@ -242,9 +242,9 @@ void MinigameVBlankCallback(void)
     vu32* dma;
 
     m4aSoundVSync();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
     switch (gSubGameMode) {
@@ -274,12 +274,12 @@ void MinigameFadeVBlankCallback(void)
     vu32* dma;
 
     m4aSoundVSync();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
-    *(vu16*)0x04000054 = gBldy;
+    *(vu16*)GBA_HW(0x04000054) = gBldy;
 }
 
 void DrawMinigameHighScore(u32 value, const u16* tiles, u32 destination)
@@ -302,11 +302,11 @@ void DrawMinigameHighScore(u32 value, const u16* tiles, u32 destination)
     tens = __modsi3(__divsi3(currentValue, 10), 10);
     ones = __modsi3(currentValue, 10);
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     hundreds <<= 5;
     hundreds = (s32)tileBase + hundreds;
     dma[0] = hundreds;
-    dma[1] = 0x06000000 + destinationBase;
+    dma[1] = GBA_HW(0x06000000) + destinationBase;
     dma[2] = 0x80000010;
     control = dma[2];
     control = dma[2];
@@ -317,9 +317,9 @@ void DrawMinigameHighScore(u32 value, const u16* tiles, u32 destination)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)(tileBase + tens * 16);
-    dma[1] = 0x06000020 + destinationBase;
+    dma[1] = GBA_HW(0x06000020) + destinationBase;
     dma[2] = 0x80000010;
     control = dma[2];
     control = dma[2];
@@ -331,10 +331,10 @@ void DrawMinigameHighScore(u32 value, const u16* tiles, u32 destination)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     source = (u32)tileBase + hundreds;
     dma[0] = source;
-    dma[1] = 0x06000040 + destinationBase;
+    dma[1] = GBA_HW(0x06000040) + destinationBase;
     dma[2] = 0x80000010;
     dma[2];
 }
@@ -543,9 +543,9 @@ void InitMinigameMenu(void)
 
     InitializeVideoMemory();
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sMinigameBgPalette;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000100;
     control = dma[2];
     control = dma[2];
@@ -556,9 +556,9 @@ void InitMinigameMenu(void)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sMinigameObjPalette;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000100;
     control = dma[2];
     control = dma[2];
@@ -579,9 +579,9 @@ void InitMinigameMenu(void)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)graphicsBase;
-    dma[1] = 0x06000000;
+    dma[1] = GBA_HW(0x06000000);
     dma[2] = 0x80003000;
     control = dma[2];
     control = dma[2];
@@ -592,11 +592,11 @@ void InitMinigameMenu(void)
         } while (control != 0);
     }
 
-    *(vu16*)0x05000000 = 0;
+    *(vu16*)GBA_HW(0x05000000) = 0;
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)tilesA;
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80003C00;
     control = dma[2];
     control = dma[2];
@@ -607,9 +607,9 @@ void InitMinigameMenu(void)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)tilesB;
-    dma[1] = 0x0600C000;
+    dma[1] = GBA_HW(0x0600C000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -620,9 +620,9 @@ void InitMinigameMenu(void)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)tilesC;
-    dma[1] = 0x0600D000;
+    dma[1] = GBA_HW(0x0600D000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -633,13 +633,13 @@ void InitMinigameMenu(void)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sMinigameBg2Tilemap;
-    dma[1] = 0x0600E000;
+    dma[1] = GBA_HW(0x0600E000);
     dma[2] = 0x80000400;
     control = dma[2];
 
-    bgControl = (vu16*)0x04000008;
+    bgControl = (vu16*)GBA_HW(0x04000008);
     *bgControl = 0x5800;
     bgControl++;
     *bgControl = 0x5A01;
@@ -647,7 +647,7 @@ void InitMinigameMenu(void)
     *bgControl = 0x5C02;
 
     dma[0] = (u32)scoreLabelTiles;
-    dma[1] = 0x06005B00;
+    dma[1] = GBA_HW(0x06005B00);
     dma[2] = 0x80000010;
     control = dma[2];
     control = dma[2];
@@ -658,10 +658,10 @@ void InitMinigameMenu(void)
         } while (control != 0);
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     medalCopy = medalTiles;
     dma[0] = (u32)medalCopy;
-    dma[1] = 0x06005B20;
+    dma[1] = GBA_HW(0x06005B20);
     dma[2] = 0x80000010;
     control = dma[2];
     control = dma[2];
@@ -727,7 +727,7 @@ durationDone:;
         vu16* scroll;
         register u16 zero PIN("r2");
 
-        scroll = (vu16*)0x04000012;
+        scroll = (vu16*)GBA_HW(0x04000012);
         zero = 0;
         *scroll = zero;
         scroll--;
@@ -747,9 +747,9 @@ durationDone:;
         gStageEntryWindowRight = 120;
         gStageEntryWindowTop = zero;
         gStageEntryWindowBottom = 160;
-        *(vu16*)0x04000000 |= 0x2000;
-        *(vu16*)0x04000048 = 63;
-        *(vu16*)0x0400004A = zero;
+        *(vu16*)GBA_HW(0x04000000) |= 0x2000;
+        *(vu16*)GBA_HW(0x04000048) = 63;
+        *(vu16*)GBA_HW(0x0400004A) = zero;
     }
 
     {
@@ -797,7 +797,7 @@ durationDone:;
         count = 0;
         *timer = count;
         InitMinigameScoreDisplay();
-        *(vu16*)0x04000054 = count;
+        *(vu16*)GBA_HW(0x04000054) = count;
     }
     m4aSongNumStartOrChange(0x2BD);
 }
@@ -862,7 +862,7 @@ void InitMinigameMenuSelection(void)
         destination = message;
         *destination = value;
     }
-    *(vu16*)0x04000000 = 0x1700;
+    *(vu16*)GBA_HW(0x04000000) = 0x1700;
     InitMinigameMenu();
 }
 
@@ -905,7 +905,7 @@ void InitMinigameResultsMenu(void)
     } while (i <= 2);
     gMinigameSubstate = 2;
     gMinigameState = 4;
-    *(vu16*)0x04000000 = 0x1400;
+    *(vu16*)GBA_HW(0x04000000) = 0x1400;
     InitMinigameMenu();
     if (gMinigameNewHighScore != 0) {
         gMinigameMessageId = 10;
@@ -931,7 +931,7 @@ void ApplyMinigameMenuVBlank(void)
     GBA_PTR(const u16*) const * table;
     u32 index;
 
-    window = (vu16*)0x04000040;
+    window = (vu16*)GBA_HW(0x04000040);
     window[0] = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
     window += 2;
     window[0] = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
@@ -1191,7 +1191,7 @@ s32 UpdateMinigameStartSequence(void)
                 selected = &gSelectedMinigame;
                 m4aSongNumStart(*(u16*)(songTable + (*selected * 4)));
                 (*state)++;
-                *(vu16*)0x04000000 = 0x3400;
+                *(vu16*)GBA_HW(0x04000000) = 0x3400;
                 base = gMinigameMenuItems;
                 index = *selected * 12;
                 item = (u8*)(index + (u32)base);
@@ -1292,7 +1292,7 @@ s32 UpdateMinigameResultSequence(void)
                     m4aSongNumStart(0x251);
                 }
                 gSoundRoomMessageTimer = 0;
-                *(vu16*)0x04000000 = 0x3700;
+                *(vu16*)GBA_HW(0x04000000) = 0x3700;
                 *state = 0;
                 return 1;
             }

@@ -59,7 +59,7 @@ s32 SaveResetSubroutine(void)
                 gSubGameMode++;
                 gUnk_300188E = 0;
                 if ((s8)saveResult != 1) {
-                    *(vu16*)0x04000050 = 0xFF;
+                    *(vu16*)GBA_HW(0x04000050) = 0xFF;
                 }
             }
             break;
@@ -237,28 +237,28 @@ void func_8092B30(void)
     int zero;
     volatile u16* reg;
 
-    ime = (volatile u16*)0x04000208;
+    ime = (volatile u16*)GBA_HW(0x04000208);
     *ime = 0;
     zero = 0x80000000;
     new_var7 = zero;
-    reg = (volatile u16*)0x04000004;
+    reg = (volatile u16*)GBA_HW(0x04000004);
     *reg &= 0xFFEF;
-    new_var4 = 0x04000200;
+    new_var4 = GBA_HW(0x04000200);
     reg = (volatile u16*)new_var4;
     *reg &= 0xFFFD;
     *ime = 1;
     InterruptCallbackSetVBlank(&func_8092DEC);
-    *((volatile u16*)0x04000050) = 0xBF;
+    *((volatile u16*)GBA_HW(0x04000050)) = 0xBF;
     gBldy = 0x10;
-    *((volatile u16*)0x04000054) = 0x10;
-    new_var2 = (const u8*)0x05000200;
+    *((volatile u16*)GBA_HW(0x04000054)) = 0x10;
+    new_var2 = (const u8*)GBA_HW(0x05000200);
     InitializeVideoMemory();
     gOamSlotsUsed = zero;
-    new_var6 = 0x0201F040;
+    new_var6 = GBA_HW(0x0201F040);
     ResetFreeOam();
     {
         volatile u16* vcount;
-        vcount = (volatile u16*)0x04000006;
+        vcount = (volatile u16*)GBA_HW(0x04000006);
         while (((u16)((*vcount) - 0x15)) <= 0x8B) {
         }
     }
@@ -266,10 +266,10 @@ void func_8092B30(void)
         volatile u32* dma;
         const u8* source;
         u32 control;
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         source = sUnk_8746480;
         dma[0] = (u32)source;
-        source = (const u8*)0x05000000;
+        source = (const u8*)GBA_HW(0x05000000);
         dma[1] = (u32)source;
         control = 0x80000100;
         dma[2] = control;
@@ -281,9 +281,9 @@ void func_8092B30(void)
         dma[2] = control;
         dma[2];
     }
-    new_var3 = 0x0600D000;
-    LZ77UnCompVram((const u32*)sUnk_8745350, (void*)0x06000000);
-    LZ77UnCompVram((const u32*)sUnk_8745B58, (void*)0x06010000);
+    new_var3 = GBA_HW(0x0600D000);
+    LZ77UnCompVram((const u32*)sUnk_8745350, (void*)GBA_HW(0x06000000));
+    LZ77UnCompVram((const u32*)sUnk_8745B58, (void*)GBA_HW(0x06010000));
     {
         const u8* source;
         s32 size;
@@ -293,13 +293,13 @@ void func_8092B30(void)
             new_var = sUnk_8746926;
             source = new_var;
         }
-        size = 0x0201F040;
+        size = GBA_HW(0x0201F040);
         source = (const u8*)DecompressRoomBackground(0, source, (u8*)size);
         {
             volatile u32* dma;
             s32 word;
             u32 enable;
-            dma = (volatile u32*)0x040000D4;
+            dma = (volatile u32*)GBA_HW(0x040000D4);
             word = new_var6;
             dma[0] = word;
             word = new_var3;
@@ -315,15 +315,15 @@ void func_8092B30(void)
     {
         register int clear PIN("r4");
         volatile u16* bgReg;
-        bgReg = (volatile u16*)0x0400000E;
+        bgReg = (volatile u16*)GBA_HW(0x0400000E);
         clear = 0;
         *bgReg = clear;
         bgReg--;
         *bgReg = clear;
-        *((volatile u16*)0x0400000A) = 0x3A01;
-        *((volatile u16*)0x04000008) = clear;
+        *((volatile u16*)GBA_HW(0x0400000A)) = 0x3A01;
+        *((volatile u16*)GBA_HW(0x04000008)) = clear;
         gBlendAlphaEvb = clear;
-        *((volatile u16*)0x04000052) = clear;
+        *((volatile u16*)GBA_HW(0x04000052)) = clear;
         gStageEntryPauseMenuDisabled = clear;
         gBg1XPosition = 4;
         gBg1YPosition = clear;
@@ -331,7 +331,7 @@ void func_8092B30(void)
         gOamSlotsUsed = clear;
     }
     func_8092DFC();
-    *((volatile u16*)0x04000000) = 0x1200;
+    *((volatile u16*)GBA_HW(0x04000000)) = 0x1200;
     InterruptCallbackSetVBlank(&func_8092DA0);
 }
 
@@ -405,14 +405,14 @@ void func_8092DA0(void)
     vu32* dma;
 
     m4aSoundVSync();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)&gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
-    *(vu16*)0x04000054 = gBldy;
-    *(vu16*)0x04000014 = gBg1XPosition;
-    *(vu16*)0x04000016 = gBg1YPosition;
+    *(vu16*)GBA_HW(0x04000054) = gBldy;
+    *(vu16*)GBA_HW(0x04000014) = gBg1XPosition;
+    *(vu16*)GBA_HW(0x04000016) = gBg1YPosition;
 }
 
 void func_8092DEC(void)

@@ -35,7 +35,7 @@ __attribute__((noreturn)) void PortBadGbaPointer(unsigned long long address);
 
 static inline u32 GbaPtrAddress_(__UINTPTR_TYPE__ address)
 {
-    if (address >> 32)
+    if (sizeof(address) > 4 && (address >> 16 >> 16))
         PortBadGbaPointer(address);
     return (u32)address;
 }
@@ -44,7 +44,14 @@ static inline u32 GbaPtrAddress_(__UINTPTR_TYPE__ address)
 #define GBA_FUNC_PTR(F) union __attribute__((packed, aligned(4))) { u32 a; F f_[0]; }
 
 // The __typeof__ checks the assignment the GBA code makes, without evaluating it.
+#ifdef WL4_3DS
+// The 3DS keeps RAM and the hardware away from their GBA addresses (gba/gba_hw.h). A stored
+// pointer may hold a GBA address (from ROM data) or a host one (stored by native code);
+// GbaHostAddress() takes either.
+#define GP(x) ((__typeof__((x).t_[0]))(__UINTPTR_TYPE__)GbaHostAddress((x).a))
+#else
 #define GP(x) ((__typeof__((x).t_[0]))(__UINTPTR_TYPE__)(x).a)
+#endif
 #define GP_SET(x, p) ((void)(__typeof__((x).t_[0] = (p)) *)0, (x).a = GbaPtrAddress_((__UINTPTR_TYPE__)(p)))
 #define GP_ADD(x, n) GP_SET(x, GP(x) + (n))
 #define GP_SUB(x, n) GP_SET(x, GP(x) - (n))

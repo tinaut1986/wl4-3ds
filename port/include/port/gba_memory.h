@@ -30,10 +30,17 @@
 // uses [PORT_GAME_STACK_LIMIT, PORT_GAME_STACK_TOP). Below the limit, a guard page and
 // 60 KiB of headroom let the fault handler report an overflow, and an inaccessible block
 // catches anything beyond.
+#ifdef WL4_3DS
+// The 3DS keeps the game stack in its heap area, right after the GBA block
+// (include/gba/gba_hw.h): 1 MiB, with the 64 KiB below it left unmapped as a guard.
+#define PORT_GAME_STACK_LIMIT 0x08890000u
+#define PORT_GAME_STACK_TOP 0x08990000u
+#else
 #define PORT_GAME_STACK_RESERVE_BASE 0x01000000u
 #define PORT_GAME_STACK_HEADROOM_BASE 0x01010000u
 #define PORT_GAME_STACK_LIMIT 0x01020000u
 #define PORT_GAME_STACK_TOP 0x01810000u
+#endif
 
 // Reserves and maps all of the above. On failure, prints which range is unavailable.
 int PortReserveGbaMemory(void);

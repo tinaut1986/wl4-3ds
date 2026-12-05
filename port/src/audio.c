@@ -1,4 +1,5 @@
 #include "port/audio.h"
+#include "port/host_address.h"
 
 #include <string.h>
 
@@ -246,7 +247,7 @@ static uint8_t ReadGba8(uint32_t address)
 {
     if ((address - GBA_EWRAM_BASE < GBA_EWRAM_SIZE) || (address - GBA_IWRAM_BASE < GBA_IWRAM_SIZE)
         || (address - GBA_ROM_BASE < GBA_ROM_SIZE))
-        return *(const volatile uint8_t *)(uintptr_t)address;
+        return *(const volatile uint8_t *)PortHostAddress(address);
     return 0;
 }
 

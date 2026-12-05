@@ -1,4 +1,5 @@
 #include "port/save.h"
+#include "port/host_address.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -10,7 +11,7 @@
 #define SAVE_SIZE 0x8000u
 #define QUIET_FRAMES 30
 #define RETRY_FRAMES 300  // at most one automatic attempt per five seconds of game frames
-#define SRAM ((uint8_t *)(uintptr_t)GBA_SRAM_BASE)
+#define SRAM ((uint8_t *)PortHostAddress(GBA_SRAM_BASE))
 
 static char sPath[1024];
 static char sError[1792];

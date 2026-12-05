@@ -126,20 +126,20 @@ int UpdateCatbatGraphicsAnimation(const u8 *table)
     offset = index << 2;
     *delay = sequence[offset + 1];
 
-    dma = (vu32 *)0x040000D4;
+    dma = (vu32 *)GBA_HW(0x040000D4);
     tableBase = (const u8 *)sUnk_878F0E4;
     offset = frame << 2;
     /* agbcc canonicalizes the commutative address add with the operands reversed. */
     offset -= -(int)tableBase;
     src = GP(*(GBA_PTR(const u8 *) *)offset);
     dma[0] = (u32)src;
-    dma[1] = 0x06015820;
+    dma[1] = GBA_HW(0x06015820);
     control = 0x80000070;
     dma[2] = control;
     (void)dma[2];
     src += 0xE0;
     dma[0] = (u32)src;
-    dma[1] = 0x06015C20;
+    dma[1] = GBA_HW(0x06015C20);
     dma[2] = control;
     (void)dma[2];
     return wrapped;
@@ -185,14 +185,14 @@ void UpdateCatbatBackgroundAnimation(const u8 *sequence)
     offset = index << 2;
     *delay = table[offset + 1];
 
-    dma = (vu32 *)0x040000D4;
+    dma = (vu32 *)GBA_HW(0x040000D4);
     tableBase = (const u8 *)sUnk_878F0F8;
     offset = frame << 2;
     /* agbcc reverses this commutative table-address addition. */
     offset -= -(int)tableBase;
     src = GP(*(GBA_PTR(const u8 *) *)offset);
     dma[0] = (u32)src;
-    dma[1] = 0x06014000;
+    dma[1] = GBA_HW(0x06014000);
     dma[2] = 0x80000200;
     (void)dma[2];
 }
@@ -1142,7 +1142,7 @@ void UpdateCatbatDamaged(void)
         } else if (timer == 72) {
             SpawnSecondarySprite(sprite->yPosition - 144, sprite->xPosition + 32, 6);
         } else if (timer == 64) {
-            DmaCopy16(3, sUnk_83CBE54, (void *)0x06015420, 0xE0);
+            DmaCopy16(3, sUnk_83CBE54, (void *)GBA_HW(0x06015420), 0xE0);
             sprite->warioCollision = 63;
             GP_SET(sprite->pOamData, sCatbatOam_83CE490);
         }

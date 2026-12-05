@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "port/host_address.h"
 #include "port/os.h"
 
 PortFunc PortLookupGbaFunction(unsigned int gbaAddress)
@@ -56,16 +57,18 @@ static struct {
 } sRamFunctions[MAX_RAM_FUNCTIONS];
 static unsigned int sRamFunctionCount;
 
+// Addresses of code copied to RAM are kept as GBA addresses; on the 3DS the game may hand over
+// the host address of its RAM buffer instead (PortGuestAddress).
 static int IsGbaRam(uintptr_t address)
 {
-    return address - 0x02000000u < 0x02000000u;  // EWRAM or IWRAM
+    return PortGuestAddress(address) - 0x02000000u < 0x02000000u;  // EWRAM or IWRAM
 }
 
 void PortSetRamFunction(unsigned int gbaAddress, PortFunc func)
 {
     unsigned int i;
 
-    gbaAddress &= ~1u;
+    gbaAddress = PortGuestAddress(gbaAddress) & ~1u;
     for (i = 0; i < sRamFunctionCount && sRamFunctions[i].gbaAddress != gbaAddress; i++)
         ;
     if (i == MAX_RAM_FUNCTIONS) {
@@ -85,7 +88,7 @@ static int RamFunction(unsigned int gbaAddress)
 {
     unsigned int i;
 
-    gbaAddress &= ~1u;
+    gbaAddress = PortGuestAddress(gbaAddress) & ~1u;
     for (i = 0; i < sRamFunctionCount; i++)
         if (sRamFunctions[i].gbaAddress == gbaAddress)
             return (int)i;
@@ -126,7 +129,7 @@ unsigned int PortNativeFunctionToGba(PortFunc func)
     if (func == NULL)
         return 0;
     if (IsGbaRam((uintptr_t)func) && RamFunction((unsigned int)(uintptr_t)func) >= 0)
-        return (unsigned int)(uintptr_t)func;  // already a GBA address: code copied to RAM
+        return PortGuestAddress((uintptr_t)func);  // already a GBA address: code copied to RAM
     if (sByNative == NULL) {
         sByNative = malloc(gGbaFunctionCount * sizeof(*sByNative));
         if (sByNative == NULL)

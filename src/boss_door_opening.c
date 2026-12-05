@@ -232,9 +232,9 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_86AE048;
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000100;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -251,11 +251,11 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         new_var = &gCurrentPassage;
         dma[0] = (u32)(sUnk_86B2648 + (gCurrentPassage * 32));
         new_var2 = dma;
-        dma[1] = 0x05000160;
+        dma[1] = GBA_HW(0x05000160);
         dma[2] = 0x80000010;
         dmaStatus = new_var2[2];
         dmaStatus = new_var2[2];
@@ -277,16 +277,16 @@ void InitializeBossDoorOpeningScene(void)
     }
 
     tempPtr = (u32)passagePalette;
-    *(volatile u16*)0x05000000 = 0;
+    *(volatile u16*)GBA_HW(0x05000000) = 0;
 
     {
         volatile u32* dma;
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)backgroundPalette;
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         dma[2] = 0x80000100;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -303,9 +303,9 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = ((*passage) * 64) + tempPtr;
-        dma[1] = 0x05000360;
+        dma[1] = GBA_HW(0x05000360);
         dma[2] = 0x80000020;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -322,9 +322,9 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)backgroundGfx;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80001600;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -341,9 +341,9 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tilemapGfx;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80002000;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -360,9 +360,9 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)screenC000Gfx;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -379,9 +379,9 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)screenD000Gfx;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -398,9 +398,9 @@ void InitializeBossDoorOpeningScene(void)
         u32 dmaStatus;
         u32 dmaMask;
 
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)screenE000Gfx;
-        dma[1] = 0x0600E000;
+        dma[1] = GBA_HW(0x0600E000);
         dma[2] = 0x80000400;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -412,15 +412,15 @@ void InitializeBossDoorOpeningScene(void)
         }
     }
 
-    display = (volatile u16*)0x04000008;
+    display = (volatile u16*)GBA_HW(0x04000008);
     *display = 0x5800;
     display++;
     *display = 0x5A01;
     display++;
     *display = 0x5C02;
     InitMinigameScoreDisplay();
-    *(volatile u16*)0x04000054 = 0;
-    *(volatile u16*)0x04000000 = 0x1700;
+    *(volatile u16*)GBA_HW(0x04000054) = 0;
+    *(volatile u16*)GBA_HW(0x04000000) = 0x1700;
     gUnk_3004760.state = 0;
     gUnk_3004760.animationTimer = 0;
     gUnk_3004760.frame = 0;
@@ -428,10 +428,10 @@ void InitializeBossDoorOpeningScene(void)
     gStageEntryWindowRight = 120;
     gStageEntryWindowTop = 0;
     gStageEntryWindowBottom = 160;
-    *(volatile u16*)0x04000000 |= 0x2000;
-    display = (volatile u16*)0x04000048;
+    *(volatile u16*)GBA_HW(0x04000000) |= 0x2000;
+    display = (volatile u16*)GBA_HW(0x04000048);
     *display = 63;
-    *(volatile u16*)0x0400004A = 0;
+    *(volatile u16*)GBA_HW(0x0400004A) = 0;
     display += 4;
     *display = 0x1641;
     display++;
@@ -443,12 +443,12 @@ void InitializeBossDoorOpeningScene(void)
     gUnk_3004731 = 0;
     gUnk_3004768 = 0x900;
     gStageEntryHorizontalScroll.vertical = 0;
-    ((volatile u16*)0x04000012)[0] = 0;
-    ((volatile u16*)0x04000012)[-1] = 0;
-    ((volatile u16*)0x04000012)[2] = 0;
-    ((volatile u16*)0x04000012)[1] = 0;
-    ((volatile u16*)0x04000012)[4] = 0;
-    ((volatile u16*)0x04000012)[3] = 0;
+    ((volatile u16*)GBA_HW(0x04000012))[0] = 0;
+    ((volatile u16*)GBA_HW(0x04000012))[-1] = 0;
+    ((volatile u16*)GBA_HW(0x04000012))[2] = 0;
+    ((volatile u16*)GBA_HW(0x04000012))[1] = 0;
+    ((volatile u16*)GBA_HW(0x04000012))[4] = 0;
+    ((volatile u16*)GBA_HW(0x04000012))[3] = 0;
 }
 
 void PrepareBossDoorOpeningResult(void)
@@ -543,18 +543,18 @@ void UpdateBossDoorOpeningDisplay(void)
     u32 mask;
 
     offset = UpdateStageEntryHorizontalShake();
-    *(volatile u16*)0x04000040 = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
-    *(volatile u16*)0x04000044 = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
-    *(volatile u16*)0x04000016 = gStageEntryHorizontalScroll.vertical + offset;
-    *(volatile u16*)0x0400001A = gStageEntryHorizontalScroll.vertical + offset;
+    *(volatile u16*)GBA_HW(0x04000040) = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
+    *(volatile u16*)GBA_HW(0x04000044) = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
+    *(volatile u16*)GBA_HW(0x04000016) = gStageEntryHorizontalScroll.vertical + offset;
+    *(volatile u16*)GBA_HW(0x0400001A) = gStageEntryHorizontalScroll.vertical + offset;
 
     timer = gMainTimer;
     mask = 31;
     timer &= mask;
     if (timer == 0) {
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_86AE248;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80000200;
         dma[2];
     }
@@ -562,9 +562,9 @@ void UpdateBossDoorOpeningDisplay(void)
     timer = gMainTimer;
     timer &= mask;
     if (timer == 16) {
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_86AE648;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80000200;
         dma[2];
     }

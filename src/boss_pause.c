@@ -28,7 +28,7 @@ s32 BossPause(void)
         case 3:
             REG_BG3CNT = (REG_BG3CNT & 0xE0FF) | 0x700;
             LoadBossPauseBackgroundTiles(0);
-            DmaSet(3, (void*)0x0201F040, (void*)0x06003800, 0x80000400);
+            DmaSet(3, (void*)GBA_HW(0x0201F040), (void*)GBA_HW(0x06003800), 0x80000400);
             *(vu8*)REG_ADDR_WINOUT |= 8;
             gUnk_300001A++;
             gUnk_300188E = 0;
@@ -68,7 +68,7 @@ s32 BossPause(void)
         case 7:
             REG_BG3CNT = (REG_BG3CNT & 0xE0FF) | 0x600;
             LoadBossPauseBackgroundTiles(1);
-            DmaSet(3, (void*)0x0201F840, (void*)0x06003800, 0x80000400);
+            DmaSet(3, (void*)GBA_HW(0x0201F840), (void*)GBA_HW(0x06003800), 0x80000400);
             gUnk_300001A++;
             break;
         case 8:

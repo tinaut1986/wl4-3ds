@@ -88,14 +88,14 @@ void ShopkeeperUpdateGraphicsScript(const u8* script)
         temp += 40;
         *(u8*)temp = delay;
     }
-    dma = (struct ShopkeeperDmaRegisters*)0x40000D4;
+    dma = (struct ShopkeeperDmaRegisters*)GBA_HW(0x40000D4);
     src = (const u8*)GP(sShopkeeperGraphicsFramePointers[frame]);
     GP_SET(dma->src, src);
-    GP_SET(dma->dst, (void*)0x6012400);
+    GP_SET(dma->dst, (void*)GBA_HW(0x6012400));
     dma->control = 0x80000080;
     (void)dma->control;
     GP_SET(dma->src, src + 0x400);
-    GP_SET(dma->dst, (void*)0x6012800);
+    GP_SET(dma->dst, (void*)GBA_HW(0x6012800));
     dma->control = 0x80000080;
     (void)dma->control;
 }
@@ -668,9 +668,9 @@ void SetupShopkeeperSelectedItem(void)
             break;
         default:
             if (gCurrentPassage == 5) {
-                struct ShopkeeperDmaRegisters* dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
+                struct ShopkeeperDmaRegisters* dma = (struct ShopkeeperDmaRegisters*)GBA_HW(0x040000D4);
                 GP_SET(dma->src, sShopkeeperItemTiles);
-                GP_SET(dma->dst, (void*)0x06013000);
+                GP_SET(dma->dst, (void*)GBA_HW(0x06013000));
                 dma->control = 0x80000800;
                 (void)dma->control;
                 s->status = status | 8;
@@ -700,10 +700,10 @@ void StartShopkeeperSmileJump(void)
     u32 zero16;
     u32 status;
 
-    dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
+    dma = (struct ShopkeeperDmaRegisters*)GBA_HW(0x040000D4);
     value = (u32)sShopkeeperItemTiles;
     GP_SET(dma->src, (const void*)value);
-    value = 0x06013000;
+    value = GBA_HW(0x06013000);
     GP_SET(dma->dst, (void*)value);
     value = 0x80000800;
     dma->control = value;
@@ -763,10 +763,10 @@ void StartShopkeeperSmileDrop(void)
     u32 status;
     u8* timer;
 
-    dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
+    dma = (struct ShopkeeperDmaRegisters*)GBA_HW(0x040000D4);
     value = (u32)sShopkeeperItemTiles;
     GP_SET(dma->src, (const void*)value);
-    value = 0x06013000;
+    value = GBA_HW(0x06013000);
     GP_SET(dma->dst, (void*)value);
     value = 0x80000800;
     dma->control = value;
@@ -2189,10 +2189,10 @@ void InitShopkeeperTransition(void)
     struct PrimarySpriteData* s;
     register u32 status PIN("r4");
     register u32 zero PIN("r5");
-    dma = (struct ShopkeeperDmaRegisters*)0x040000D4;
+    dma = (struct ShopkeeperDmaRegisters*)GBA_HW(0x040000D4);
     r0 = (u32)sShopkeeperItemTiles;
     GP_SET(dma->src, (const void*)r0);
-    r0 = 0x06013000;
+    r0 = GBA_HW(0x06013000);
     GP_SET(dma->dst, (void*)r0);
     r0 = 0x80000800;
     dma->control = r0;
@@ -3638,13 +3638,13 @@ void UpdateVizormanBeamPalette(void)
         if (value > 6) {
             *(volatile u8*)temp = test;
         }
-        dma = (struct ShopkeeperDmaRegisters*)0x40000D4;
+        dma = (struct ShopkeeperDmaRegisters*)GBA_HW(0x40000D4);
         value = *(volatile u8*)temp;
         value <<= 5;
         temp = (u32)sVizormanBeamPaletteFrames;
         value += temp;
         GP_SET(dma->src, (const void*)value);
-        value = 0x50003A0;
+        value = GBA_HW(0x50003A0);
         GP_SET(dma->dst, (void*)value);
         value = 0x80000010;
         dma->control = value;

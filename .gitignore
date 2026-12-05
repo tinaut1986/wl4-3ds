@@ -95,3 +95,11 @@ port/generated/failed_probe.c
 !port/tools/
 !port/**/*.py
 !CMakeLists.txt
+
+# The 3DS port: everything under platform/ is ours, except build output.
+!platform/
+!platform/**
+platform/3ds/build/
+platform/3ds/wl4-3ds.*
+!/tools/check_agbcc_asm.sh
+!/tools/gba_hw_codemod.py

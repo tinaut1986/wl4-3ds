@@ -118,18 +118,18 @@ void InitSoundRoomScreen(void)
     u32 scoreOffset;
     u32 dmaStatus;
     InitializeVideoMemory();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sUnk_86B4088;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000100;
     dma[2];
     busy = 0x80000000;
     while ((dma[2] & busy) != 0) {
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sUnk_86B4088;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000100;
     dma[2];
     dmaStatus = dma[2];
@@ -149,50 +149,50 @@ void InitSoundRoomScreen(void)
             while ((dma[2] & busy) != 0) {
             }
         }
-        *((vu16*)0x05000000) = 0;
-        dma = (vu32*)0x040000D4;
+        *((vu16*)GBA_HW(0x05000000)) = 0;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tileset0;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80003400;
         dma[2];
         busy = 0x80000000;
         while ((dma[2] & busy) != 0) {
         }
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tileset1;
-        dma[1] = 0x06011800;
+        dma[1] = GBA_HW(0x06011800);
         dma[2] = 0x80002400;
         dma[2];
         busy = 0x80000000;
         while ((dma[2] & busy) != 0) {
         }
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tilemap0;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         dma[2];
         busy = 0x80000000;
         while ((dma[2] & busy) != 0) {
         }
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tilemap1;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         dma[2];
         busy = 0x80000000;
         while ((dma[2] & busy) != 0) {
         }
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tilemap2;
-        dma[1] = 0x0600E000;
+        dma[1] = GBA_HW(0x0600E000);
         dma[2] = 0x80000400;
         dma[2];
     }
-    bgReg = (s16*)0x04000008;
+    bgReg = (s16*)GBA_HW(0x04000008);
     bgReg[0] = 0x1800;
     bgReg++;
     bgReg[0] = 0x1A01;
@@ -203,24 +203,24 @@ void InitSoundRoomScreen(void)
         *(volatile s16*)nextBgReg = 0x1C02;
     }
     InitMinigameScoreDisplay();
-    *((vu16*)0x04000054) = 0;
-    *((vu16*)0x04000000) = 0x1700;
+    *((vu16*)GBA_HW(0x04000054)) = 0;
+    *((vu16*)GBA_HW(0x04000000)) = 0x1700;
     gStageEntryWindowLeft = 0x78;
     gStageEntryWindowRight = 0x78;
     gStageEntryWindowTop = 0;
     gStageEntryWindowBottom = 0xA0;
-    *((vu16*)0x04000000) |= 0x2000;
-    *((vu16*)0x04000048) = 0x3F;
-    *((vu16*)0x0400004A) = 0;
+    *((vu16*)GBA_HW(0x04000000)) |= 0x2000;
+    *((vu16*)GBA_HW(0x04000048)) = 0x3F;
+    *((vu16*)GBA_HW(0x0400004A)) = 0;
     gStageEntrySequenceTimer = 0;
     gStageEntrySequenceStep = 0;
     gSoundRoomMessageTimer = 0;
-    *((vu16*)0x04000012) = 0;
-    *((vu16*)0x04000010) = 0;
-    *((vu16*)0x04000016) = 0;
-    *((vu16*)0x04000014) = 0;
-    *((vu16*)0x0400001A) = 0;
-    *((vu16*)0x04000018) = 0;
+    *((vu16*)GBA_HW(0x04000012)) = 0;
+    *((vu16*)GBA_HW(0x04000010)) = 0;
+    *((vu16*)GBA_HW(0x04000016)) = 0;
+    *((vu16*)GBA_HW(0x04000014)) = 0;
+    *((vu16*)GBA_HW(0x0400001A)) = 0;
+    *((vu16*)GBA_HW(0x04000018)) = 0;
     gSoundRoomTileWaveOffset = 0;
     gSoundRoomMenuState = 0;
     gSoundRoomSelectedStage = 0;
@@ -285,7 +285,7 @@ void SoundRoomVBlank(void)
     const u8* text;
     const u32* trackTable;
     new_var = 4;
-    window = (vu16*)0x04000040;
+    window = (vu16*)GBA_HW(0x04000040);
     window[0] = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
     window += 2;
     window[0] = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
@@ -317,8 +317,8 @@ void SoundRoomVBlank(void)
             tileMask = 0x0FFF;
             paletteLoad = 0x2000;
             ASM_BARRIER_VOLATILE(: "=r"(paletteBase) : "0"(paletteLoad));
-            row0 = (u16*)0x0600C444;
-            row1 = (u16*)0x0600C484;
+            row0 = (u16*)GBA_HW(0x0600C444);
+            row1 = (u16*)GBA_HW(0x0600C484);
             do {
                 *row0 &= tileMask;
                 *row0 += paletteBase;
@@ -367,9 +367,9 @@ void SoundRoomVBlank(void)
                 u16* row1Reg;
 
                 tileOffsetReg = adjusted << 1;
-                row0Reg = (u16*)(0x0600C442 + tileOffsetReg);
+                row0Reg = (u16*)(GBA_HW(0x0600C442) + tileOffsetReg);
                 *row0Reg = ((*row0Reg) & 0x0FFF) + 0xF000;
-                row1Reg = (u16*)(0x0600C482 + tileOffsetReg);
+                row1Reg = (u16*)(GBA_HW(0x0600C482) + tileOffsetReg);
                 *row1Reg = ((*row1Reg) & 0x0FFF) + 0xF000;
             }
         updateRandomTrack:
@@ -600,7 +600,7 @@ s32 UpdateSoundRoomMenu(void)
                 gSoundRoomMenuState = 0;
                 {
                     u16* spriteStateBase;
-                    spriteStateBase = (u16*)0x03003C0C;
+                    spriteStateBase = (u16*)GBA_HW(0x03003C0C);
                     spriteStateBase[4] = 20;
                     spriteStateBase[5] = 16;
                 }
@@ -734,8 +734,8 @@ s32 UpdateSoundRoomMenu(void)
                     ASM_BARRIER_VOLATILE(: : "r"(paletteTemp));
                     paletteBits = paletteTemp;
                     ASM_BARRIER_VOLATILE(: "+r"(tileIndex), "+r"(new_var4), "+r"(paletteBits));
-                    row0 = (u16*)0x0600C444;
-                    row1 = (u16*)0x0600C484;
+                    row0 = (u16*)GBA_HW(0x0600C444);
+                    row1 = (u16*)GBA_HW(0x0600C484);
                     do {
                         {
                             u32 maskedTile;
@@ -994,9 +994,9 @@ void LoadSoundRoomTrackGraphics(s32 index)
     column = index - (row << 1);
     tileOffset = (column * 3) << 7;
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)(sUnk_86BF288 + (index << 5));
-    dma[1] = 0x050003E0;
+    dma[1] = GBA_HW(0x050003E0);
     dma[2] = 0x80000010;
     dma[2];
     busy = 0x80000000;
@@ -1006,10 +1006,10 @@ void LoadSoundRoomTrackGraphics(s32 index)
     {
         vu32* dma3;
         i = 0;
-        dma3 = (vu32*)0x040000D4;
+        dma3 = (vu32*)GBA_HW(0x040000D4);
         do {
             dma3[0] = (u32)(((sUnk_86BF488 + baseOffset) + tileOffset) + (i << 10));
-            dma3[1] = 0x06016000 + (i << 10);
+            dma3[1] = GBA_HW(0x06016000) + (i << 10);
             dma3[2] = 0x800000C0;
             dma3[2];
             ;
@@ -1318,18 +1318,18 @@ void LoadRandomSoundRoomPreview(void)
     u32 busy;
 
     index = MinigameRandom() % 5;
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)(sUnk_86CB7C8 + (index << 6));
-    dma[1] = 0x050003A0;
+    dma[1] = GBA_HW(0x050003A0);
     dma[2] = 0x80000020;
     dma[2];
     busy = 0x80000000;
     while ((dma[2] & busy) != 0) {
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)(sUnk_86CB908 + ((index * 3) << 11));
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80000C00;
     dma[2];
 }

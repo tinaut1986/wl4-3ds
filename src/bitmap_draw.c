@@ -22,17 +22,17 @@ void SetBgTileColor(s32 x, s32 y, s32 color)
     offset = (y * 0x1E0);
     y = x * 2;
     offset += y;
-    dst = (u16*)(offset + 0x06000000);
+    dst = (u16*)(offset + GBA_HW(0x06000000));
     *dst = color;
     return;
 
 mode4:
     if (gVideoPage == 0) {
         offset = (y * 0xF0) + x;
-        dst = (u16*)(offset + 0x06000000);
+        dst = (u16*)(offset + GBA_HW(0x06000000));
     } else {
         offset = (y * 0xF0) + x;
-        dst = (u16*)(offset + 0x0600A000);
+        dst = (u16*)(offset + GBA_HW(0x0600A000));
     }
     *dst = (*dst & 0xFF00) | color;
     return;
@@ -42,10 +42,10 @@ modeDefault:
         offset = y * 0x140;
         y = x * 2;
         offset += y;
-        dst = (u16*)(offset + 0x06000000);
+        dst = (u16*)(offset + GBA_HW(0x06000000));
     } else {
         offset = (y * 0x140) + x;
-        dst = (u16*)(offset + 0x0600A000);
+        dst = (u16*)(offset + GBA_HW(0x0600A000));
     }
     *dst = color;
 }

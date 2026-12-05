@@ -13,9 +13,9 @@ void RefreshRouletteResultTiles(void)
     quotient <<= 12;
     src = (u32)sRouletteTopResultTiles + (remainder << 8);
     src += quotient;
-    dst = 0x06017000;
+    dst = GBA_HW(0x06017000);
     for (i = 0x1000; i != 0; i -= 0x400) {
-        dma = (volatile u32 *)0x040000D4;
+        dma = (volatile u32 *)GBA_HW(0x040000D4);
         dma[0] = (u32)src;
         dma[1] = (u32)dst;
         dma[2] = 0x80000080;
@@ -32,9 +32,9 @@ void RefreshRouletteResultTiles(void)
     quotient <<= 12;
     src = (u32)sRouletteMiddleResultTiles + (remainder << 8);
     src += quotient;
-    dst = 0x06017100;
+    dst = GBA_HW(0x06017100);
     for (i = 0x1000; i != 0; i -= 0x400) {
-        dma = (volatile u32 *)0x040000D4;
+        dma = (volatile u32 *)GBA_HW(0x040000D4);
         dma[0] = (u32)src;
         dma[1] = (u32)dst;
         dma[2] = 0x80000080;
@@ -52,9 +52,9 @@ void RefreshRouletteResultTiles(void)
     src = (u32)sRouletteBottomResultTiles + (remainder << 8);
     src += quotient;
     for (i = 0; i <= 3; i++) {
-        dma = (volatile u32 *)0x040000D4;
+        dma = (volatile u32 *)GBA_HW(0x040000D4);
         dma[0] = (u32)(src + (i << 10));
-        dma[1] = (u32)(0x06017200 + (i << 10));
+        dma[1] = (u32)(GBA_HW(0x06017200) + (i << 10));
         dma[2] = 0x80000080;
         dma[2];
         while (dma[2] & 0x80000000)

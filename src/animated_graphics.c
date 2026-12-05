@@ -109,8 +109,8 @@ void UpdateAnimatedGraphics(void)
                 sourceFrameIndex = complementedFrameIndex + 1;
             }
             sourceAddress = (u32)GP(graphicsState->tiles) + (((s8)sourceFrameIndex) << 7);
-            destinationAddress = 0x06004000 + (slotIndex << 7);
-            dmaRegisters = (vu32*)0x040000D4;
+            destinationAddress = GBA_HW(0x06004000) + (slotIndex << 7);
+            dmaRegisters = (vu32*)GBA_HW(0x040000D4);
             dmaRegisters[0] = sourceAddress;
             dmaRegisters[1] = destinationAddress;
             dmaRegisters[2] = 0x80000040;
@@ -140,7 +140,7 @@ void InitAnimatedGraphics(void)
     inactiveAnimationIds = sAnimatedGraphicsInactiveIds;
     zeroValue = 0;
     animationListOffset = 0;
-    dmaRegisters = (vu32*)0x040000D4;
+    dmaRegisters = (vu32*)GBA_HW(0x040000D4);
     do {
         const struct AnimatedGraphicsDefinition* definition;
         u8 roomId;
@@ -189,7 +189,7 @@ void InitAnimatedGraphics(void)
             sourceAddress = (u32)GP(graphicsState->tiles);
             sourceAddress += tileFrameOffset;
             destinationAddress = slotIndex << 7;
-            destinationBase = 0x06004000;
+            destinationBase = GBA_HW(0x06004000);
             destinationAddress += destinationBase;
             dmaRegisters[0] = sourceAddress;
             dmaRegisters[1] = destinationAddress;
@@ -240,7 +240,7 @@ void ReloadAnimatedGraphicsForSwitch(u8 switchId)
     slotIndex = 0;
     selectedSwitchState = gSwitchStates + switchId;
     zeroValue = 0;
-    dmaRegisters = (vu32*)0x040000D4;
+    dmaRegisters = (vu32*)GBA_HW(0x040000D4);
     animationListOffset = 0;
     activeAnimationIds = sAnimatedGraphicsActiveIds;
     inactiveAnimationIds = sAnimatedGraphicsInactiveIds;
@@ -299,7 +299,7 @@ void ReloadAnimatedGraphicsForSwitch(u8 switchId)
                 sourceAddress = (u32)GP(graphicsState->tiles);
                 sourceAddress += tileFrameOffset;
                 destinationAddress = slotIndex << 7;
-                destinationBase = 0x06004000;
+                destinationBase = GBA_HW(0x06004000);
                 destinationAddress += destinationBase;
                 dmaRegisters[0] = sourceAddress;
                 dmaRegisters[1] = destinationAddress;

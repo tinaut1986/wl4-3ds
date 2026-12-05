@@ -1,4 +1,5 @@
 #include "port/bios.h"
+#include "port/host_address.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +24,9 @@ void CPUSet(const void *src, void *dest, uint32_t control)
     uint32_t count = control & 0x1FFFFF;
     int fixed = (control & 0x01000000) != 0;
 
+    // The game may pass GBA addresses or host ones (port/include/port/host_address.h).
+    src = (const void *)PortHostAddress((uintptr_t)src);
+    dest = (void *)PortHostAddress((uintptr_t)dest);
     if (ReadsBios(src))
         return;
     if (control & 0x04000000) {
@@ -69,6 +73,8 @@ static void PutByte(struct HalfwordWriter *w, unsigned int byte)
 
 void LZ77UnCompVram(const uint32_t *src, void *dest)
 {
+    src = (const uint32_t *)PortHostAddress((uintptr_t)src);
+    dest = (void *)PortHostAddress((uintptr_t)dest);
     const uint8_t *s = (const uint8_t *)src;
     struct HalfwordWriter w = { (uintptr_t)dest, 0 };
     uint32_t remaining;
