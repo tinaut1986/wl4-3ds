@@ -108,6 +108,7 @@ static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, e
     uint32_t loaded[16];
     unsigned int i;
     int any = 0;
+    uint32_t ioGuest = IO_GUEST_BASE;
 
     memcpy(r.r, regs->r, sizeof(regs->r));
     r.r[13] = regs->sp;
@@ -115,9 +116,14 @@ static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, e
     r.r[15] = pc;
 
     if (target == TARGET_IO) {
+        uint32_t offset;
+        Classify(a->units[0].address, &offset);
+        // The register's GBA address; offsets past the registers (0x400 and up) reach no
+        // register, and gba_io.c ignores them.
+        ioGuest = IO_GUEST_BASE + offset;
         sTraps++;
         if (sBefore)
-            sBefore(IO_GUEST_BASE + (a->units[0].address & 0x3FFu), a->units[0].isWrite, pc);
+            sBefore(ioGuest, a->units[0].isWrite, pc);
     }
     for (i = 0; i < a->count; i++) {
         const struct ArmAccessUnit *u = &a->units[i];
@@ -139,7 +145,7 @@ static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, e
         any = 1;
     }
     if (target == TARGET_IO && sAfter)
-        sAfter(IO_GUEST_BASE + (a->units[0].address & 0x3FFu), a->units[0].isWrite, pc);
+        sAfter(ioGuest, a->units[0].isWrite, pc);
 
     if (a->writeback) {
         if (a->baseReg == 13)
