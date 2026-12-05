@@ -15,6 +15,7 @@
 #include "port/os.h"
 #include "port/ppu.h"
 #include "port/save.h"
+#include "port/view.h"
 #include "port/controls.h"
 #include "port/frame_pacer.h"
 #include "port/render_vsync.h"
@@ -180,6 +181,11 @@ int PortSdlRun(void (*entry)(void), unsigned int scale, int scripted, const char
     char settingsError[256];
     int loaded = PortSettingsLoad(&settings, settingsError, sizeof(settingsError));
     if (scale) settings.scale = (int)scale;
+    if (settings.fullView) PortViewSetFullView(1);
+    // The canvas does not change size while the game runs (port/include/port/view.h).
+    const int canvasWidth = PortViewCanvasWidth(), canvasHeight = PortViewCanvasHeight();
+    // The display filters are made for the GBA's 240x160.
+    if (canvasWidth != PORT_SCREEN_WIDTH) settings.crtPreset = 0;
     char settingsPath[4096];
     if (!PortSettingsPath(settingsPath, sizeof(settingsPath)))
         printf("Settings: %s (A=%s, scale=%d, fullscreen=%d, vsync=%d)\n", settingsPath,
@@ -198,16 +204,16 @@ int PortSdlRun(void (*entry)(void), unsigned int scale, int scripted, const char
         fprintf(stderr, "%s\n", settingsError);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Settings reset to defaults", settingsError, NULL);
     }
-    if (!SDL_CreateWindowAndRenderer("Wario Land 4", (int)(PORT_SCREEN_WIDTH * settings.scale), (int)(PORT_SCREEN_HEIGHT * settings.scale),
+    if (!SDL_CreateWindowAndRenderer("Wario Land 4", (int)(canvasWidth * settings.scale), (int)(canvasHeight * settings.scale),
                                      SDL_WINDOW_RESIZABLE | (settings.fullscreen ? SDL_WINDOW_FULLSCREEN : 0), &window, &renderer)) {
         fprintf(stderr, "SDL_CreateWindowAndRenderer: %s\n", SDL_GetError());
         goto done;
     }
     // Whole-number scaling with black bars keeps the pixels square and sharp.
-    SDL_SetRenderLogicalPresentation(renderer, PORT_SCREEN_WIDTH, PORT_SCREEN_HEIGHT,
+    SDL_SetRenderLogicalPresentation(renderer, canvasWidth, canvasHeight,
                                      SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XBGR8888, SDL_TEXTUREACCESS_STREAMING, PORT_SCREEN_WIDTH,
-                                PORT_SCREEN_HEIGHT);
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XBGR8888, SDL_TEXTUREACCESS_STREAMING, canvasWidth,
+                                canvasHeight);
     if (texture == NULL) {
         fprintf(stderr, "SDL_CreateTexture: %s\n", SDL_GetError());
         goto done;
@@ -388,7 +394,8 @@ int PortSdlRun(void (*entry)(void), unsigned int scale, int scripted, const char
         // Present only a newly simulated framebuffer, once after any catch-up.
         // The display/compositor retains it between GBA frames; no redundant
         // upload/present loop is needed at higher refresh rates.
-        SDL_UpdateTexture(texture, NULL, PortPpuFrame(), PORT_SCREEN_WIDTH * 4);
+        if (PortPpuFrameWidth() == canvasWidth && PortPpuFrameHeight() == canvasHeight)
+            SDL_UpdateTexture(texture, NULL, PortPpuFrame(), canvasWidth * 4);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);
         SDL_RenderClear(renderer);
         SDL_RenderTexture(renderer, texture, NULL, NULL);

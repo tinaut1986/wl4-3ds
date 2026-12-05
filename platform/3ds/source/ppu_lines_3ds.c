@@ -84,6 +84,16 @@ const uint32_t *PortPpuFrame(void)
     return kBlank;
 }
 
+int PortPpuFrameWidth(void)
+{
+    return PORT_SCREEN_WIDTH;
+}
+
+int PortPpuFrameHeight(void)
+{
+    return PORT_SCREEN_HEIGHT;
+}
+
 void PpuLines3dsLast(struct PpuLines3dsFrame *out)
 {
     int b = sBuilding ^ 1;

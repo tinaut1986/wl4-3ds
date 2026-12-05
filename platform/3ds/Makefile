@@ -57,7 +57,9 @@ SRCS_GAME := $(shell find $(ROOT)/src -type f -name '*.c' -not -path '$(ROOT)/sr
 	$(ROOT)/src/data/stage_end_pointers.c \
 	$(ROOT)/src/data/tile_fn_pointers.c \
 	$(ROOT)/port/src/m4a_native.c \
-	$(ROOT)/port/src/rumble_snapshot.c
+	$(ROOT)/port/src/rumble_snapshot.c \
+	$(ROOT)/port/src/view.c \
+	$(ROOT)/port/src/wide_room.c
 
 # The PC port's runtime that the 3DS shares.
 SRCS_RUNTIME := \

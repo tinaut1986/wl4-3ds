@@ -6,6 +6,7 @@
 #include "main.h"
 #include "sprite_collision.h"
 #include "sprite_util.h"
+#include "view.h"
 #include "wario.h"
 
 #include "sprite_ai/aerodent.h"
@@ -530,6 +531,7 @@ entry_loop:
     r1 = yBase;
     r0 += r1;
     *(u8*)r3 = r0;
+    VIEW_NOTE_OAM_Y((r3 - (u32)gOamBuffer) >> 3, (s8)(r0 - yBase) + (s16)yBase);
 
     r4 = *(u16*)r6;
     r6 += 2;
@@ -757,12 +759,12 @@ void UpdateCurrentSpriteVisibility(void)
     bgYShifted = bgY + 0x100;
     spriteYShifted = spriteY + 0x100;
     firstTop = (u16)(bgYShifted - (gCurrentSprite.drawDistanceUp * 4));
-    bottom = 0x280;
+    bottom = VIEW_HEIGHT_Q;
     bottom = bgYShifted + ((gCurrentSprite.drawDistanceDown * 4) + bottom);
     bgXShifted = bgX + 0x100;
     spriteXShifted = spriteX + 0x100;
     left = bgXShifted - (gCurrentSprite.drawDistanceLeftRight * 4);
-    right = 0x3C0;
+    right = VIEW_WIDTH_Q;
     right = bgXShifted + ((gCurrentSprite.drawDistanceLeftRight * 4) + right);
     if ((((left < spriteXShifted) && (spriteXShifted < right)) && (firstTop < spriteYShifted)) &&
         (spriteYShifted < bottom)) {
@@ -774,12 +776,12 @@ void UpdateCurrentSpriteVisibility(void)
     secondBgYShifted = secondSpriteYShifted;
     secondSpriteYShifted = spriteY + 0x280;
     top = secondBgYShifted - 0x240;
-    secondBottom = secondBgYShifted + 0x4C0;
+    secondBottom = secondBgYShifted + (0x240 + VIEW_HEIGHT_Q);
     secondSpriteX = bgX + 0x280;
     secondBgX = secondSpriteX;
     secondSpriteX = spriteX + 0x280;
     left = secondBgX - 0x240;
-    right = secondBgX + 0x600;
+    right = secondBgX + (0x240 + VIEW_WIDTH_Q);
     if ((((left < secondSpriteX) && (secondSpriteX < right)) && (top < secondSpriteYShifted)) &&
         (secondSpriteYShifted < secondBottom)) {
         return;
@@ -1239,10 +1241,10 @@ void SpawnVisibleRoomSprites(void)
     minY = temp >> 6;
     temp = gBg1XPosition;
     minX = temp >> 6;
-    temp = 9;
+    temp = VIEW_SPAWN_ROWS;
     temp = temp + minY;
     maxY = temp;
-    temp = 15;
+    temp = VIEW_SPAWN_COLUMNS;
     temp = temp + minX;
     maxX = temp;
     slot = 0;
@@ -1301,11 +1303,11 @@ void SpawnRoomSpritesAtCameraBoundary(u32 distance)
     temp1 >>= 6;
     minX = temp1 - distance;
     x = distance;
-    x += 15;
+    x += VIEW_SPAWN_COLUMNS;
     temp1 += x;
     maxX = temp1;
     minY = y - distance;
-    distance += 9;
+    distance += VIEW_SPAWN_ROWS;
     y += distance;
     maxY = y;
     if (minX < 0) {

@@ -1,4 +1,5 @@
 #include "port/gba_io.h"
+#include "port/view.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -302,6 +303,9 @@ static void DmaTransfer(struct DmaChannel *d)
     }
     if (wroteIo)
         ClearUnusedBits();
+    // The game's OAM buffer copied to OAM: the full Y the game noted for it applies now.
+    if (DmaAddress(d->dst) == DmaAddress(GBA_OAM_BASE) && d->count * unit >= GBA_OAM_SIZE)
+        PortViewCommitOamY();
     // The internal registers carry on from where the transfer stopped.
     d->src = src;
     d->dst = dst;

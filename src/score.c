@@ -1,4 +1,5 @@
 #include "score.h"
+#include "view.h"
 #include "autosave.h"
 #include "background_registers.h"
 #include "gba/m4a.h"
@@ -951,6 +952,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 *(volatile u16*)destination = attr;
                 destination++;
                 ((u8*)oam)[0] = attr + yOffset;
+                VIEW_NOTE_OAM_Y((u32)(oam - gOamBuffer), (s8)attr + (s16)yOffset);
                 attr = *source++;
                 *(volatile u16*)destination = attr;
                 destination++;
@@ -1054,6 +1056,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 *(volatile u16*)destination = attr;
                 destination++;
                 ((u8*)oam)[0] = attr + yOffset;
+                VIEW_NOTE_OAM_Y((u32)(oam - gOamBuffer), (s8)attr + (s16)yOffset);
                 attr = *source++;
                 *(volatile u16*)destination = attr;
                 destination++;
@@ -1178,7 +1181,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 sprite->status = 0;
                 return;
             }
-            lowerBound = 0xF0;
+            lowerBound = VIEW_HEIGHT + 0x50;
             lowerBound <<= 2;
             spriteY = background + lowerBound;
             if ((s32)spriteY < (s32)adjustedY) {
@@ -1224,6 +1227,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 *(volatile u16*)destination = attr;
                 destination++;
                 ((u8*)oam)[0] = attr + yOffset;
+                VIEW_NOTE_OAM_Y((u32)(oam - gOamBuffer), (s8)attr + (s16)yOffset);
                 attr = *source++;
                 *(volatile u16*)destination = attr;
                 destination++;

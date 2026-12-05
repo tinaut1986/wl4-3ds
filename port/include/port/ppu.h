@@ -32,7 +32,10 @@ void PortPpuHBlank(unsigned int line);
 
 // The picture, row by row: 32-bit pixels with red in the low byte, then green and blue
 // (SDL_PIXELFORMAT_XBGR8888). The GBA's 5-bit channels c become (c << 3) | (c >> 2).
-// Complete at the start of VBlank.
+// Complete at the start of VBlank. PortPpuFrameWidth() x PortPpuFrameHeight() pixels: the
+// GBA's 240x160, or the Full View canvas (port/include/port/view.h).
 const uint32_t *PortPpuFrame(void);
+int PortPpuFrameWidth(void);
+int PortPpuFrameHeight(void);
 
 #endif  // GUARD_PORT_PPU_H

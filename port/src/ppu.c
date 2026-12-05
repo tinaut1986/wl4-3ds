@@ -5,6 +5,7 @@
 
 #include "port/gba_io.h"
 #include "port/gba_memory.h"
+#include "port/view.h"
 
 // The display, one line at a time. Each line is drawn layer by layer into line buffers (the
 // four backgrounds and the sprites), then composed pixel by pixel: the window that covers the
@@ -26,8 +27,16 @@
 //   even when it ends up below another layer, and blends that way.
 // - The window registers are clamped and wrap as mGBA does.
 
-#define WIDTH PORT_SCREEN_WIDTH
-#define HEIGHT PORT_SCREEN_HEIGHT
+// The GBA's screen, and the largest view (Full View, port/include/port/view.h). WIDTH and
+// HEIGHT are the view being drawn: the GBA's 240x160, or 400x240 in a Full View scene, centred
+// in the canvas the frontend shows. The GBA draws 160 lines; a taller view draws one or two of
+// its lines at each of them, with the registers of that line.
+#define GBA_WIDTH PORT_SCREEN_WIDTH
+#define GBA_HEIGHT PORT_SCREEN_HEIGHT
+#define MAX_WIDTH PORT_VIEW_FULL_WIDTH
+#define MAX_HEIGHT PORT_VIEW_FULL_HEIGHT
+#define WIDTH sViewWidth
+#define HEIGHT sViewHeight
 
 // Registers, as offsets into the I/O page.
 #define REG_DISPCNT 0x000
@@ -100,18 +109,25 @@ struct Background {
 static enum PortPpuColors sColors;
 static struct Background sBg[4];
 static uint16_t sDispcnt;  // as last seen, to act on changes
-static uint32_t sFrame[HEIGHT * WIDTH];
+static uint32_t sFrame[MAX_HEIGHT * MAX_WIDTH];
+static int sViewWidth = GBA_WIDTH, sViewHeight = GBA_HEIGHT;
+static int sCanvasWidth = GBA_WIDTH, sCanvasHeight = GBA_HEIGHT, sCanvasX, sCanvasY;
+// The canvas of the last finished frame.
+static int sFrameWidth = GBA_WIDTH, sFrameHeight = GBA_HEIGHT;
+// The part of the view the room covers, and where it goes in the view (PortViewContent).
+static int sContentX, sContentY, sContentWidth = GBA_WIDTH, sContentHeight = GBA_HEIGHT;
+static uint32_t sRow[MAX_WIDTH];
 
 // One line's layers. Background and sprite pixels are BGR555 colours with OPAQUE set, or 0.
 #define OPAQUE 0x8000
 #define NO_OBJ 4  // in sObjPriority: no sprite pixel
-static uint16_t sBgLine[4][WIDTH];
-static uint16_t sObjColor[WIDTH];
-static uint8_t sObjPriority[WIDTH];
-static uint8_t sObjSemi[WIDTH];
-static uint8_t sObjWindow[WIDTH];
-static uint8_t sWindow[WIDTH];  // the window control that applies to each pixel
-static uint8_t sSpan[WIDTH];    // the same, ignoring the OBJ window
+static uint16_t sBgLine[4][MAX_WIDTH];
+static uint16_t sObjColor[MAX_WIDTH];
+static uint8_t sObjPriority[MAX_WIDTH];
+static uint8_t sObjSemi[MAX_WIDTH];
+static uint8_t sObjWindow[MAX_WIDTH];
+static uint8_t sWindow[MAX_WIDTH];  // the window control that applies to each pixel
+static uint8_t sSpan[MAX_WIDTH];    // the same, ignoring the OBJ window
 
 // --- Memory --------------------------------------------------------------------------------
 
@@ -331,7 +347,7 @@ static void DrawBitmapBackground(uint16_t dispcnt, unsigned int line, uint16_t m
     unsigned int mode = DISPCNT_MODE(dispcnt);
     uint16_t cnt = Reg(REG_BG0CNT + 4);
     int32_t pa = (int16_t)Reg(REG_BG2PA), pc = (int16_t)Reg(REG_BG2PA + 4);
-    int32_t width = mode == 5 ? 160 : WIDTH, height = mode == 5 ? 128 : HEIGHT;
+    int32_t width = mode == 5 ? 160 : GBA_WIDTH, height = mode == 5 ? 128 : GBA_HEIGHT;
     uint32_t page = mode != 3 && (dispcnt & DISPCNT_FRAME) ? 0xA000 : 0;
     unsigned int mosaicH, x;
     int32_t startX, startY;
@@ -417,13 +433,25 @@ static void PutObj(int x, unsigned int texel, unsigned int palette, unsigned int
     }
 }
 
-// Draws one sprite on a line. y is the line, or the first line of the mosaic block.
-static void DrawSprite(uint16_t a, uint16_t b, uint16_t c, int y, uint16_t dispcnt, uint16_t mosaic)
+// The X of a sprite from its 9 bits. On the GBA's screen, 256-511 are left of it; a wider view
+// keeps 256 up to its width on the right.
+static int SpriteX(uint16_t b)
+{
+    int x = b & 0x1FF;
+
+    if (WIDTH > 256)
+        return x >= WIDTH ? x - 0x200 : x;
+    return x - ((b & 0x100) ? 0x200 : 0);
+}
+
+// Draws one sprite on a line. y is the line, or the first line of the mosaic block. spriteY is
+// the sprite's full Y in a view taller than the GBA's (fullY set), else OAM's 8 bits.
+static void DrawSprite(uint16_t a, uint16_t b, uint16_t c, int y, int spriteY, int fullY, uint16_t dispcnt,
+                       uint16_t mosaic)
 {
     int width = kObjSizes[(a >> 14) * 4 + (b >> 14)][0];
     int height = kObjSizes[(a >> 14) * 4 + (b >> 14)][1];
-    int spriteY = a & 0xFF;
-    int x0 = (int)(b & 0x1FF) - ((b & 0x100) ? 0x200 : 0);
+    int x0 = SpriteX(b);
     int mode = OBJ_MODE(a);
     unsigned int priority = (c >> 10) & 3;
     unsigned int tile = c & 0x3FF;
@@ -459,7 +487,7 @@ static void DrawSprite(uint16_t a, uint16_t b, uint16_t c, int y, uint16_t dispc
         int boxH = (a & OBJ_DOUBLE_SIZE) ? height * 2 : height;
         int lx, ly;
 
-        if (inY < 0)
+        if (inY < 0 && !fullY)
             inY += 256;
         outX = x0 > 0 ? x0 : 0;
         end = x0 + boxW < WIDTH ? x0 + boxW : WIDTH;
@@ -481,7 +509,7 @@ static void DrawSprite(uint16_t a, uint16_t b, uint16_t c, int y, uint16_t dispc
     } else {
         int inX, step = 1;
 
-        if (spriteY + height - 256 >= 0)
+        if (!fullY && spriteY + height - 256 >= 0)
             inY += 256;
         if (b & OBJ_VFLIP)
             inY = height - inY - 1;
@@ -523,6 +551,7 @@ static void DrawSprites(unsigned int line, uint16_t dispcnt, uint16_t mosaic)
         int width = kObjSizes[(a >> 14) * 4 + (b >> 14)][0];
         int height = kObjSizes[(a >> 14) * 4 + (b >> 14)][1];
         int spriteY = a & 0xFF, spriteX = b & 0x1FF, cost = width, endY, localY = y;
+        int fullY = HEIGHT != GBA_HEIGHT;
 
         if (!(a & OBJ_AFFINE) && (a & OBJ_DOUBLE_SIZE))
             continue;  // hidden
@@ -533,23 +562,36 @@ static void DrawSprites(unsigned int line, uint16_t dispcnt, uint16_t mosaic)
             }
             cost = 10 + width * 2;
         }
-        // Off screen: these take no time.
-        if (spriteY >= HEIGHT && spriteY + height < 228)
-            continue;
-        if (spriteX >= WIDTH && spriteX + width < 512)
-            continue;
-        endY = spriteY + height;
-        if ((y < spriteY && (endY - 256 < 0 || y >= endY - 256)) || y >= endY)
-            continue;
+        if (fullY) {
+            // A view taller than the GBA's: the full Y the game noted, and no wrapping.
+            spriteY = PortViewOamY((unsigned int)i, a & 0xFF, height);
+            spriteX = SpriteX(b);
+            if (spriteY >= HEIGHT || spriteY + height <= 0 || spriteX >= WIDTH || spriteX + width <= 0)
+                continue;
+            endY = spriteY + height;
+            if (y < spriteY || y >= endY)
+                continue;
+        } else {
+            // Off screen: these take no time.
+            if (spriteY >= HEIGHT && spriteY + height < 228)
+                continue;
+            if (WIDTH > 256 ? SpriteX(b) >= WIDTH || SpriteX(b) + width <= 0
+                            : spriteX >= WIDTH && spriteX + width < 512)
+                continue;
+            endY = spriteY + height;
+            if ((y < spriteY && (endY - 256 < 0 || y >= endY - 256)) || y >= endY)
+                continue;
+        }
         if ((a & OBJ_MOSAIC) && mosaicV > 1) {
             localY = y - y % mosaicV;
             if (localY < spriteY && spriteY < HEIGHT)
                 localY = spriteY;
-            if (localY >= (endY & 0xFF))
+            if (localY >= (fullY ? endY : (endY & 0xFF)))
                 localY = endY - 1;
         }
-        DrawSprite(a, b, c, localY, dispcnt, mosaic);
-        cycles -= cost;
+        DrawSprite(a, b, c, localY, spriteY, fullY, dispcnt, mosaic);
+        // The GBA's budget is for 240 pixels a line; a wider view gives itself room in proportion.
+        cycles -= cost * GBA_WIDTH / WIDTH;
         if (cycles <= 0)
             break;
     }
@@ -559,9 +601,14 @@ static void DrawSprites(unsigned int line, uint16_t dispcnt, uint16_t mosaic)
 
 // Whether v is inside a window's range, from its register (start in the high byte, end in the
 // low byte). mGBA clamps the values to the screen; an end before the start wraps around.
-static int InWindowRange(unsigned int v, uint16_t reg, unsigned int limit)
+// In a Full View, a range that reaches the GBA screen's edge (`gbaLimit`) reaches the view's:
+// the game opens a window over the whole screen to keep effects out of the rest.
+static int InWindowRange(unsigned int v, uint16_t reg, unsigned int limit, unsigned int gbaLimit)
 {
     unsigned int start = reg >> 8, end = reg & 0xFF;
+
+    if (limit != gbaLimit && end >= gbaLimit && start <= end)
+        end = limit;
 
     if (start > limit && start > end)
         start = 0;
@@ -578,8 +625,8 @@ static int InWindowRange(unsigned int v, uint16_t reg, unsigned int limit)
 static void ComputeWindows(unsigned int line, uint16_t dispcnt)
 {
     uint16_t winin = Reg(REG_WININ), winout = Reg(REG_WINOUT);
-    int in0 = (dispcnt & DISPCNT_WIN0) && InWindowRange(line, Reg(REG_WIN0V), HEIGHT);
-    int in1 = (dispcnt & DISPCNT_WIN1) && InWindowRange(line, Reg(REG_WIN1V), HEIGHT);
+    int in0 = (dispcnt & DISPCNT_WIN0) && InWindowRange(line, Reg(REG_WIN0V), HEIGHT, GBA_HEIGHT);
+    int in1 = (dispcnt & DISPCNT_WIN1) && InWindowRange(line, Reg(REG_WIN1V), HEIGHT, GBA_HEIGHT);
     uint16_t win0H = Reg(REG_WIN0H), win1H = Reg(REG_WIN1H);
     unsigned int x;
 
@@ -590,9 +637,9 @@ static void ComputeWindows(unsigned int line, uint16_t dispcnt)
     }
     // WIN0 is above WIN1, which is above the OBJ window.
     for (x = 0; x < WIDTH; x++) {
-        if (in0 && InWindowRange(x, win0H, WIDTH)) {
+        if (in0 && InWindowRange(x, win0H, WIDTH, GBA_WIDTH)) {
             sSpan[x] = sWindow[x] = winin & 0x3F;
-        } else if (in1 && InWindowRange(x, win1H, WIDTH)) {
+        } else if (in1 && InWindowRange(x, win1H, WIDTH, GBA_WIDTH)) {
             sSpan[x] = sWindow[x] = (winin >> 8) & 0x3F;
         } else {
             sSpan[x] = sWindow[x] = winout & 0x3F;
@@ -725,37 +772,28 @@ static void EnableBackgrounds(uint16_t dispcnt, int frameStart)
     }
 }
 
-static void DrawLine(unsigned int line)
+// Puts view line `line`, drawn in sRow, in the canvas.
+static void CopyRow(unsigned int line)
 {
-    uint16_t dispcnt = Reg(REG_DISPCNT) & 0xFFF7;
+    memcpy(&sFrame[(sCanvasY + sContentY + (int)line) * sCanvasWidth + sCanvasX + sContentX], sRow,
+           (size_t)sContentWidth * sizeof(*sRow));
+}
+
+// Draws view line `line` with the registers as they are.
+static void DrawViewLine(unsigned int line, uint16_t dispcnt)
+{
     uint16_t mosaic = Reg(REG_MOSAIC);
     unsigned int mode = DISPCNT_MODE(dispcnt);
-    unsigned int writes = PortIoTakeAffineWrites();
-    uint32_t *row = &sFrame[line * WIDTH];
+    uint32_t *row = sRow;
     int drawn[4] = { 0, 0, 0, 0 };
     int n;
 
-    // Register writes since the last line. mGBA acts on each one as it happens; here they are
-    // taken in at the next line, so two changes to DISPCNT within one line count as one.
-    if (dispcnt != sDispcnt) {
-        sDispcnt = dispcnt;
-        EnableBackgrounds(dispcnt, line == 0);
-    }
-    for (n = 0; n < 4; n++) {
-        if (writes & (1u << n)) {
-            int bg = 2 + n / 2;
-            unsigned int reg = REG_BG2X + (bg - 2) * AFFINE_STRIDE + (n & 1) * 4;
-            if (n & 1)
-                sBg[bg].y = AffineReference(reg);
-            else
-                sBg[bg].x = AffineReference(reg);
-        }
-    }
-    EnableBackgrounds(dispcnt, line == HEIGHT - 1);
-
+    if ((int)line >= sContentHeight)
+        return;
     if (dispcnt & DISPCNT_FORCED_BLANK) {
         for (n = 0; n < WIDTH; n++)
             row[n] = 0xFFFFFF;
+        CopyRow(line);
         return;
     }
 
@@ -776,6 +814,7 @@ static void DrawLine(unsigned int line)
     DrawSprites(line, dispcnt, mosaic);
     ComputeWindows(line, dispcnt);
     Compose(row, dispcnt, drawn);
+    CopyRow(line);
 
     // The affine reference points move on by (PB, PD) for each line a background is drawn.
     if (mode != 0) {
@@ -787,6 +826,74 @@ static void DrawLine(unsigned int line)
             }
         }
     }
+}
+
+// The view and canvas sizes, taken at the start of a frame. A change clears the canvas.
+static void StartFrame(void)
+{
+    int canvasWidth = PortViewCanvasWidth(), canvasHeight = PortViewCanvasHeight();
+    int viewWidth = PortViewWidth(), viewHeight = PortViewHeight();
+    int contentX, contentY, contentWidth, contentHeight;
+
+    if (canvasWidth > MAX_WIDTH || canvasHeight > MAX_HEIGHT || viewWidth > canvasWidth || viewHeight > canvasHeight)
+        canvasWidth = viewWidth = GBA_WIDTH, canvasHeight = viewHeight = GBA_HEIGHT;
+    if (canvasWidth != sCanvasWidth || canvasHeight != sCanvasHeight || viewWidth != sViewWidth ||
+        viewHeight != sViewHeight) {
+        memset(sFrame, 0, sizeof(sFrame));
+        sCanvasWidth = canvasWidth;
+        sCanvasHeight = canvasHeight;
+        sViewWidth = viewWidth;
+        sViewHeight = viewHeight;
+        sCanvasX = (canvasWidth - viewWidth) / 2;
+        sCanvasY = (canvasHeight - viewHeight) / 2;
+    }
+    PortViewContent(&contentX, &contentY, &contentWidth, &contentHeight);
+    if (contentX < 0 || contentY < 0 || contentWidth <= 0 || contentHeight <= 0 ||
+        contentX + contentWidth > viewWidth || contentY + contentHeight > viewHeight)
+        contentX = contentY = 0, contentWidth = viewWidth, contentHeight = viewHeight;
+    if (contentX != sContentX || contentY != sContentY || contentWidth != sContentWidth ||
+        contentHeight != sContentHeight)
+        memset(sFrame, 0, sizeof(sFrame));
+    sContentX = contentX;
+    sContentY = contentY;
+    sContentWidth = contentWidth;
+    sContentHeight = contentHeight;
+}
+
+// GBA line `line`: the view lines that belong to it, one each on the GBA's screen.
+static void DrawLine(unsigned int line)
+{
+    uint16_t dispcnt = Reg(REG_DISPCNT) & 0xFFF7;
+    unsigned int writes = PortIoTakeAffineWrites();
+    unsigned int first, end, v;
+    int n;
+
+    // Register writes since the last line. mGBA acts on each one as it happens; here they are
+    // taken in at the next line, so two changes to DISPCNT within one line count as one.
+    if (line == 0)
+        StartFrame();
+    if (dispcnt != sDispcnt) {
+        sDispcnt = dispcnt;
+        EnableBackgrounds(dispcnt, line == 0);
+    }
+    for (n = 0; n < 4; n++) {
+        if (writes & (1u << n)) {
+            int bg = 2 + n / 2;
+            unsigned int reg = REG_BG2X + (bg - 2) * AFFINE_STRIDE + (n & 1) * 4;
+            if (n & 1)
+                sBg[bg].y = AffineReference(reg);
+            else
+                sBg[bg].x = AffineReference(reg);
+        }
+    }
+    EnableBackgrounds(dispcnt, line == GBA_HEIGHT - 1);
+
+    first = line * (unsigned int)HEIGHT / GBA_HEIGHT;
+    end = (line + 1) * (unsigned int)HEIGHT / GBA_HEIGHT;
+    for (v = first; v < end; v++)
+        DrawViewLine(v, dispcnt);
+    if (dispcnt & DISPCNT_FORCED_BLANK)
+        return;
     for (n = 0; n < 4; n++)
         if (sBg[n].enabled != 0 && sBg[n].enabled < ENABLED)
             sBg[n].enabled++;
@@ -797,6 +904,9 @@ static void DrawLine(unsigned int line)
 static void FinishFrame(void)
 {
     int n;
+
+    sFrameWidth = sCanvasWidth;
+    sFrameHeight = sCanvasHeight;
 
     for (n = 2; n < 4; n++) {
         sBg[n].x = AffineReference(REG_BG2X + (n - 2) * AFFINE_STRIDE);
@@ -814,20 +924,33 @@ void PortPpuReset(enum PortPpuColors colors)
     sColors = colors;
     memset(sBg, 0, sizeof(sBg));
     sDispcnt = 0x0080;
-    for (i = 0; i < WIDTH * HEIGHT; i++)
+    sViewWidth = sCanvasWidth = sFrameWidth = sContentWidth = GBA_WIDTH;
+    sViewHeight = sCanvasHeight = sFrameHeight = sContentHeight = GBA_HEIGHT;
+    sCanvasX = sCanvasY = sContentX = sContentY = 0;
+    for (i = 0; i < MAX_WIDTH * MAX_HEIGHT; i++)
         sFrame[i] = 0xFFFFFF;
     (void)PortIoTakeAffineWrites();
 }
 
 void PortPpuHBlank(unsigned int line)
 {
-    if (line < HEIGHT)
+    if (line < GBA_HEIGHT)
         DrawLine(line);
-    else if (line == HEIGHT)
+    else if (line == GBA_HEIGHT)
         FinishFrame();
 }
 
 const uint32_t *PortPpuFrame(void)
 {
     return sFrame;
+}
+
+int PortPpuFrameWidth(void)
+{
+    return sFrameWidth;
+}
+
+int PortPpuFrameHeight(void)
+{
+    return sFrameHeight;
 }
