@@ -266,6 +266,7 @@ int main(void)
     int running = 1;
     int relaunch = 0;
     FILE *trace;
+    unsigned ftpRetry = 0;
 
     Os3dsInstallExceptionHandler();
     gfxInitDefault();
@@ -384,6 +385,16 @@ int main(void)
             unsigned long traps = Os3dsTrapCount() - lastTraps;
 #ifdef WL4_3DS_FTP
             DebugLink_SetFps(frames);
+            // The console joins Wi-Fi a few seconds after an application starts: until the
+            // server is up, try again every 3 seconds.
+            if (!FtpServer_Running() && ++ftpRetry >= 3) {
+                ftpRetry = 0;
+                if (FtpServer_Start()) {
+                    char address[48];
+                    FtpServer_Address(address, sizeof(address));
+                    Os3dsLog("FTP server on %s", address);
+                }
+            }
 #endif
             if (Bottom3dsActive())
                 Bottom3dsSetRates(frames, frames ? traps / frames : 0);
