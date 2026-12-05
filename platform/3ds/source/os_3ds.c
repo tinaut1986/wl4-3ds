@@ -287,7 +287,7 @@ void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
 // until a site's line is refetched, the old instruction runs and traps as before, which is
 // still correct. The stubs live in a page no code was ever fetched from.
 
-#define OS3DS_PATCH_MAX 1024
+#define OS3DS_PATCH_MAX 8192  // the intro demos alone patch ~820 sites; keep in step with os_3ds_asm.s
 #define PATCH_PLAIN_LIMIT 64
 
 enum PatchState { PATCH_ACTIVE = 1, PATCH_REFUSED = 2 };

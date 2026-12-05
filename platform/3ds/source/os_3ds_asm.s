@@ -96,4 +96,4 @@ Os3dsPatchCommon:
     .space  4096
     .global Os3dsPatchPool
 Os3dsPatchPool:
-    .space  0x4000                  @ OS3DS_PATCH_MAX (1024) stubs
+    .space  0x20000                 @ OS3DS_PATCH_MAX (8192) stubs of 16 bytes
