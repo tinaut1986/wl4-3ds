@@ -138,7 +138,12 @@ static void FormatDebug(void)
     PpuLines3dsLast(&lines);
     BottomGameRead(&game);
     snprintf(sDebug[n++], DEBUG_WIDTH, "FPS %u   I/O TRAPS/FRAME %lu", sFps, sTrapsPerFrame);
-    snprintf(sDebug[n++], DEBUG_WIDTH, "UNTRANSLATED %lu", Os3dsRedirectCount());
+    {
+        unsigned long kernelTraps, patched, unpatched;
+        Os3dsPatchStats(&kernelTraps, &patched, &unpatched);
+        snprintf(sDebug[n++], DEBUG_WIDTH, "KERNEL TRAPS %lu  PATCHED %lu/%lu  UNTRANSLATED %lu", kernelTraps,
+                 patched, patched + unpatched, Os3dsRedirectCount());
+    }
     snprintf(sDebug[n++], DEBUG_WIDTH, "GPU %lu  FAILED %lu  BUSY %lu", video.drawn, video.failed, video.dropped);
     snprintf(sDebug[n++], DEBUG_WIDTH, "UNSUPPORTED %lu  DISPCNT %04X%s", video.buildUnsupported,
              (unsigned)lines.dispcnt[0], lines.uniform ? "" : "*");
