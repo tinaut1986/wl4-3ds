@@ -25,6 +25,7 @@ CC        := $(DEVKITARM)/bin/arm-none-eabi-gcc
 LD        := $(DEVKITARM)/bin/arm-none-eabi-gcc
 READELF   := $(DEVKITARM)/bin/arm-none-eabi-readelf
 PICASSO   := $(DEVKITPRO)/tools/bin/picasso
+BIN2S     := $(DEVKITPRO)/tools/bin/bin2s
 PYTHON    ?= python3
 
 ROOT      := $(abspath $(CURDIR)/../..)
@@ -75,8 +76,14 @@ SRCS_RUNTIME := \
 	$(ROOT)/port/generated/gba_stubs.c \
 	$(ROOT)/port/generated/lz77_sources.c
 
-SRCS_3DS := $(wildcard $(CURDIR)/source/*.c)
+SRCS_3DS := $(wildcard $(CURDIR)/source/*.c) $(wildcard $(CURDIR)/source/gpu/*.c)
 ASMS_3DS := $(wildcard $(CURDIR)/source/*.s)
+
+# The GPU renderer's vertex shader, compiled and embedded (its header is generated).
+SHADER_PICA := $(CURDIR)/source/gpu/ppu_gpu_3ds.v.pica
+SHADER_BIN  := $(BUILD)/ppu_gpu_3ds_shader.shbin
+SHADER_HDR  := $(BUILD)/ppu_gpu_3ds_shader_shbin.h
+SHADER_ASM  := $(BUILD)/ppu_gpu_3ds_shader_shbin.s
 
 # The game's data symbols, moved into the GBA block (include/gba/gba_hw.h).
 SYMBOLS_ASM := $(BUILD)/gba_symbols_3ds.s
@@ -91,7 +98,7 @@ ARCH     := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -marm
 DEFINES  := -D__3DS__ -DPORTABLE -DWL4_3DS -DVERSION_US \
             -DWL4_3DS_VERSION='"$(VERSION)"' -DWL4_3DS_CHANNEL='"$(CHANNEL)"'
 INCLUDES := -I$(ROOT)/include -I$(ROOT)/port/include -I$(ROOT)/port/third_party/minicoro \
-            -I$(CURDIR)/source -I$(BUILD) -I$(CTRULIB)/include -I$(PORTLIBS)/include
+            -I$(CURDIR)/source -I$(CURDIR)/source/gpu -I$(BUILD) -I$(CTRULIB)/include -I$(PORTLIBS)/include
 CFLAGS_COMMON := -O2 -g -fomit-frame-pointer -mword-relocations -ffunction-sections -fdata-sections \
             $(ARCH) $(DEFINES) $(INCLUDES)
 
@@ -125,7 +132,8 @@ obj_of = $(patsubst $(ROOT)/%,$(BUILD)/obj/%,$(1:.c=.o))
 OBJS_GAME    := $(call obj_of,$(SRCS_GAME))
 OBJS_RUNTIME := $(call obj_of,$(SRCS_RUNTIME))
 OBJS_3DS     := $(call obj_of,$(SRCS_3DS))
-OBJS_ASM     := $(patsubst $(ROOT)/%,$(BUILD)/obj/%,$(ASMS_3DS:.s=.o)) $(BUILD)/obj/gba_symbols_3ds.o
+OBJS_ASM     := $(patsubst $(ROOT)/%,$(BUILD)/obj/%,$(ASMS_3DS:.s=.o)) $(BUILD)/obj/gba_symbols_3ds.o \
+                $(BUILD)/obj/ppu_gpu_3ds_shader_shbin.o
 OBJS         := $(OBJS_GAME) $(OBJS_RUNTIME) $(OBJS_3DS) $(OBJS_ASM)
 
 .PHONY: all clean cia elf print-version
@@ -157,7 +165,19 @@ $(OBJS_RUNTIME): $(BUILD)/obj/%.o: $(ROOT)/%.c
 	@echo "CC  $*.c"
 	@$(CC) -MMD -MP $(CFLAGS_RUNTIME) -c $< -o $@
 
-$(OBJS_3DS): $(BUILD)/obj/%.o: $(ROOT)/%.c
+$(SHADER_BIN): $(SHADER_PICA)
+	@mkdir -p $(dir $@)
+	@echo "PICA $(notdir $<)"
+	@$(PICASSO) -o $@ $<
+
+$(SHADER_HDR) $(SHADER_ASM) &: $(SHADER_BIN)
+	@$(BIN2S) -a 4 -H $(SHADER_HDR) $< > $(SHADER_ASM)
+
+$(BUILD)/obj/ppu_gpu_3ds_shader_shbin.o: $(SHADER_ASM)
+	@mkdir -p $(dir $@)
+	@$(CC) $(ARCH) -c $< -o $@
+
+$(OBJS_3DS): $(BUILD)/obj/%.o: $(ROOT)/%.c | $(SHADER_HDR)
 	@mkdir -p $(dir $@)
 	@echo "CC  $*.c"
 	@$(CC) -MMD -MP $(CFLAGS) -c $< -o $@
