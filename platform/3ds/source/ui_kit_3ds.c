@@ -229,8 +229,8 @@ static bool BuildAtlas(void) {
     if (sAtlasState != 0) return sAtlasState > 0;
     sAtlasState = -1;
     if (!C3D_TexInit(&sAtlasTex, ATLAS_W, ATLAS_H, GPU_RGBA8)) return false;
-    /* Drawn top down in a linear buffer, then tiled (and flipped, as textures are stored) by the
-     * GPU's transfer engine. */
+    /* Drawn top down in a linear buffer, then tiled by the GPU's transfer engine (no flip: row 0
+     * of the buffer is the top of the texture, v = 1). */
     uint32_t* texels = (uint32_t*)linearAlloc(ATLAS_W * ATLAS_H * 4);
     if (!texels) {
         C3D_TexDelete(&sAtlasTex);
