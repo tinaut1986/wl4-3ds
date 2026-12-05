@@ -309,10 +309,18 @@ static unsigned int Steps(int32_t *timer, int32_t period, int32_t cycles)
     unsigned int n = 0;
 
     *timer -= cycles;
-    if (*timer <= 0) {
-        n = (unsigned int)(-*timer / period) + 1;
-        *timer += (int32_t)n * period;
+    if (*timer > 0)
+        return 0;
+    if (period >= cycles) {
+        // At most a couple of periods: no division (the 3DS's CPU has none in hardware).
+        do {
+            *timer += period;
+            n++;
+        } while (*timer <= 0);
+        return n;
     }
+    n = (unsigned int)(-*timer / period) + 1;
+    *timer += (int32_t)n * period;
     return n;
 }
 
@@ -328,7 +336,7 @@ static int WaveOutput(int32_t cycles)
     struct Wave *w = &s.wave;
     unsigned int samples = w->twoBanks ? 64 : 32, bank, value;
 
-    w->position = (uint8_t)((w->position + Steps(&w->timer, 8 * (2048 - w->rate), cycles)) % samples);
+    w->position = (uint8_t)((w->position + Steps(&w->timer, 8 * (2048 - w->rate), cycles)) & (samples - 1));
     if (!w->on)
         return 0;
     bank = (w->bank + w->position / 32) & 1;
@@ -356,7 +364,8 @@ static int NoiseOutput(int32_t cycles)
 // The hardware's output stage: a capacitor blocks DC, which the PSG's unsigned waves carry.
 static int16_t BlockDc(int side, int32_t in)
 {
-    int64_t out = in - s.lastIn[side] + (((int64_t)s.lastOut[side] * 65400) >> 16);
+    // The same time constant at either rate: 65400/65536 per sample at 65536 Hz.
+    int64_t out = in - s.lastIn[side] + (((int64_t)s.lastOut[side] * (PORT_AUDIO_RATE == 65536 ? 65400 : 65264)) >> 16);
 
     s.lastIn[side] = in;
     s.lastOut[side] = (int32_t)out;
@@ -431,11 +440,16 @@ size_t PortAudioTake(int16_t *frames, size_t maxFrames)
     size_t n = 0;
 
     while (n < maxFrames && s.ringCount != 0) {
-        frames[n * 2] = s.ring[s.ringRead * 2];
-        frames[n * 2 + 1] = s.ring[s.ringRead * 2 + 1];
-        s.ringRead = (s.ringRead + 1) % RING_FRAMES;
-        s.ringCount--;
-        n++;
+        // Up to the end of the ring, then from its start.
+        size_t chunk = RING_FRAMES - s.ringRead;
+        if (chunk > s.ringCount)
+            chunk = s.ringCount;
+        if (chunk > maxFrames - n)
+            chunk = maxFrames - n;
+        memcpy(frames + n * 2, s.ring + s.ringRead * 2, chunk * 2 * sizeof(int16_t));
+        s.ringRead = (s.ringRead + chunk) % RING_FRAMES;
+        s.ringCount -= chunk;
+        n += chunk;
     }
     return n;
 }
