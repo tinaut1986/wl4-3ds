@@ -28,6 +28,7 @@ void BottomGameRead(struct BottomGame *out)
     out->paused = gMainGameMode == GM_PAUSE;
     out->passage = gCurrentPassage < PASSAGE_SOUND_ROOM ? gCurrentPassage : 0;
     out->stage = gCurrentStageNumber <= STAGE_BOSS ? gCurrentStageNumber : 0;
+    out->room = gCurrentRoom;
     out->pieces = (uint8_t)((gCollectedNWJewelPiece ? BG_NW : 0) | (gCollectedNEJewelPiece ? BG_NE : 0)
                             | (gCollectedSWJewelPiece ? BG_SW : 0) | (gCollectedSEJewelPiece ? BG_SE : 0));
     out->cd = gCollectedCD != 0;

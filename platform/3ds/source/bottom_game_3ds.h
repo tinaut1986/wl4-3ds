@@ -19,7 +19,7 @@ enum { BG_NW = 1, BG_NE = 2, BG_SW = 4, BG_SE = 8, BG_CD = 16, BG_KEYZER = 32 };
 struct BottomGame {
     uint8_t inLevel;  // in a level or its pause screen
     uint8_t paused;
-    uint8_t passage, stage;
+    uint8_t passage, stage, room;
     uint8_t pieces;   // this attempt's jewel pieces (BG_NW..BG_SE)
     uint8_t cd, keyzer;
     uint8_t hearts;   // 0-8

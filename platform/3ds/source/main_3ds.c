@@ -31,6 +31,7 @@
 #include "video_3ds.h"
 #include "audio_3ds.h"
 #include "bottom_3ds.h"
+#include "bottom_game_3ds.h"
 #include "settings_3ds.h"
 #include "debug_link_3ds.h"
 #include "ftp_server_3ds.h"
@@ -146,6 +147,36 @@ static uint16_t ReadKeys(u32 held)
     if (held & KEY_Y)
         keys |= KEY_B;
     return keys;
+}
+
+// The way the game went, in log.txt: each change of the keys, as a line of the PC build's input
+// script (port/include/port/input_script.h: "STEP KEYS", main-loop steps), and each change of
+// the game mode, passage, stage or room. Enough to replay a console crash on the PC.
+static void LogPath(uint16_t keys)
+{
+    static const char *const kNames[10] = { "A", "B", "SELECT", "START", "RIGHT", "LEFT", "UP", "DOWN", "R", "L" };
+    static uint16_t sKeys;
+    static struct BottomGame sLast;
+    static bool sLastValid;
+    struct BottomGame game;
+
+    if (keys != sKeys) {
+        char text[64];
+        int n = 0, i;
+        for (i = 0; i < 10; i++)
+            if (keys & (1u << i))
+                n += snprintf(text + n, sizeof(text) - n, "%s%s", n ? "+" : "", kNames[i]);
+        Os3dsLogQuiet("%u %s", PortFrameSteps() + 1, n ? text : "-");
+        sKeys = keys;
+    }
+    BottomGameRead(&game);
+    if (!sLastValid || game.mainMode != sLast.mainMode || game.passage != sLast.passage || game.stage != sLast.stage
+        || game.room != sLast.room) {
+        Os3dsLogQuiet("# step %u mode %d/%d passage %u stage %u room %u", PortFrameSteps(), game.mainMode,
+                      game.subMode, game.passage, game.stage, game.room);
+        sLast = game;
+        sLastValid = true;
+    }
 }
 
 // The ROM: rom.gba in the data folder, or else the first .gba file there.
@@ -314,6 +345,7 @@ int main(void)
             Os3dsLog("Full View %s", Settings3dsGet()->fullView ? "on" : "off");
         }
         Bottom3dsInput(down, &held);
+        LogPath(ReadKeys(held));
         PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys(held) & KEYS_ALL));
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
