@@ -61,6 +61,7 @@ struct Fifo {
     unsigned int read, count;
     uint32_t dma;  // where DMA fills it from, or 0
     int8_t sample;
+    int32_t area;  // the sample over the output sample being made, times the cycles it lasted
 };
 
 static struct {
@@ -308,10 +309,16 @@ static void RunTimers(int32_t cycles)
             s.timerCount[n] = period;
         }
         for (s.timerCount[n] -= cycles; s.timerCount[n] <= 0; s.timerCount[n] += period) {
-            if (((s.soundcntH[1] >> 2) & 1) == n)
-                FifoTick(&s.fifo[0]);
-            if (((s.soundcntH[1] >> 6) & 1) == n)
-                FifoTick(&s.fifo[1]);
+            // The new byte plays for the -timerCount cycles left in this output sample.
+            int32_t left = -s.timerCount[n];
+            int f;
+            for (f = 0; f < 2; f++) {
+                if (((s.soundcntH[1] >> (f ? 6 : 2)) & 1) != n)
+                    continue;
+                s.fifo[f].area -= s.fifo[f].sample * left;
+                FifoTick(&s.fifo[f]);
+                s.fifo[f].area += s.fifo[f].sample * left;
+            }
         }
     }
 }
@@ -398,6 +405,11 @@ static void Sample(void)
         s.sequencerTimer += FRAME_SEQUENCER_CYCLES;
         ClockSequencer();
     }
+    // Each FIFO's level averaged over the sample, as long as each byte played in it: holding
+    // whichever byte was last spread the ~13 kHz bytes unevenly over the output samples, a
+    // roughness that grows as the output rate comes down.
+    s.fifo[0].area = s.fifo[0].sample * cycles;
+    s.fifo[1].area = s.fifo[1].sample * cycles;
     RunTimers(cycles);
     out[0] = SquareOutput(&s.square[0], cycles);
     out[1] = SquareOutput(&s.square[1], cycles);
@@ -419,9 +431,9 @@ static void Sample(void)
         value = s.enabled ? psg : 0;
         // Direct Sound: SOUNDCNT_H's enable bits are right (bit 0) then left (bit 1).
         if (s.soundcntH[1] & (side == 0 ? 2 : 1))
-            value += (s.fifo[0].sample * 4) >> !(s.soundcntH[0] & 4);
+            value += (s.fifo[0].area * 4 / cycles) >> !(s.soundcntH[0] & 4);
         if (s.soundcntH[1] & (side == 0 ? 0x20 : 0x10))
-            value += (s.fifo[1].sample * 4) >> !(s.soundcntH[0] & 8);
+            value += (s.fifo[1].area * 4 / cycles) >> !(s.soundcntH[0] & 8);
         // The 10-bit DAC around the bias level.
         value += s.bias;
         value = value < 0 ? 0 : value > 0x3FF ? 0x3FF : value;
