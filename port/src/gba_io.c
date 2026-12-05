@@ -240,6 +240,18 @@ static int DmaReaches(uint32_t address, unsigned int unit, int isWrite)
     return !isWrite && address - GBA_ROM_BASE <= GBA_ROM_SIZE - unit;
 }
 
+// The cartridge's address range, as the DMA sees it. On the 3DS the GBA block, the game stack
+// and the heap follow the ROM inside the GBA's cartridge range (0x08000000-0x0DFFFFFF), so there
+// only the ROM itself counts.
+static int InCartridge(uint32_t address)
+{
+#ifdef WL4_3DS
+    return address - GBA_ROM_BASE < GBA_ROM_SIZE;
+#else
+    return address - GBA_ROM_BASE < 0x06000000u;
+#endif
+}
+
 // The hardware ignores writes to the BIOS and to unmapped addresses, and reads from them give
 // whatever was last on the bus. The port skips such units and reports the first one.
 static void DmaReportOutOfReach(const struct DmaChannel *d, uint32_t address, int isWrite)
@@ -268,8 +280,9 @@ static void DmaTransfer(struct DmaChannel *d)
     uint32_t i;
     int wroteIo = 0;
 
-    // A source in the cartridge always counts up.
-    if (src - GBA_ROM_BASE < 0x06000000u)
+    // A source in the cartridge always counts up. (On the 3DS, not the game stack: InitializeGame
+    // clears IWRAM with a DMA fill from a local variable.)
+    if (InCartridge(src))
         srcStep = (int32_t)unit;
     if (src == 0)
         srcStep = 0;
@@ -353,7 +366,7 @@ static void DmaEnable(int n)
     // GBA block); the channel works with GBA addresses.
     d->src = PortGuestAddress(Read32(base)) & 0x0FFFFFFE;
     if ((d->src < GBA_EWRAM_BASE && !(d->src >= PORT_GAME_STACK_LIMIT && d->src < PORT_GAME_STACK_TOP))
-        || (n == 0 && d->src - GBA_ROM_BASE < 0x06000000u))
+        || (n == 0 && InCartridge(d->src)))
         d->src = 0;
     d->dst = PortGuestAddress(Read32(base + 4)) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
     d->count = DmaCount(n);
