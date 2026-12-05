@@ -20,6 +20,9 @@ unsigned int Os3dsRedirectLog(uint32_t (*out)[2], unsigned int max);
 
 // Appends a line to the log file in the data folder and prints it on the bottom screen.
 void Os3dsLog(const char *format, ...) __attribute__((format(printf, 1, 2)));
+// The same, to the log file only: for other threads (the FTP server), which must not print on
+// the bottom screen's console while the main thread does.
+void Os3dsLogQuiet(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
 // Writes crash.txt in the data folder and shows the text. Safe in the exception handler.
 void Os3dsCrashReport(const char *text);

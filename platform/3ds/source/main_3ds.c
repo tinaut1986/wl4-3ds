@@ -30,6 +30,8 @@
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
 #include "audio_3ds.h"
+#include "debug_link_3ds.h"
+#include "ftp_server_3ds.h"
 
 #define REG_KEYINPUT 0x130
 #define KEYS_ALL 0x3FF
@@ -37,20 +39,37 @@
 static PrintConsole sConsole;
 static int sConsoleReady;
 static FILE *sLog;
+static LightLock sLogLock = 1; // LightLock_Init's value
+
+static void LogToFile(const char *format, va_list args)
+{
+    LightLock_Lock(&sLogLock);
+    if (sLog == NULL)
+        sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
+    if (sLog != NULL) {
+        vfprintf(sLog, format, args);
+        fputc('\n', sLog);
+        fflush(sLog);
+    }
+    LightLock_Unlock(&sLogLock);
+}
+
+void Os3dsLogQuiet(const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    LogToFile(format, args);
+    va_end(args);
+}
 
 void Os3dsLog(const char *format, ...)
 {
     va_list args;
 
-    if (sLog == NULL)
-        sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
-    if (sLog != NULL) {
-        va_start(args, format);
-        vfprintf(sLog, format, args);
-        va_end(args);
-        fputc('\n', sLog);
-        fflush(sLog);
-    }
+    va_start(args, format);
+    LogToFile(format, args);
+    va_end(args);
     if (sConsoleReady) {
         va_start(args, format);
         vprintf(format, args);
@@ -99,9 +118,8 @@ static void GameEntry(void)
 
 // GBA KEYINPUT has the same ten bits, in the same order, as the 3DS's A, B, SELECT, START,
 // D-pad, R and L. The Circle Pad doubles the D-pad; X and Y double A and B.
-static uint16_t ReadKeys(void)
+static uint16_t ReadKeys(u32 held)
 {
-    u32 held = hidKeysHeld();
     uint16_t keys = (uint16_t)(held & KEYS_ALL);
 
     if (held & KEY_CPAD_RIGHT)
@@ -164,6 +182,7 @@ int main(void)
     unsigned int lastFrames = 0;
     unsigned long lastTraps = 0;
     int running = 1;
+    int relaunch = 0;
 
     Os3dsInstallExceptionHandler();
     gfxInitDefault();
@@ -207,21 +226,42 @@ int main(void)
     if (!Video3dsInit())
         Os3dsLog("No GPU renderer: the top screen stays black");
     Os3dsLog("Running. START+SELECT+L+R quits; SELECT+L changes the picture size, SELECT+R Full View.");
+#ifdef WL4_3DS_FTP
+    if (FtpServer_Start()) {
+        char address[48];
+        FtpServer_Address(address, sizeof(address));
+        Os3dsLog("FTP server on %s", address);
+    } else {
+        char reason[48];
+        FtpServer_Address(reason, sizeof(reason));
+        Os3dsLog("No FTP server: %s", reason);
+    }
+#endif
 
     started = last = osGetTime();
     while (running && aptMainLoop()) {
         u64 now;
+        u32 held, down;
 
         hidScanInput();
-        if ((hidKeysHeld() & (KEY_START | KEY_SELECT | KEY_L | KEY_R)) == (KEY_START | KEY_SELECT | KEY_L | KEY_R))
+        held = hidKeysHeld();
+        down = hidKeysDown();
+#ifdef WL4_3DS_FTP
+        DebugLink_Poll(&held, &down);
+        if (FtpServer_RelaunchDue()) {
+            relaunch = 1;
             break;
-        if ((hidKeysHeld() & KEY_SELECT) && (hidKeysDown() & KEY_L))
+        }
+#endif
+        if ((held & (KEY_START | KEY_SELECT | KEY_L | KEY_R)) == (KEY_START | KEY_SELECT | KEY_L | KEY_R))
+            break;
+        if ((held & KEY_SELECT) && (down & KEY_L))
             Video3dsSetStyle(Video3dsStyle() == VIDEO3DS_SCALED ? VIDEO3DS_PIXEL_PERFECT : VIDEO3DS_SCALED);
-        if ((hidKeysHeld() & KEY_SELECT) && (hidKeysDown() & KEY_R)) {
+        if ((held & KEY_SELECT) && (down & KEY_R)) {
             PortViewSetFullView(!PortViewFullViewOption());
             Os3dsLog("Full View %s", PortViewFullViewOption() ? "on" : "off");
         }
-        PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys() & KEYS_ALL));
+        PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys(held) & KEYS_ALL));
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
@@ -254,6 +294,18 @@ int main(void)
                 printf("sound %s, late frames %lu      \n", Audio3dsActive() ? "on" : "OFF", Audio3dsDropped());
             }
             printf("uptime %llus\n", (unsigned long long)((now - started) / 1000));
+#ifdef WL4_3DS_FTP
+            {
+                char address[48], notice[48];
+                unsigned sent, received;
+                bool connected;
+                FtpServer_Address(address, sizeof(address));
+                FtpServer_Stats(&sent, &received, &connected);
+                DebugLink_SetFps(frames);
+                printf("\nFTP %s%s     \n", address, connected ? " (client)" : "");
+                printf("%-36s\n", FtpServer_Notice(notice, sizeof(notice)) ? notice : "");
+            }
+#endif
             // The console writes the bottom framebuffer through the CPU cache.
             gfxFlushBuffers();
             lastFrames = PortFrameCount();
@@ -264,6 +316,15 @@ int main(void)
 
     if (PortSaveClose())
         Os3dsLog("The last save could not be written");
+#ifdef WL4_3DS_FTP
+    FtpServer_Stop();
+    if (relaunch) {
+        // A build installed over FTP: the system starts this title again once the process has
+        // exited through the normal path (as Minish Cap; jumping before the teardown hung there).
+        Os3dsLog("Restarting into the build just installed");
+        aptSetChainloaderToSelf();
+    }
+#endif
     if (sLog != NULL)
         fclose(sLog);
     Audio3dsExit();

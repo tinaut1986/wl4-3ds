@@ -158,4 +158,10 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 ### P6 Bottom screen and tools
 
 - [ ] **P6.1** Bottom screen: options, states, achievements; updater; RetroAchievements; debug
-  tools (FTP, logs) as in MZM and Minish Cap.
+  tools (logs) as in MZM and Minish Cap.
+- [ ] **P6.2** In-game FTP server (owner, 2026-12-05), Minish Cap's: port 5000, the SD card,
+  `SITE INSTALL` of a new build with a 10 s restart, `SITE KEYS/SHOT/STATE/PEEK/POKE`
+  (`platform/3ds/README.md`, "FTP"). Built in (`FTP=1`) while in development; before the first
+  release decide how a release build offers it (Minish Cap: DEBUG builds, plus an install-only
+  mode started by a file). Accept: on the console, the address on the bottom screen, a file
+  fetched and sent, a screenshot, a build installed and restarted into.

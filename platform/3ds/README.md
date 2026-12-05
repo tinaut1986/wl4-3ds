@@ -60,6 +60,22 @@ the faulting address, the instruction as `exe+OFFSET`) and shows it.
   frame on the GPU. No software renderer.
 - **Sound** (`source/audio_3ds.c`): the PC port's model of the GBA sound hardware, to NDSP.
 
+## FTP
+
+The game runs an FTP server on port 5000 (Minish Cap's, `source/ftp_server_3ds.c`); the bottom
+screen shows its address. Anonymous, one client at a time, passive mode, the SD card as `/`; the
+game's files are in `/3ds/Wario Land 4 3DS/` (`log.txt`, `crash.txt`, `wl4.sav`). `FTP=0` in the
+Makefile builds without it.
+
+- `SITE INSTALL <path>`: installs that CIA (this game's title only) and restarts the game into it
+  after 10 s; the bottom screen shows the progress. From the PC:
+  `curl -T wl4-3ds.cia -Q "+ALLO <size>" -Q "-SITE INSTALL /3ds/Wario Land 4 3DS/update.cia" "ftp://IP:5000/3ds/Wario%20Land%204%203DS/update.cia"`
+- `SITE KEYS <A+B+LEFT|NONE> [frames]`: holds 3DS buttons for N frames.
+- `SITE SHOT`: the screens as shown, to `debug/shot-top.bmp` and `debug/shot-bottom.bmp`.
+- `SITE STATE`: frame, steps, fps, Full View, the game's mode and sub-mode.
+- `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses
+  (`0x03000C3C`) are translated into the GBA block.
+
 ## Full View
 
 The levels drawn at 400x240, one game pixel to one screen pixel, showing more of the room around
