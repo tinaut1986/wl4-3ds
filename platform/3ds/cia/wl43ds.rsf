@@ -94,11 +94,14 @@ AccessControlInfo:
     SendSyncRequest3: 48
     SendSyncRequest4: 49
     SendSyncRequest: 50
+    FlushProcessDataCache: 84
     GetResourceLimit: 56
     GetResourceLimitLimitValues: 57
     GetResourceLimitCurrentValues: 58
     Break: 60
     OutputDebugString: 61
+    # The I/O trap patcher (source/os_3ds.c, Patching) makes the code segment writable.
+    ControlProcessMemory: 112
   # ac:u, http:C, soc:U and ssl:C are what let RetroAchievements reach the
   # network. Unlike the .3dsx under the Homebrew Launcher, which inherits
   # broad permissions, an installed title only gets the services listed here:

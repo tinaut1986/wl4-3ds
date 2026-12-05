@@ -14,6 +14,8 @@ void Os3dsInstallExceptionHandler(void);
 unsigned long Os3dsTrapCount(void);
 // The code address and lr of the last trapped I/O access.
 void Os3dsLastTrap(uint32_t *pc, uint32_t *lr);
+// The traps the kernel delivered, and the trapping instructions patched to skip it (os_3ds.c).
+void Os3dsPatchStats(unsigned long *kernelTraps, unsigned long *patched, unsigned long *unpatched);
 unsigned long Os3dsRedirectCount(void);
 unsigned int Os3dsRedirectLog(uint32_t (*out)[2], unsigned int max);
 

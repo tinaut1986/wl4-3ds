@@ -32,6 +32,7 @@ static PortTrapCallback sBefore, sAfter;
 static PortFaultCallback sFaultCallback;
 
 static unsigned long sTraps, sRedirects;
+static unsigned long sKernelTraps;  // the traps the kernel delivered (os_3ds.c, Patching)
 static uint32_t sRedirectLog[8][2];  // pc, address of the first untranslated accesses
 static unsigned int sRedirectLogged;
 
@@ -96,6 +97,8 @@ static uint8_t *Place(enum Target target, uint32_t address, unsigned int size)
 {
     uint32_t host;
 
+    if (target == TARGET_NONE)
+        return Classify(address, &host) == TARGET_NONE ? (uint8_t *)address : NULL;
     if (Classify(address, &host) != target)
         return NULL;
     if (target == TARGET_IO)
@@ -176,6 +179,7 @@ static int Emulate(CpuRegisters *regs, uint32_t pc, const struct ArmAccess *a, e
 // --- The handler ------------------------------------------------------------------------------
 
 static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs) __attribute__((noreturn));
+static void Patch(uint32_t site);
 
 // Which instruction faulted: the kernel's saved pc points at it or 8 bytes past it, depending on
 // the path the exception took. The one whose decoded access hits the faulting address is it.
@@ -256,7 +260,176 @@ void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
     }
     sLastTrapPc = pc;
     sLastTrapLr = regs->lr;
+    sKernelTraps++;
     Emulate(regs, pc, &access, target);
+    Patch(pc);
+}
+
+// --- Patching ---------------------------------------------------------------------------------
+//
+// Every trap is a data abort the kernel has to deliver, a few thousand a minute while playing.
+// The console's kernel does not take that well: now and then it panics while delivering one,
+// and the whole console freezes. So an instruction that trapped once is patched: it becomes a
+// branch (with its condition) to a stub that emulates it in user mode, through the same Emulate
+// (os_3ds_asm.s, Os3dsPatchCommon). After that, the site costs a function call and no
+// exception. The code segment is made writable once, at start; if the system refuses, nothing
+// is patched and every access traps as before.
+//
+// A site is patched for the access that trapped, but the instruction may be generic code that
+// mostly reaches ordinary memory (a copy loop that once wrote to the registers). Such a site
+// goes back to its original instruction after PATCH_PLAIN_LIMIT ordinary accesses, and is never
+// patched again.
+//
+// The instruction cache is not invalidated (no system call for it is open to applications):
+// until a site's line is refetched, the old instruction runs and traps as before, which is
+// still correct. The stubs live in a page no code was ever fetched from.
+
+#define OS3DS_PATCH_MAX 1024
+#define PATCH_PLAIN_LIMIT 64
+
+enum PatchState { PATCH_ACTIVE = 1, PATCH_REFUSED = 2 };
+
+struct PatchSite {
+    uint32_t site;   // the instruction's address
+    uint32_t insn;   // the original instruction
+    uint32_t plain;  // its accesses that reached ordinary memory, while patched
+    uint32_t state;
+};
+
+extern uint32_t Os3dsPatchPool[OS3DS_PATCH_MAX * 4];
+void Os3dsPatchCommon(void);
+
+static struct PatchSite sSites[OS3DS_PATCH_MAX];
+static unsigned int sSiteCount;
+static Handle sProcess;
+static uint32_t sTextBase, sTextEnd;
+static bool sPatching;
+static unsigned long sPatched, sUnpatched;
+
+static void PatchInit(void)
+{
+    MemInfo info;
+    PageInfo page;
+
+    if (R_FAILED(svcQueryMemory(&info, &page, (u32)Os3dsPatchCommon)))
+        return;
+    if (R_FAILED(svcDuplicateHandle(&sProcess, CUR_PROCESS_HANDLE)))
+        return;
+    if (R_FAILED(svcControlProcessMemory(sProcess, info.base_addr, info.base_addr, info.size, MEMOP_PROT,
+                                         MEMPERM_READ | MEMPERM_WRITE | MEMPERM_EXECUTE))) {
+        svcCloseHandle(sProcess);
+        return;
+    }
+    sTextBase = info.base_addr;
+    sTextEnd = info.base_addr + info.size;
+    sPatching = true;
+}
+
+static uint32_t Branch(uint32_t cond, uint32_t from, uint32_t to)
+{
+    return cond << 28 | 0x0A000000u | (((to - (from + 8)) >> 2) & 0x00FFFFFFu);
+}
+
+static bool InBranchRange(uint32_t from, uint32_t to)
+{
+    int32_t d = (int32_t)(to - (from + 8));
+    return d >= -(32 << 20) && d < (32 << 20);
+}
+
+static struct PatchSite *FindSite(uint32_t site)
+{
+    unsigned int i;
+
+    for (i = 0; i < sSiteCount; i++)
+        if (sSites[i].site == site)
+            return &sSites[i];
+    return NULL;
+}
+
+static void Patch(uint32_t site)
+{
+    const uint32_t pool = (uint32_t)Os3dsPatchPool;
+    struct PatchSite *s;
+    uint32_t insn, *stub;
+    struct ArmAccessRegs r = { { 0 } };
+    struct ArmAccess a;
+
+    if (!sPatching || site < sTextBase || site + 4 > sTextEnd || (site - pool) < sizeof(Os3dsPatchPool))
+        return;
+    if (FindSite(site) || sSiteCount >= OS3DS_PATCH_MAX)
+        return;  // patched already (the old instruction still in the cache) or refused
+    insn = *(const uint32_t *)site;
+    s = &sSites[sSiteCount];
+    stub = &Os3dsPatchPool[sSiteCount * 4];
+    sSiteCount++;
+    s->site = site;
+    s->insn = insn;
+    s->plain = 0;
+    s->state = PATCH_REFUSED;
+    // Not: the unconditional space, anything the decoder does not know, a base register written
+    // back to sp (the stub keeps the code's r0 just below sp), or a branch out of range.
+    r.r[15] = site;
+    if ((insn >> 28) == 0xF || ArmAccessDecode(insn, &r, &a) || (a.writeback && a.baseReg == 13)
+        || !InBranchRange(site, (uint32_t)&stub[0]) || !InBranchRange((uint32_t)&stub[2], (uint32_t)Os3dsPatchCommon))
+        return;
+    stub[0] = 0xE52D0004u;  // str r0, [sp, #-4]!
+    stub[1] = 0xE59F0000u;  // ldr r0, [pc, #0]
+    stub[2] = Branch(0xE, (uint32_t)&stub[2], (uint32_t)Os3dsPatchCommon);
+    stub[3] = (uint32_t)s;
+    svcFlushProcessDataCache(sProcess, (u32)stub, 16);
+    *(volatile uint32_t *)site = Branch(insn >> 28, site, (uint32_t)&stub[0]);
+    svcFlushProcessDataCache(sProcess, site, 4);
+    s->state = PATCH_ACTIVE;
+    sPatched++;
+}
+
+static void Unpatch(struct PatchSite *s)
+{
+    *(volatile uint32_t *)s->site = s->insn;
+    svcFlushProcessDataCache(sProcess, s->site, 4);
+    s->state = PATCH_REFUSED;
+    sPatched--;
+    sUnpatched++;
+}
+
+// Called by Os3dsPatchCommon, with regs->pc = the site's record. Emulates the instruction (its
+// condition held: the branch has the same) and leaves regs->pc after it.
+void Os3dsPatchedAccess(CpuRegisters *regs)
+{
+    struct PatchSite *s = (struct PatchSite *)regs->pc;
+    struct ArmAccessRegs r;
+    struct ArmAccess a;
+    enum Target target = TARGET_NONE;
+    unsigned int i;
+
+    memcpy(r.r, regs->r, sizeof(regs->r));
+    r.r[13] = regs->sp;
+    r.r[14] = regs->lr;
+    r.r[15] = s->site;
+    if (ArmAccessDecode(s->insn, &r, &a))
+        svcBreak(USERBREAK_PANIC);  // it decoded when it was patched
+    for (i = 0; i < a.count; i++) {
+        uint32_t host;
+        enum Target t = Classify(a.units[i].address, &host);
+        if (t == TARGET_IO || (t == TARGET_REDIRECT && target == TARGET_NONE))
+            target = t;
+    }
+    if (target == TARGET_REDIRECT)
+        sRedirects++;
+    if (target == TARGET_IO) {
+        sLastTrapPc = s->site;
+        sLastTrapLr = regs->lr;
+    }
+    Emulate(regs, s->site, &a, target);
+    if (target == TARGET_NONE && s->state == PATCH_ACTIVE && ++s->plain >= PATCH_PLAIN_LIMIT)
+        Unpatch(s);
+}
+
+void Os3dsPatchStats(unsigned long *kernelTraps, unsigned long *patched, unsigned long *unpatched)
+{
+    *kernelTraps = sKernelTraps;
+    *patched = sPatched;
+    *unpatched = sUnpatched;
 }
 
 // --- Fatal faults -----------------------------------------------------------------------------
@@ -275,7 +448,8 @@ static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
                   (unsigned long)regs->cpsr);
     for (i = 0; i < 13; i++)
         n += snprintf(text + n, sizeof(text) - n, "r%-2d %08lX%s", i, (unsigned long)regs->r[i], i % 4 == 3 ? "\n" : "  ");
-    n += snprintf(text + n, sizeof(text) - n, "\nI/O traps %lu, untranslated accesses %lu\n", sTraps, sRedirects);
+    n += snprintf(text + n, sizeof(text) - n, "\nI/O accesses %lu (kernel traps %lu, sites patched %lu), untranslated accesses %lu\n",
+                  sTraps, sKernelTraps, sPatched, sRedirects);
     // Where the game was, and the code addresses on the game's stack (most recent first): enough
     // to tell which caller handed over a bad pointer.
     if (n < (int)sizeof(text))
@@ -319,6 +493,7 @@ void Os3dsInstallExceptionHandler(void)
 {
     threadOnException((ExceptionHandler)Os3dsExceptionEntry, sHandlerStack + sizeof(sHandlerStack),
                       WRITE_DATA_TO_HANDLER_STACK);
+    PatchInit();
 }
 
 void PortOsInstallFaultHandler(PortFaultCallback callback)
