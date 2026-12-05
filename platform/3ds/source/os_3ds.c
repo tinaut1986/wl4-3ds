@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "arm_access.h"
+#include "bottom_game_3ds.h"
 #include "gba/gba_hw.h"
 #include "os_3ds.h"
 #include "port/gba_io.h"
@@ -258,7 +259,7 @@ void Os3dsHandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
 static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
 {
     static const char *const kTypes[] = { "prefetch abort", "data abort", "undefined instruction", "VFP" };
-    char text[1024];
+    char text[2048];
     int n = 0, i;
 
     n += snprintf(text + n, sizeof(text) - n, "Wario Land 4 3DS crashed: %s\n",
@@ -270,6 +271,24 @@ static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
     for (i = 0; i < 13; i++)
         n += snprintf(text + n, sizeof(text) - n, "r%-2d %08lX%s", i, (unsigned long)regs->r[i], i % 4 == 3 ? "\n" : "  ");
     n += snprintf(text + n, sizeof(text) - n, "\nI/O traps %lu, untranslated accesses %lu\n", sTraps, sRedirects);
+    // Where the game was, and the code addresses on the game's stack (most recent first): enough
+    // to tell which caller handed over a bad pointer.
+    if (n < (int)sizeof(text))
+        n += BottomGameDescribe(text + n, sizeof(text) - n);
+    if (regs->sp >= WL4_3DS_STACK_LIMIT && regs->sp < WL4_3DS_STACK_TOP && n < (int)sizeof(text) - 16) {
+        const uint32_t *word = (const uint32_t *)(regs->sp & ~3u);
+        const uint32_t *top = (const uint32_t *)WL4_3DS_STACK_TOP;
+        int found = 0;
+        n += snprintf(text + n, sizeof(text) - n, "stack:");
+        for (; word < top && found < 16 && n < (int)sizeof(text) - 12; word++) {
+            if (*word >= 0x00100000u && *word < 0x00800000u) {
+                n += snprintf(text + n, sizeof(text) - n, " %lX", (unsigned long)PortOsExecutableOffset(*word));
+                found++;
+            }
+        }
+        if (n < (int)sizeof(text) - 1)
+            n += snprintf(text + n, sizeof(text) - n, "\n");
+    }
     Os3dsCrashReport(text);
     if (sFaultCallback)
         sFaultCallback(PORT_FAULT_READ, excep->far, regs->pc, regs->sp);

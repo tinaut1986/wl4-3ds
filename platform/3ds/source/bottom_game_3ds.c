@@ -7,6 +7,7 @@
 #include "score.h"
 #include "wario.h"
 
+#include <stdio.h>
 #include <string.h>  // after the game's headers: theirs redefines NULL
 
 static uint8_t Bits(const struct ItemCollection *c)
@@ -43,4 +44,17 @@ void BottomGameRead(struct BottomGame *out)
     for (p = 0; p < BOTTOM_GAME_PASSAGES; p++)
         for (i = 0; i < BOTTOM_GAME_STAGES; i++)
             out->collection[p][i] = Bits(&gCurrentCollection[p][i]);
+}
+
+int BottomGameDescribe(char *out, unsigned cap)
+{
+    const struct RoomHeader *h = &gCurrentRoomHeader;
+
+    return snprintf(out, cap,
+                    "mode %d/%d passage %u stage %u id %d table %u room %u\n"
+                    "room tileset %u bg %08lX %08lX %08lX %08lX\n",
+                    gMainGameMode, gSubGameMode, gCurrentPassage, gCurrentStageNumber, gCurrentStageID,
+                    gStageRoomTableIndex, gCurrentRoom, h->tileset, (unsigned long)h->pBg0Data.a,
+                    (unsigned long)h->pBg1Data.a, (unsigned long)h->pBg2Data.a,
+                    (unsigned long)h->pBg3Data.a);
 }

@@ -33,5 +33,8 @@ struct BottomGame {
 };
 
 void BottomGameRead(struct BottomGame *out);
+// For the crash report: the game mode, where Wario is (passage, stage, room table, room) and the
+// current room header's data pointers. Returns the characters written.
+int BottomGameDescribe(char *out, unsigned cap);
 
 #endif  // WL4_3DS_BOTTOM_GAME_3DS_H
