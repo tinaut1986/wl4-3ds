@@ -30,6 +30,8 @@
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
 #include "audio_3ds.h"
+#include "bottom_3ds.h"
+#include "settings_3ds.h"
 #include "debug_link_3ds.h"
 #include "ftp_server_3ds.h"
 
@@ -70,7 +72,13 @@ void Os3dsLog(const char *format, ...)
     va_start(args, format);
     LogToFile(format, args);
     va_end(args);
-    if (sConsoleReady) {
+    if (Bottom3dsActive()) {
+        char line[96];
+        va_start(args, format);
+        vsnprintf(line, sizeof(line), format, args);
+        va_end(args);
+        Bottom3dsLogLine(line);
+    } else if (sConsoleReady) {
         va_start(args, format);
         vprintf(format, args);
         va_end(args);
@@ -87,6 +95,9 @@ void Os3dsCrashReport(const char *text)
         fclose(f);
     }
     if (sConsoleReady) {
+        // The GPU may have had the bottom screen (bottom_3ds.c): the console takes it back.
+        if (Bottom3dsActive())
+            consoleInit(GFX_BOTTOM, &sConsole);
         consoleSelect(&sConsole);
         printf("\x1b[2J\x1b[0;0H%s\nSaved to crash.txt. Hold START+SELECT to quit.\n", text);
         gfxFlushBuffers();
@@ -175,6 +186,44 @@ static void WaitToQuit(void)
     }
 }
 
+// The bottom screen as text, before the GPU UI (bottom_3ds.c) has it or when it could not start.
+static void ConsoleStatus(unsigned int frames, unsigned long traps, unsigned long long uptime)
+{
+    uint32_t log[4][2];
+    unsigned int n = Os3dsRedirectLog(log, 4), i;
+    printf("\x1b[8;0H");
+    printf("frame %-8u steps %-8u     \n", PortFrameCount(), PortFrameSteps());
+    printf("fps %-4u  I/O traps/frame %-6lu    \n", frames, frames ? traps / frames : 0);
+    printf("untranslated accesses %-8lu     \n", Os3dsRedirectCount());
+    for (i = 0; i < n; i++)
+        printf(" pc exe+%06lX addr %08lX      \n", (unsigned long)(log[i][0] - 0x00100000u),
+               (unsigned long)log[i][1]);
+    {
+        struct PpuLines3dsFrame lines;
+        struct Video3dsStats video;
+        PpuLines3dsLast(&lines);
+        Video3dsGetStats(&video);
+        printf("DISPCNT %04X%s          \n", (unsigned)lines.dispcnt[0], lines.uniform ? "" : " (per line)");
+        printf("GPU drawn %lu failed %lu busy %lu  \n", video.drawn, video.failed, video.dropped);
+        printf("unsupported %lu                \n", video.buildUnsupported);
+        printf("sound %s, late frames %lu      \n", Audio3dsActive() ? "on" : "OFF", Audio3dsDropped());
+    }
+    printf("uptime %llus\n", uptime);
+#ifdef WL4_3DS_FTP
+    {
+        char address[48], notice[48];
+        unsigned sent, received;
+        bool connected;
+        FtpServer_Address(address, sizeof(address));
+        FtpServer_Stats(&sent, &received, &connected);
+        printf("\nFTP %s%s     \n", address, connected ? " (client)" : "");
+        printf("%-36s\n", FtpServer_Notice(notice, sizeof(notice)) ? notice : "");
+    }
+#endif
+    // The console writes the bottom framebuffer through the CPU cache.
+    gfxFlushBuffers();
+}
+
 int main(void)
 {
     char romPath[256];
@@ -223,8 +272,11 @@ int main(void)
         return 1;
     }
     Audio3dsInit();
+    Settings3dsLoad();
     if (!Video3dsInit())
         Os3dsLog("No GPU renderer: the top screen stays black");
+    else if (!Bottom3dsInit())
+        Os3dsLog("No bottom screen UI: the text console stays");
     Os3dsLog("Running. START+SELECT+L+R quits; SELECT+L changes the picture size, SELECT+R Full View.");
 #ifdef WL4_3DS_FTP
     if (FtpServer_Start()) {
@@ -256,11 +308,12 @@ int main(void)
         if ((held & (KEY_START | KEY_SELECT | KEY_L | KEY_R)) == (KEY_START | KEY_SELECT | KEY_L | KEY_R))
             break;
         if ((held & KEY_SELECT) && (down & KEY_L))
-            Video3dsSetStyle(Video3dsStyle() == VIDEO3DS_SCALED ? VIDEO3DS_PIXEL_PERFECT : VIDEO3DS_SCALED);
+            Settings3dsSetPixelPerfect(!Settings3dsGet()->pixelPerfect);
         if ((held & KEY_SELECT) && (down & KEY_R)) {
-            PortViewSetFullView(!PortViewFullViewOption());
-            Os3dsLog("Full View %s", PortViewFullViewOption() ? "on" : "off");
+            Settings3dsSetFullView(!Settings3dsGet()->fullView);
+            Os3dsLog("Full View %s", Settings3dsGet()->fullView ? "on" : "off");
         }
+        Bottom3dsInput(down, held);
         PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys(held) & KEYS_ALL));
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
@@ -274,40 +327,13 @@ int main(void)
         if (now - last >= 1000) {
             unsigned int frames = PortFrameCount() - lastFrames;
             unsigned long traps = Os3dsTrapCount() - lastTraps;
-            uint32_t log[4][2];
-            unsigned int n = Os3dsRedirectLog(log, 4), i;
-            printf("\x1b[8;0H");
-            printf("frame %-8u steps %-8u     \n", PortFrameCount(), PortFrameSteps());
-            printf("fps %-4u  I/O traps/frame %-6lu    \n", frames, frames ? traps / frames : 0);
-            printf("untranslated accesses %-8lu     \n", Os3dsRedirectCount());
-            for (i = 0; i < n; i++)
-                printf(" pc exe+%06lX addr %08lX      \n", (unsigned long)(log[i][0] - 0x00100000u),
-                       (unsigned long)log[i][1]);
-            {
-                struct PpuLines3dsFrame lines;
-                struct Video3dsStats video;
-                PpuLines3dsLast(&lines);
-                Video3dsGetStats(&video);
-                printf("DISPCNT %04X%s          \n", (unsigned)lines.dispcnt[0], lines.uniform ? "" : " (per line)");
-                printf("GPU drawn %lu failed %lu busy %lu  \n", video.drawn, video.failed, video.dropped);
-                printf("unsupported %lu                \n", video.buildUnsupported);
-                printf("sound %s, late frames %lu      \n", Audio3dsActive() ? "on" : "OFF", Audio3dsDropped());
-            }
-            printf("uptime %llus\n", (unsigned long long)((now - started) / 1000));
 #ifdef WL4_3DS_FTP
-            {
-                char address[48], notice[48];
-                unsigned sent, received;
-                bool connected;
-                FtpServer_Address(address, sizeof(address));
-                FtpServer_Stats(&sent, &received, &connected);
-                DebugLink_SetFps(frames);
-                printf("\nFTP %s%s     \n", address, connected ? " (client)" : "");
-                printf("%-36s\n", FtpServer_Notice(notice, sizeof(notice)) ? notice : "");
-            }
+            DebugLink_SetFps(frames);
 #endif
-            // The console writes the bottom framebuffer through the CPU cache.
-            gfxFlushBuffers();
+            if (Bottom3dsActive())
+                Bottom3dsSetRates(frames, frames ? traps / frames : 0);
+            else
+                ConsoleStatus(frames, traps, (unsigned long long)((now - started) / 1000));
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
             last = now;

@@ -12,6 +12,7 @@
 
 #include <string.h>
 
+#include "bottom_3ds.h"
 #include "gba/gba_hw.h"
 #include "gpu/port_ppu_gpu_3ds.h"
 #include "gpu/platform_gpu_3ds.h"
@@ -206,6 +207,7 @@ void Video3dsRenderFrame(void)
         // software fallback, by design). The bottom screen counts these.
         sStats.failed++;
     }
+    Bottom3dsDraw();
     C3D_FrameEnd(0);
     sFrameActive = false;
 }

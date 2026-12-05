@@ -139,7 +139,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   option, off by default (PC: `--full-view` and Settings; 3DS: SELECT+R). PC done (D8). Accept:
   on the console, big rooms fill the top screen with the HUD at its edges, small rooms centred,
   the paging camera and the vortex work, no marker tiles at room edges; off = as before.
-  To do: keep the setting on the 3DS (with the other settings, when there are any).
+  The setting is kept in `settings.cfg` (P6.1).
 - [ ] **P3.5** Stereoscopic 3D by layers (owner, 2026-12-05), as MZM and Mania: each BG layer and
   the sprites at their own depth with the 3D slider. The renderer already has the pieces from
   Minish Cap (`objDepth`, `bgDepthQ`, the right-eye texture, `stereo_3ds.h`); works with or
@@ -158,7 +158,10 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 ### P6 Bottom screen and tools
 
 - [ ] **P6.1** Bottom screen: options, states, achievements; updater; RetroAchievements; debug
-  tools (logs) as in MZM and Minish Cap.
+  tools (logs) as in MZM and Minish Cap. First part (2026-12-05, `feat/bottom-screen`): GPU-drawn
+  tabs LEVEL (treasures, hearts, coins, the passage's collection), OPTIONS (Full View, picture
+  size, saved to `settings.cfg`), DEBUG (the old console's counters and the log). Next: the
+  passage map, save states, more options (colours, 3D), the updater.
 - [ ] **P6.2** In-game FTP server (owner, 2026-12-05), Minish Cap's: port 5000, the SD card,
   `SITE INSTALL` of a new build with a 10 s restart, `SITE KEYS/SHOT/STATE/PEEK/POKE`
   (`platform/3ds/README.md`, "FTP"). Built in (`FTP=1`) while in development; before the first

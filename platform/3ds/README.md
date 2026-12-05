@@ -23,11 +23,27 @@ an emulator can be copied in).
 | B / Y | B |
 | D-pad / Circle Pad | D-pad |
 | L, R, START, SELECT | the same |
-| SELECT + L | picture size: 1.5x or 1:1 |
-| SELECT + R | Full View on/off: the levels at 400x240, 1:1 (off at start, not saved yet) |
+| SELECT + L | picture size: 1.5x or 1:1 (saved) |
+| SELECT + R | Full View on/off: the levels at 400x240, 1:1 (saved) |
+| touch | the bottom screen's tabs and buttons |
 | START + SELECT + L + R | quit |
 
-## What the bottom screen shows (for testing)
+## The bottom screen
+
+Drawn by the GPU (citro2d) in the same frame as the top screen (`source/bottom_3ds.c`), redrawn
+only when what it shows changes. Three tabs, chosen by touch:
+
+- **LEVEL**: the passage and level being played, this attempt's jewel pieces, CD and Keyzer,
+  hearts and coins, and below what each level of the passage has given so far (the save's
+  collection). The game's values are read in `source/bottom_game_3ds.c`.
+- **OPTIONS**: Full View and the picture size, kept in `settings.cfg` in the data folder
+  (`source/settings_3ds.c`, one `key=value` a line).
+- **DEBUG**: the counters below, once a second, and the last log lines.
+
+While the FTP server receives or installs a build, a banner says so on every tab. Before the
+game starts (no ROM, a bad ROM) and on a crash, the text console has the bottom screen.
+
+### The DEBUG counters (for testing)
 
 - `frame` / `steps`: frames run, and steps of the game's main loop.
 - `fps`, `I/O traps/frame`: every access the game makes to a GBA register goes through the
