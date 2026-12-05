@@ -88,10 +88,17 @@ On a machine with devkitPro: `make -C platform/3ds` (see `platform/3ds/README.md
     `DISABLED` (local config; redo in a fresh clone).
   - Run `gh repo set-default tinaut1986/wl4-3ds` in a fresh clone; otherwise `gh` targets the
     fork parent.
-- Branches follow the other ports: `master` = stable (only `--no-ff` merges of a finished
-  release branch), `release/vX.Y.Z` = the current line, topic branches (`feat/`, `fix/`,
-  `perf/`, `chore/`, `docs/`) cut from the release branch and merged back with `--no-ff` once
-  the owner has checked them on the console. Never commit directly on `master`.
+- Branches (owner, 2026-12-05: "staging, release and main, as in the others", NSA's model):
+  - `staging`: the internal line, kept for good. Topic branches (`feat/`, `fix/`, `perf/`,
+    `chore/`, `docs/`) are cut from it and merged back with `--no-ff` when finished. Nothing on
+    it is published, not even as a beta. Never delete it.
+  - `release/vX.Y.Z`: what may be published (a tag on it is a beta). `staging` goes into it only
+    when the owner says so, after their console tests.
+  - `master`: stable, only `--no-ff` merges of a finished release branch. It is called `master`
+    (not `main`) because it is the fork's default branch; `origin/main` is an old upstream
+    branch, left alone.
+  - After a stable release, merge `master` back into `staging` (`--no-ff`) so the tag is in its
+    history. Never commit directly on `master` or `release/*`.
 - Versions: our own `vX.Y.Z` from `v0.1.0`. Minor = milestone, patch = fix round. Ask before a
   minor bump.
 - Taking upstream changes: `git fetch upstream` / `git fetch pc`, merge into a topic branch cut

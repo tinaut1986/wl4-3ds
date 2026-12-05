@@ -4,8 +4,9 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 ## Status
 
-- **Active release branch:** `release/v0.1.0`.
-- **Priority:** first console test of `feat/gpu-renderer` (boot, I/O trap, picture, sound) →
+- **Branches:** work goes to `staging` (internal, never published); `release/v0.1.0` takes it when
+  the owner says so; `master` = stable. See CLAUDE.md, "Git and GitHub".
+- **Priority:** first console test of `staging` (boot, I/O trap, picture, sound, FTP) →
   fix what it shows → P3.4 on the console → P3.5 → P3.2 → P5.2 → P6.
 - **Waiting for the owner:** the first console test: the CIA from the last green
   `Build 3DS` run of `feat/gpu-renderer` (Actions → the run → artifacts). What to look at:
@@ -13,10 +14,8 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 | Branch | Content | State |
 |---|---|---|
-| `release/v0.1.0` | P0 | working line |
-| `feat/3ds-skeleton` | P1, P2 (memory model, I/O trap, frame loop, CI) | built by CI; not run on a console yet |
-| `feat/gpu-renderer` | P3.1, P4.1, P5.1 on top of `feat/3ds-skeleton` (stacked: it needs the skeleton) | built by CI; waits for the owner's first test |
-| `feat/full-view` | P3.4 on top of `feat/gpu-renderer` | PC done and checked; 3DS hooked, built locally, not run on a console yet |
+| `release/v0.1.0` | P0 | publishable line; nothing published yet |
+| `staging` | P1, P2, P3.1, P4.1, P5.1 (`feat/3ds-skeleton`, `feat/gpu-renderer`), P3.4 (`feat/full-view`) merged 2026-12-05 | not run on a console yet |
 
 ## Decisions log
 
