@@ -22,6 +22,7 @@
 #include "os_3ds.h"
 #include "port/gba_io.h"
 #include "port/os.h"
+#include "port/x86_access.h"
 
 #define IO_GUEST_BASE 0x04000000u
 
@@ -397,4 +398,22 @@ unsigned int Os3dsRedirectLog(uint32_t (*out)[2], unsigned int max)
         out[i][1] = sRedirectLog[i][1];
     }
     return i;
+}
+
+// port/include/port/x86_access.h, for ARM: how many bytes the load or store at `code` moves.
+// port/src/gba_io.c asks it for the trapped instruction (the pc its callbacks received), to tell
+// which sound register bytes a store wrote.
+unsigned int PortX86AccessSize(const uint8_t *code)
+{
+    struct ArmAccessRegs regs;
+    struct ArmAccess a;
+    unsigned int i, size = 0;
+
+    memset(&regs, 0, sizeof(regs));
+    regs.r[15] = (uint32_t)(uintptr_t)code;
+    if (ArmAccessDecode(*(const uint32_t *)code, &regs, &a))
+        return 0;
+    for (i = 0; i < a.count; i++)
+        size += a.units[i].size;
+    return size;
 }
