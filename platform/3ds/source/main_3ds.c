@@ -255,6 +255,8 @@ static void ConsoleStatus(unsigned int frames, unsigned long traps, unsigned lon
     gfxFlushBuffers();
 }
 
+#define TRACE_FRAMES 1800u
+
 int main(void)
 {
     char romPath[256];
@@ -263,6 +265,7 @@ int main(void)
     unsigned long lastTraps = 0;
     int running = 1;
     int relaunch = 0;
+    FILE *trace;
 
     Os3dsInstallExceptionHandler();
     gfxInitDefault();
@@ -321,6 +324,16 @@ int main(void)
     }
 #endif
 
+    // iwram-trace.flag in the data folder: IWRAM after each of the first frames, to compare with
+    // the PC build's --dump (debug/iwram.bin: frame and step, then the 32 KiB, per frame).
+    trace = fopen(WL4_3DS_DATA_DIR "iwram-trace.flag", "r");
+    if (trace) {
+        fclose(trace);
+        mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+        trace = fopen(WL4_3DS_DATA_DIR "debug/iwram.bin", "wb");
+        Os3dsLog("Tracing IWRAM for %u frames", (unsigned)TRACE_FRAMES);
+    }
+
     started = last = osGetTime();
     while (running && aptMainLoop()) {
         u64 now;
@@ -350,6 +363,16 @@ int main(void)
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
+        }
+        if (trace) {
+            uint32_t header[2] = { PortFrameCount(), PortFrameSteps() };
+            fwrite(header, sizeof(header), 1, trace);
+            fwrite((const void *)WL4_3DS_IWRAM_HOST, 0x8000, 1, trace);
+            if (PortFrameCount() >= TRACE_FRAMES) {
+                fclose(trace);
+                trace = NULL;
+                Os3dsLog("IWRAM trace written");
+            }
         }
         Video3dsRenderFrame();
         Audio3dsFrame();
