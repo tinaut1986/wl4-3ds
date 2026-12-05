@@ -555,10 +555,7 @@ static void DrawOptions(const struct Shown *s)
     Panel(6, TOP, 308, 102, "DISPLAY");
     OptionRow(0, "FULL VIEW", "LEVELS AT 400X240  1:1", s->fullView ? "ON" : "OFF", s->fullView);
     OptionRow(1, "PICTURE SIZE", "OTHER SCREENS", s->pixelPerfect ? "1:1" : "1.5X", s->pixelPerfect);
-    Panel(6, TOP + 108, 308, 62, "SHORTCUTS");
-    UiText(14, TOP + 124, 1.0f, "SELECT+R   FULL VIEW", COL_TEXT);
-    UiText(14, TOP + 136, 1.0f, "SELECT+L   PICTURE SIZE", COL_TEXT);
-    UiText(14, TOP + 148, 1.0f, "START+SELECT+L+R   QUIT", COL_TEXT);
+    UiTextCentered(SCREEN_W / 2, TOP + 118, 1.0f, "TAP A BUTTON TO CHANGE IT", COL_DIM);
     UiTextCentered(SCREEN_W / 2, SCREEN_H - 14, 1.0f, "WARIO LAND 4 3DS " WL4_3DS_VERSION, COL_DIM);
 }
 
@@ -595,6 +592,9 @@ void Bottom3dsDraw(void)
     C2D_Prepare();
     C2D_TargetClear(sTarget, COL_BG);
     C2D_SceneBegin(sTarget);
+    // Painter's order: C2D_Prepare turns the depth test on, and the kit draws a button's frame
+    // deeper than the text on it, which then hid every button's label.
+    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
     DrawBar(&sShown);
     switch (sShown.tab) {
     case TAB_STATUS:
