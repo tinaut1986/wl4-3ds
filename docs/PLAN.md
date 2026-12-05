@@ -160,8 +160,12 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - [ ] **P6.1** Bottom screen: options, states, achievements; updater; RetroAchievements; debug
   tools (logs) as in MZM and Minish Cap. First part (2026-12-05, `feat/bottom-screen`): GPU-drawn
   tabs LEVEL (treasures, hearts, coins, the passage's collection), OPTIONS (Full View, picture
-  size, saved to `settings.cfg`), DEBUG (the old console's counters and the log). Next: the
-  passage map, save states, more options (colours, 3D), the updater.
+  size, saved to `settings.cfg`), DEBUG (the old console's counters and the log). Second part
+  (same day, owner: "a graphical, interactive screen like the other ports"): Metroid's UI kit
+  moved to citro2d (`ui_kit_3ds.c`); tabs STATUS (pixel hearts, heart gauge, coins, escape
+  timer, the jewel's quarters, CD, Keyzer, PAUSE button), MAP (passage buttons, each level's
+  collection), OPTIONS (toggle buttons), DEBUG (SCREENSHOT button). Waits for the owner's look
+  on the console. Next: save states, more options (colours, 3D), the updater.
 - [ ] **P6.2** In-game FTP server (owner, 2026-12-05), Minish Cap's: port 5000, the SD card,
   `SITE INSTALL` of a new build with a 10 s restart, `SITE KEYS/SHOT/STATE/PEEK/POKE`
   (`platform/3ds/README.md`, "FTP"). Built in (`FTP=1`) while in development; before the first
