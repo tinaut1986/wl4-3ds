@@ -276,7 +276,6 @@ static void TapDebug(int x, int y)
 void Bottom3dsInput(uint32_t down, uint32_t *held)
 {
     touchPosition touch;
-    unsigned i;
 
     if (!sActive)
         return;
@@ -288,10 +287,19 @@ void Bottom3dsInput(uint32_t down, uint32_t *held)
     if (!(down & KEY_TOUCH))
         return;
     hidTouchRead(&touch);
-    UiNoteTap(touch.px, touch.py);
+    Bottom3dsTap(touch.px, touch.py);
+}
+
+void Bottom3dsTap(int x, int y)
+{
+    unsigned i;
+
+    if (!sActive)
+        return;
+    UiNoteTap(x, y);
     for (i = 0; i < TAB_COUNT; i++) {
         Box tab = { TAB_X(i), TAB_Y, TAB_W, TAB_H };
-        if (Hit(tab, touch.px, touch.py)) {
+        if (Hit(tab, x, y)) {
             if (i == TAB_MAP && sShown.tab != TAB_MAP)
                 sMapFollow = true;
             sShown.tab = (uint8_t)i;
@@ -300,16 +308,16 @@ void Bottom3dsInput(uint32_t down, uint32_t *held)
     }
     switch (sShown.tab) {
     case TAB_STATUS:
-        TapStatus(touch.px, touch.py);
+        TapStatus(x, y);
         break;
     case TAB_MAP:
-        TapMap(touch.px, touch.py);
+        TapMap(x, y);
         break;
     case TAB_OPTIONS:
-        TapOptions(touch.px, touch.py);
+        TapOptions(x, y);
         break;
     default:
-        TapDebug(touch.px, touch.py);
+        TapDebug(x, y);
         break;
     }
 }

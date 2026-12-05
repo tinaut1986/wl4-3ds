@@ -174,11 +174,20 @@ static const uint8_t* GetGlyph(char c) {
     return NULL;
 }
 
+static const uint8_t* GetUtf8GlyphCode(const char** textPtr, int* codeOut);
+
 static const uint8_t* GetUtf8Glyph(const char** textPtr) {
+    int code;
+    return GetUtf8GlyphCode(textPtr, &code);
+}
+
+static const uint8_t* GetUtf8GlyphCode(const char** textPtr, int* codeOut) {
     const uint8_t* s = (const uint8_t*)*textPtr;
+    *codeOut = -1;
     if (!*s) return NULL;
     if (s[0] < 0x80) {
         (*textPtr)++;
+        *codeOut = s[0];
         return GetGlyph((char)s[0]);
     }
     /* 2-byte UTF-8 */
@@ -186,6 +195,7 @@ static const uint8_t* GetUtf8Glyph(const char** textPtr) {
         uint16_t code = (uint16_t)(((s[0] & 0x1F) << 6) | (s[1] & 0x3F));
         *textPtr += 2;
         if (code >= 0x00A0 && code <= 0x00FF) {
+            *codeOut = code;
             return GetGlyph((char)code);
         }
         return NULL;
@@ -204,33 +214,105 @@ static const uint8_t* GetUtf8Glyph(const char** textPtr) {
     return NULL;
 }
 
+/* The font as a texture: every glyph drawn once into a 256x64 atlas (8x8 cells, 32 a row, by
+ * character code), then one textured quad a character. Drawing each glyph's pixel runs as
+ * rectangles cost about ten quads a character, and a full DEBUG tab redrawn every frame (a tap
+ * flashing) took the game down to 40 fps on the Old 3DS clock. */
+#define ATLAS_W 256
+#define ATLAS_H 64
+static C3D_Tex sAtlasTex;
+static C2D_Image sAtlas;
+static Tex3DS_SubTexture sAtlasWhole = { ATLAS_W, ATLAS_H, 0.0f, 1.0f, 1.0f, 0.0f };
+static int sAtlasState; /* 0 not built, 1 ready, -1 failed (draw rectangles) */
+
+/* Offset of texel (x, y) (y from the top of the image) in a tiled PICA texture, in texels: 8x8
+ * tiles in Morton order, rows stored bottom up. */
+static unsigned TexelOffset(unsigned x, unsigned y) {
+    unsigned row = ATLAS_H - 1 - y;
+    unsigned tile = (row >> 3) * (ATLAS_W >> 3) + (x >> 3);
+    unsigned lx = x & 7, ly = row & 7;
+    unsigned morton = (lx & 1) | ((ly & 1) << 1) | ((lx & 2) << 1) | ((ly & 2) << 2) | ((lx & 4) << 2) | ((ly & 4) << 3);
+    return tile * 64 + morton;
+}
+
+static bool BuildAtlas(void) {
+    if (sAtlasState != 0) return sAtlasState > 0;
+    sAtlasState = -1;
+    if (!C3D_TexInit(&sAtlasTex, ATLAS_W, ATLAS_H, GPU_RGBA8)) return false;
+    uint32_t* texels = (uint32_t*)sAtlasTex.data;
+    memset(texels, 0, ATLAS_W * ATLAS_H * 4);
+    for (int code = 1; code < 256; ++code) {
+        const uint8_t* glyph = GetGlyph((char)code);
+        if (!glyph) continue;
+        unsigned cx = (unsigned)(code & 31) * 8, cy = (unsigned)(code >> 5) * 8;
+        for (unsigned row = 0; row < 7; ++row)
+            for (unsigned col = 0; col < 5; ++col)
+                if (glyph[row] & (1u << (4 - col)))
+                    texels[TexelOffset(cx + col, cy + row)] = 0xFFFFFFFFu;
+    }
+    C3D_TexFlush(&sAtlasTex);
+    C3D_TexSetFilter(&sAtlasTex, GPU_NEAREST, GPU_NEAREST);
+    sAtlas.tex = &sAtlasTex;
+    sAtlas.subtex = &sAtlasWhole;
+    sAtlasState = 1;
+    return true;
+}
+
+/* Rows of a glyph drawn as rectangles: the fallback. */
+static void GlyphRects(float x, float y, float scale, const uint8_t* glyph, uint32_t color, float clipY0, float clipY1) {
+    for (int row = 0; row < 7; ++row) {
+        float py = y + (float)row * scale;
+        if (py < clipY0 || py + scale > clipY1) continue;
+        uint8_t rowVal = glyph[row];
+        for (int col = 0; col < 5;) {
+            if ((rowVal & (1u << (4 - col))) == 0) {
+                ++col;
+                continue;
+            }
+            int end = col + 1;
+            while (end < 5 && (rowVal & (1u << (4 - end))) != 0) ++end;
+            Draw2D_Rect(x + (float)col * scale, py, 0.85f,
+                              (float)(end - col) * scale, scale, color);
+            col = end;
+        }
+    }
+}
+
+/* One glyph, its rows outside [clipY0, clipY1) left out as the rectangles did. */
+static void DrawGlyph(float x, float y, float scale, int code, const uint8_t* glyph, uint32_t color, float clipY0, float clipY1) {
+    if (code < 1 || code > 255 || !BuildAtlas()) {
+        GlyphRects(x, y, scale, glyph, color, clipY0, clipY1);
+        return;
+    }
+    int r0 = 0, r1 = 7;
+    while (r0 < 7 && (y + (float)r0 * scale < clipY0 || y + (float)(r0 + 1) * scale > clipY1)) ++r0;
+    while (r1 > r0 && (y + (float)(r1 - 1) * scale < clipY0 || y + (float)r1 * scale > clipY1)) --r1;
+    if (r0 >= r1) return;
+    unsigned cx = (unsigned)(code & 31) * 8, cy = (unsigned)(code >> 5) * 8;
+    Tex3DS_SubTexture sub = {
+        5, (u16)(r1 - r0),
+        (float)cx / ATLAS_W, 1.0f - (float)(cy + r0) / ATLAS_H,
+        (float)(cx + 5) / ATLAS_W, 1.0f - (float)(cy + r1) / ATLAS_H,
+    };
+    C2D_Image image = { &sAtlasTex, &sub };
+    C2D_ImageTint tint;
+    C2D_PlainImageTint(&tint, color, 1.0f);
+    C2D_DrawImageAt(image, x, y + (float)r0 * scale, 0.85f, &tint, scale, scale);
+}
+
 void UiTextClipped(float x, float y, float scale, const char* text, uint32_t color, float clipY0, float clipY1) {
     x = (float)(int)(x + (x >= 0.0f ? 0.5f : -0.5f));
     y = (float)(int)(y + (y >= 0.0f ? 0.5f : -0.5f));
     if (y + 7.0f * scale <= clipY0 || y >= clipY1) return;
     float charW = 6.0f * scale;
     while (*text) {
-        const uint8_t* glyph = GetUtf8Glyph(&text);
+        int code;
+        const uint8_t* glyph = GetUtf8GlyphCode(&text, &code);
         if (!glyph) {
             x += charW;
             continue;
         }
-        for (int row = 0; row < 7; ++row) {
-            float py = y + (float)row * scale;
-            if (py < clipY0 || py + scale > clipY1) continue;
-            uint8_t rowVal = glyph[row];
-            for (int col = 0; col < 5;) {
-                if ((rowVal & (1u << (4 - col))) == 0) {
-                    ++col;
-                    continue;
-                }
-                int end = col + 1;
-                while (end < 5 && (rowVal & (1u << (4 - end))) != 0) ++end;
-                Draw2D_Rect(x + (float)col * scale, py, 0.85f,
-                                  (float)(end - col) * scale, scale, color);
-                col = end;
-            }
-        }
+        DrawGlyph(x, y, scale, code, glyph, color, clipY0, clipY1);
         x += charW;
     }
 }
@@ -243,27 +325,13 @@ void UiTextMaxWClipped(float x, float y, float scale, const char* text, uint32_t
     float startX = x;
     while (*text) {
         if (x + charW > startX + maxW) break;
-        const uint8_t* glyph = GetUtf8Glyph(&text);
+        int code;
+        const uint8_t* glyph = GetUtf8GlyphCode(&text, &code);
         if (!glyph) {
             x += charW;
             continue;
         }
-        for (int row = 0; row < 7; ++row) {
-            float py = y + (float)row * scale;
-            if (py < clipY0 || py + scale > clipY1) continue;
-            uint8_t rowVal = glyph[row];
-            for (int col = 0; col < 5;) {
-                if ((rowVal & (1u << (4 - col))) == 0) {
-                    ++col;
-                    continue;
-                }
-                int end = col + 1;
-                while (end < 5 && (rowVal & (1u << (4 - end))) != 0) ++end;
-                Draw2D_Rect(x + (float)col * scale, py, 0.85f,
-                                  (float)(end - col) * scale, scale, color);
-                col = end;
-            }
-        }
+        DrawGlyph(x, y, scale, code, glyph, color, clipY0, clipY1);
         x += charW;
     }
 }

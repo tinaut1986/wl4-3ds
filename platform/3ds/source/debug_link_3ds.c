@@ -3,6 +3,8 @@
 
 #include "debug_link_3ds.h"
 
+#include "bottom_3ds.h"
+
 #include "ftp_server_3ds.h"
 #include "os_3ds.h"
 #include "port/frame.h"
@@ -34,6 +36,7 @@ typedef enum LinkOp {
     LINK_OP_NONE,
     LINK_OP_SHOT,
     LINK_OP_POKE,
+    LINK_OP_TOUCH,
 } LinkOp;
 
 /* One request at a time: the FTP server serves one client and one command. */
@@ -44,6 +47,7 @@ static volatile LinkOp sOp;
 static uintptr_t sPokeAddress;
 static uint8_t sPokeBytes[LINK_PEEK_MAX];
 static unsigned sPokeLength;
+static int sTouchX, sTouchY;
 static char sResult[LINK_RESULT_MAX];
 static volatile unsigned sFps, sGameMs, sVideoMs, sWaitMs, sAudioMs;
 // port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
@@ -226,6 +230,15 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         RunOnMainThread(LINK_OP_POKE, reply, cap);
         return true;
     }
+    if (!strcmp(verb, "TOUCH")) {
+        if (sscanf(args, "%d %d", &sTouchX, &sTouchY) != 2 || sTouchX < 0 || sTouchX > 319 || sTouchY < 0
+            || sTouchY > 239) {
+            snprintf(reply, cap, "501 TOUCH <x 0-319> <y 0-239>");
+            return true;
+        }
+        RunOnMainThread(LINK_OP_TOUCH, reply, cap);
+        return true;
+    }
     return false;
 }
 
@@ -242,6 +255,10 @@ static void RunRequest(LinkOp op)
     case LINK_OP_POKE:
         memcpy((void *)sPokeAddress, sPokeBytes, sPokeLength);
         snprintf(sResult, sizeof(sResult), "200 Wrote %u bytes.", sPokeLength);
+        break;
+    case LINK_OP_TOUCH:
+        Bottom3dsTap(sTouchX, sTouchY);
+        snprintf(sResult, sizeof(sResult), "200 Tapped %d,%d.", sTouchX, sTouchY);
         break;
     default:
         return;

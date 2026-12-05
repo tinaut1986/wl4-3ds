@@ -22,6 +22,8 @@ bool Bottom3dsActive(void);
 // Main thread, once a frame: taps on the tabs and buttons. Adds the keys a button presses for
 // the game (PAUSE holds START for a few frames) to *held.
 void Bottom3dsInput(uint32_t down, uint32_t *held);
+// A tap at (x, y), as the touch screen gives it (Bottom3dsInput, or SITE TOUCH).
+void Bottom3dsTap(int x, int y);
 // Main thread, once a second: the counters the DEBUG tab shows that main measures.
 void Bottom3dsSetRates(unsigned fps, unsigned long trapsPerFrame);
 // Main thread: a line of the log, for the DEBUG tab (Os3dsLog sends them here).
