@@ -12,6 +12,8 @@ void Os3dsInstallExceptionHandler(void);
 // I/O accesses trapped so far, and untranslated GBA addresses reached (each one a bug to fix
 // at its source: Os3dsRedirectLog gives the first few, as {pc, address}).
 unsigned long Os3dsTrapCount(void);
+// The traps the kernel delivered, and the trapping instructions patched to skip it (os_3ds.c).
+void Os3dsPatchStats(unsigned long *kernelTraps, unsigned long *patched, unsigned long *unpatched);
 unsigned long Os3dsRedirectCount(void);
 unsigned int Os3dsRedirectLog(uint32_t (*out)[2], unsigned int max);
 
