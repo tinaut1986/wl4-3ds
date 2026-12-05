@@ -19,6 +19,7 @@
 #include "os_3ds.h"
 #include "port/gba_io.h"
 #include "port/ppu.h"
+#include "port/profile.h"
 #include "port/view.h"
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
@@ -210,24 +211,38 @@ void Video3dsRenderFrame(void)
     // (build ahead); otherwise the GPU frame is claimed first (docs of port_ppu_gpu_3ds.h).
     ahead = PortPpuGpu3DS_BuildsAhead();
     ok = ahead || BeginTop();
-    ok = ok && PortPpuGpu3DS_Preflight(&view);
+    {
+        PORT_PROFILE_BEGIN(start);
+        ok = ok && PortPpuGpu3DS_Preflight(&view);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
+    }
     if (ahead)
         ok = BeginTop() && ok;
-    ok = ok && PortPpuGpu3DS_Commit(&view);
+    {
+        PORT_PROFILE_BEGIN(start);
+        ok = ok && PortPpuGpu3DS_Commit(&view);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
+    }
     if (!sFrameActive && !BeginTop()) {
         sStats.dropped++;
         return;
     }
     if (ok && PortPpuGpu3DS_DrawPrepared()) {
+        PORT_PROFILE_BEGIN(start);
         DrawTop((C3D_Tex *)PortPpuGpu3DS_OutputTexture(), &view, wide);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_DRAW, start);
         sStats.drawn++;
     } else {
         // Nothing the GPU can show for this frame: the screen keeps the last picture (no
         // software fallback, by design). The bottom screen counts these.
         sStats.failed++;
     }
-    Bottom3dsDraw();
-    C3D_FrameEnd(0);
+    {
+        PORT_PROFILE_BEGIN(start);
+        Bottom3dsDraw();
+        C3D_FrameEnd(0);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BOTTOM, start);
+    }
     sFrameActive = false;
 }
 

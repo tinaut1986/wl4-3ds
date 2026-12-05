@@ -1,4 +1,5 @@
 #include "port/audio.h"
+#include "port/profile.h"
 #include "port/host_address.h"
 
 #include <string.h>
@@ -416,11 +417,13 @@ static void Sample(void)
 
 void PortAudioRun(unsigned int cycles)
 {
+    PORT_PROFILE_BEGIN(start);
     s.clock += cycles;
     while (s.clock >= PORT_AUDIO_CYCLES_PER_SAMPLE) {
         s.clock -= PORT_AUDIO_CYCLES_PER_SAMPLE;
         Sample();
     }
+    PORT_PROFILE_END(PORT_PROFILE_APU, start);
 }
 
 size_t PortAudioTake(int16_t *frames, size_t maxFrames)

@@ -7,6 +7,7 @@
 #include "os_3ds.h"
 #include "port/frame.h"
 #include "port/host_address.h"
+#include "port/profile.h"
 #include "port/view.h"
 #include "screenshot_3ds.h"
 
@@ -45,6 +46,10 @@ static uint8_t sPokeBytes[LINK_PEEK_MAX];
 static unsigned sPokeLength;
 static char sResult[LINK_RESULT_MAX];
 static volatile unsigned sFps, sGameMs, sVideoMs, sWaitMs, sAudioMs;
+// port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
+static uint64_t sProfileTicks[PORT_PROFILE_COUNT];
+static volatile unsigned sProfileMs[PORT_PROFILE_COUNT];
+
 
 /* Injected buttons, written by the FTP thread, read by the main thread. */
 static volatile uint32_t sKeysMask;
@@ -175,9 +180,13 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
         const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
         snprintf(reply, cap,
-                 "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u",
+                 "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
+                 " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u",
                  PortFrameCount(), PortFrameSteps(), sFps, PortViewFullViewOption(), PortViewWidth(),
-                 PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs);
+                 PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs,
+                 sProfileMs[PORT_PROFILE_SOUND_MAIN], sProfileMs[PORT_PROFILE_APU], sProfileMs[PORT_PROFILE_HBLANK],
+                 sProfileMs[PORT_PROFILE_VIDEO_BUILD], sProfileMs[PORT_PROFILE_VIDEO_DRAW],
+                 sProfileMs[PORT_PROFILE_VIDEO_BOTTOM]);
         return true;
     }
     if (!strcmp(verb, "PEEK")) {
@@ -267,8 +276,24 @@ void DebugLink_SetFps(unsigned fps)
     sFps = fps;
 }
 
+uint64_t PortProfileTicks(void)
+{
+    return svcGetSystemTick();
+}
+
+void PortProfileAdd(enum PortProfileSlot slot, uint64_t ticks)
+{
+    sProfileTicks[slot] += ticks;
+}
+
 void DebugLink_SetTimes(unsigned gameMs, unsigned videoMs, unsigned waitMs, unsigned audioMs)
 {
+    unsigned int i;
+
+    for (i = 0; i < PORT_PROFILE_COUNT; i++) {
+        sProfileMs[i] = (unsigned)(sProfileTicks[i] / CPU_TICKS_PER_MSEC);
+        sProfileTicks[i] = 0;
+    }
     sWaitMs = waitMs;
     sGameMs = gameMs;
     sVideoMs = videoMs;

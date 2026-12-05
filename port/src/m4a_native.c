@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "port/gba_io.h"
+#include "port/profile.h"
 
 // The template in the ROM holds GBA addresses, which is what the jump table in GBA RAM holds.
 extern const u32 sMPlayJumpTableTemplate[36];
@@ -69,7 +70,16 @@ static void MixSample(s8 *out, s32 sample, u32 volume)
     *out = (s8)(*out + (((s32)volume * sample) >> 8));
 }
 
+static void SoundMainBody(void);
+
 void SoundMain(void)
+{
+    PORT_PROFILE_BEGIN(start);
+    SoundMainBody();
+    PORT_PROFILE_END(PORT_PROFILE_SOUND_MAIN, start);
+}
+
+static void SoundMainBody(void)
 {
     struct SoundInfo *soundInfo = GP(SOUND_INFO_PTR);
     struct SoundChannel *chan;

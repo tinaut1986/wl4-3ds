@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "port/audio.h"
+#include "port/profile.h"
 #include "port/frame.h"
 #include "port/gba_memory.h"
 #include "port/host_address.h"
@@ -140,8 +141,11 @@ unsigned int PortIoAdvance(void)
 
     if (!sInHBlank) {
         sInHBlank = 1;
-        if (sHBlankHandler != NULL)
+        if (sHBlankHandler != NULL) {
+            PORT_PROFILE_BEGIN(start);
             sHBlankHandler(sLine);
+            PORT_PROFILE_END(PORT_PROFILE_HBLANK, start);
+        }
         PortAudioRun(HBLANK_START_CYCLES);
         if (sLine < VISIBLE_LINES)
             DmaRunTimed(DMA_AT_HBLANK);
