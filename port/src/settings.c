@@ -61,7 +61,8 @@ int PortSettingsValid(const PortSettings *s, char *error, size_t size)
         || s->rumble < 0 || s->rumble > 1 || s->rumbleStrength < 0 || s->rumbleStrength > 100
         || s->vsync < 0 || s->vsync > 1
         || s->crtPreset < 0 || s->crtPreset > 2 || s->crtScanlines < 0 || s->crtScanlines > 50
-        || s->crtGlow < 0 || s->crtGlow > 30 || s->crtMask < 0 || s->crtMask > 1) {
+        || s->crtGlow < 0 || s->crtGlow > 30 || s->crtMask < 0 || s->crtMask > 1
+        || s->fullView < 0 || s->fullView > 1) {
         snprintf(error, size, "Display or stick settings are outside their supported range.");
         return -1;
     }
@@ -138,7 +139,7 @@ int PortSettingsLoad(PortSettings *s, char *error, size_t size)
     data[count] = 0;
     // Strict bounded integer tokens; reject truncation, extra data, unknown versions,
     // duplicate bindings and reserved keys as a whole. Never rewrite a bad file on load.
-    int values[1 + 11 + PORT_ACTIONS * 2];
+    int values[1 + 12 + PORT_ACTIONS * 2];
     size_t tokens = SDL_arraysize(values);
     char *cursor = data, *end;
     if (strncmp(cursor, "WL4_SETTINGS ", 13)) goto invalid;
@@ -150,8 +151,8 @@ int PortSettingsLoad(PortSettings *s, char *error, size_t size)
         if (end == cursor || value > INT_MAX || (*end && *end != ' ' && *end != '\r' && *end != '\n')) goto invalid;
         values[i] = (int)value; cursor = end;
         if (i == 0) {
-            if (values[0] < 1 || values[0] > 4) goto invalid;
-            if (values[0] < 4) tokens -= values[0] == 1 ? 7 : values[0] == 2 ? 6 : 2;
+            if (values[0] < 1 || values[0] > 5) goto invalid;
+            if (values[0] < 5) tokens -= values[0] == 1 ? 8 : values[0] == 2 ? 7 : values[0] == 3 ? 3 : 1;
         }
     }
     while (*cursor == ' ' || *cursor == '\r' || *cursor == '\n') ++cursor;
@@ -167,8 +168,9 @@ int PortSettingsLoad(PortSettings *s, char *error, size_t size)
         draft.crtPreset = values[6]; draft.crtScanlines = values[7];
         draft.crtGlow = values[8]; draft.crtMask = values[9];
     }
-    if (values[0] == 4) { draft.rumble = values[10]; draft.rumbleStrength = values[11]; }
-    int bindings = values[0] == 4 ? 12 : values[0] == 3 ? 10 : values[0] == 2 ? 6 : 5;
+    if (values[0] >= 4) { draft.rumble = values[10]; draft.rumbleStrength = values[11]; }
+    if (values[0] == 5) draft.fullView = values[12];
+    int bindings = values[0] == 5 ? 13 : values[0] == 4 ? 12 : values[0] == 3 ? 10 : values[0] == 2 ? 6 : 5;
     memcpy(draft.keys, values + bindings, sizeof(draft.keys));
     memcpy(draft.buttons, values + bindings + PORT_ACTIONS, sizeof(draft.buttons));
     if (PortSettingsValid(&draft, error, size)) goto invalid;
@@ -190,9 +192,9 @@ int PortSettingsSave(const PortSettings *s, char *error, size_t size)
 #ifdef _WIN32
     if (!Wide(path, wide, 4096)) goto failed;
 #endif
-    int used = snprintf(data, sizeof(data), "WL4_SETTINGS 4\n%d %d %d %d %d %d %d %d %d %d %d\n",
+    int used = snprintf(data, sizeof(data), "WL4_SETTINGS 5\n%d %d %d %d %d %d %d %d %d %d %d %d\n",
                         s->scale, s->fullscreen, s->analog, s->deadzone, s->vsync,
-                        s->crtPreset, s->crtScanlines, s->crtGlow, s->crtMask, s->rumble, s->rumbleStrength);
+                        s->crtPreset, s->crtScanlines, s->crtGlow, s->crtMask, s->rumble, s->rumbleStrength, s->fullView);
     for (int device = 0; device < 2; ++device)
         for (int i = 0; i < PORT_ACTIONS; ++i)
             used += snprintf(data + used, sizeof(data) - used, "%d%c", device ? s->buttons[i] : s->keys[i], i == PORT_ACTIONS - 1 ? '\n' : ' ');

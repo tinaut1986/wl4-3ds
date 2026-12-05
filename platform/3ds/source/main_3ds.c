@@ -26,6 +26,7 @@
 #include "port/ppu.h"
 #include "port/rom.h"
 #include "port/save.h"
+#include "port/view.h"
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
 #include "audio_3ds.h"
@@ -205,7 +206,7 @@ int main(void)
     Audio3dsInit();
     if (!Video3dsInit())
         Os3dsLog("No GPU renderer: the top screen stays black");
-    Os3dsLog("Running. START+SELECT+L+R quits; SELECT+L changes the picture size.");
+    Os3dsLog("Running. START+SELECT+L+R quits; SELECT+L changes the picture size, SELECT+R Full View.");
 
     started = last = osGetTime();
     while (running && aptMainLoop()) {
@@ -216,6 +217,10 @@ int main(void)
             break;
         if ((hidKeysHeld() & KEY_SELECT) && (hidKeysDown() & KEY_L))
             Video3dsSetStyle(Video3dsStyle() == VIDEO3DS_SCALED ? VIDEO3DS_PIXEL_PERFECT : VIDEO3DS_SCALED);
+        if ((hidKeysHeld() & KEY_SELECT) && (hidKeysDown() & KEY_R)) {
+            PortViewSetFullView(!PortViewFullViewOption());
+            Os3dsLog("Full View %s", PortViewFullViewOption() ? "on" : "off");
+        }
         PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys() & KEYS_ALL));
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());

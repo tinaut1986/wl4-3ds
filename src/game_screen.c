@@ -25,6 +25,9 @@
 
 #ifdef PORTABLE
 #include <string.h>
+#ifdef PORTABLE
+#include "port/view.h"
+#endif
 #endif
 
 u32 GameScreenSubroutine(void)
@@ -150,6 +153,9 @@ u32 GameScreenSubroutine(void)
         }
         UpdateWarioLifeHud();
         DrawGameplayHudOam();
+#ifdef PORTABLE
+        PortViewPlaceHud();
+#endif
         UpdateSecondarySprites();
         if (!gDisableWario) {
             GameScreenDrawWario();

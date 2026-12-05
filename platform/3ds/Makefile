@@ -57,7 +57,9 @@ SRCS_GAME := $(shell find $(ROOT)/src -type f -name '*.c' -not -path '$(ROOT)/sr
 	$(ROOT)/src/data/stage_end_pointers.c \
 	$(ROOT)/src/data/tile_fn_pointers.c \
 	$(ROOT)/port/src/m4a_native.c \
-	$(ROOT)/port/src/rumble_snapshot.c
+	$(ROOT)/port/src/rumble_snapshot.c \
+	$(ROOT)/port/src/view.c \
+	$(ROOT)/port/src/wide_room.c
 
 # The PC port's runtime that the 3DS shares.
 SRCS_RUNTIME := \
@@ -95,7 +97,9 @@ SYMBOLS_ASM := $(BUILD)/gba_symbols_3ds.s
 # Game code is built as ARM, not Thumb: the I/O trap decodes the faulting load or store
 # (source/arm_access.c), and only ARM encodings are handled.
 ARCH     := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -marm
-DEFINES  := -D__3DS__ -DPORTABLE -DWL4_3DS -DVERSION_US \
+# MODE1_GBA_*: the GPU renderer's capacity, the 400x240 of Full View (port/include/port/view.h);
+# each frame gives its own size.
+DEFINES  := -D__3DS__ -DPORTABLE -DWL4_3DS -DVERSION_US -DMODE1_GBA_WIDTH=400 -DMODE1_GBA_HEIGHT=240 \
             -DWL4_3DS_VERSION='"$(VERSION)"' -DWL4_3DS_CHANNEL='"$(CHANNEL)"'
 INCLUDES := -I$(ROOT)/include -I$(ROOT)/port/include -I$(ROOT)/port/third_party/minicoro \
             -I$(CURDIR)/source -I$(CURDIR)/source/gpu -I$(BUILD) -I$(CTRULIB)/include -I$(PORTLIBS)/include

@@ -17,6 +17,7 @@
 #include "port/rom.h"
 #include "port/save.h"
 #include "port/sdl_frontend.h"
+#include "port/view.h"
 
 extern int PortTileWrapTest(void);
 
@@ -24,7 +25,7 @@ static void Usage(void)
 {
     fprintf(stderr,
             "usage: wl4 [ROM] [--scale N] [--frames N [--dump FILE] [--shots FILE] [--wav FILE] [--from-step S]]\n"
-            "           [--input FILE] [--save FILE] [--mgba-colors] [--selftest] [--test-bios] [--test-io]\n"
+            "           [--input FILE] [--save FILE] [--full-view] [--mgba-colors] [--selftest] [--test-bios] [--test-io]\n"
             "           [--fault rom-write|unmapped|stack-overflow] [--asan-probe] [--test-save DIRECTORY]\n"
             "  ROM defaults to baserom_us.gba in the current directory.\n"
             "  With no --frames or tests, the game runs in a window, --scale times 240x160 (saved scale, or default 3).\n"
@@ -335,6 +336,8 @@ int main(int argc, char **argv)
             inputPath = argv[++i];
         else if (strcmp(argv[i], "--save") == 0 && i + 1 < argc)
             savePath = argv[++i];
+        else if (strcmp(argv[i], "--full-view") == 0)
+            PortViewSetFullView(1);
         else if (strcmp(argv[i], "--mgba-colors") == 0)
             colors = PORT_PPU_COLORS_MGBA;
         else if (strcmp(argv[i], "--scale") == 0 && i + 1 < argc) {

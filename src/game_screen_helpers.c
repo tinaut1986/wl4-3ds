@@ -10,6 +10,7 @@
 #include "score.h"
 #include "sound.h"
 #include "transparency.h"
+#include "view.h"
 #include "wario.h"
 
 #include "gba/m4a.h"
@@ -457,6 +458,9 @@ void LoadRoom(void)
     DrawRoomBackgroundLayer(0);
     DrawRoomBackgroundLayer(1);
     DrawRoomBackgroundLayer(2);
+#ifdef PORTABLE
+    PortWideRoomDrawn();
+#endif
     if (gUnk_300001B == 1) {
         if (gCurrentPassage == PASSAGE_GOLDEN) {
             LZ77UnCompVram(sGoldenBossRoomOverlayTiles, (void*)GBA_HW(0x06008000));
@@ -1750,6 +1754,13 @@ void DrawGameScreen(void)
 {
     UpdateBackgroundScrollRegisters();
     gScrollingUpdateFrameCounter++;
+#ifdef PORTABLE
+    // Full View: a 400x240 view needs more of the map than the game's streaming writes.
+    if (VIEW_WIDTH != 240) {
+        PortWideStreamRoom();
+        goto streamed;
+    }
+#endif
     if ((gScrollingUpdateFrameCounter & 1) != 0 || gCameraPositionState.xOffset < -28 ||
         gCameraPositionState.xOffset > 28) {
         PrepareHorizontalScrollingTileUploads(16);
@@ -1764,6 +1775,9 @@ void DrawGameScreen(void)
         PrepareVerticalScrollingTileUploads(-2);
         ApplyVerticalScrollingTileUploads();
     }
+#ifdef PORTABLE
+streamed:
+#endif
     if (gSubGameMode == 2) {
         UpdateWarioTileInteractions();
     }
