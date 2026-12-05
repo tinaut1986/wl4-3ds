@@ -1,6 +1,6 @@
 # Wario Land 4 PC port plan
 
-Status: decided 2026-10-17. M0, M1 and M2 are done on the `port` branch (see [Where we are](#where-we-are-2026-10-18)). Targets: Windows first, then Linux, then Android.
+Status: decided 2026-10-17. M0, M1 and M2 are done on the `port` branch (see [Where we are](#where-we-are-2026-10-21)). Targets: Windows first, then Linux, then Android.
 
 ## Summary
 
@@ -174,7 +174,142 @@ The invariant for every change to shared game code: a clean rebuild gives a ROM 
 
 Steps 1–3 change shared code under the byte-identical invariant and can merge back to `decomp-wtf`. Steps 4–10 are port-only. The renderer, mixer, input and save workstreams run alongside. Step 4's source changes are on `decomp-wtf` too (`4d7db63`). Step 7's are byte-identical as well, but they only serve the PC build, so they stay on `port`.
 
-### Where we are (2026-10-18)
+### Where we are (2026-10-21)
+
+Boss-door transition native hotfix (2026-10-22):
+Local fix commits: Windows port 97be0bc; Linux port bd88af0.
+A disposable copy of CM30's post-ending save reproduced SIGFPE in
+FixedInverse on the first boss-door frame. The native renderer drew mode
+41 before its scale was initialized; the GBA division helper returns 0
+for this zero divisor. A PORTABLE-only zero case now preserves that
+behavior. Windows, WSL2 Linux and extracted private AppImage boss-door
+runs completed 2700 frames; Linux ASan passed. Windows credits, BIOS,
+I/O and Toy Block Tower tests passed. Fresh Windows build/v7-83 matched
+the original ROM MD5 and all 202 objects. See
+docs/BOSS_DOOR_ZERO_SCALE_HOTFIX.md. The updated private AppImage awaits
+real Deck retesting; next, confirm boss entry and continue the ending.
+
+Golden Diva credits native-port hotfix (2026-10-22):
+Local fix commits: Windows port 8c07329; Linux port 509c45c.
+The VCount callback HBlank wait deadlocked in native IRQ emulation.
+Windows and Linux now advance that one native-only wait. Full credits
+from the verified issue-save copy completed at frame 15263 on both;
+Linux ASan and the extracted private AppImage candidate passed.
+Windows fresh build/v7-82 matched the ROM and all 202 objects; Linux
+build/v7-86 could not run because the protected agbcc symlink target is
+unavailable. Do not change tools/agbcc.
+Fix and tests: docs/CREDITS_ENDING_HOTFIX.md. AppImage candidate is
+private, unpublished and still needs real Deck ending playtest.
+Next: CM30/user retests actual Golden Diva-to-credits transition;
+then resume AppImage release readiness and final artifact review.
+
+Linux shortcut correction (2026-10-22): the Steam Deck Dolphin error was
+caused by the Desktop Entry parser treating the literal percent in
+`${0%/*}` as a field-code marker. Both play and diagnostic shortcuts
+now escape it as `%%`, pass `%k` separately, and invoke their sibling
+scripts through an explicit shell. GIO launched both shortcuts from a
+folder with spaces; play_gui.sh and native gameplay code were unchanged.
+Fresh build/v7-85 has ROM MD5 940b597bef3be3f4041021b47a2f4096
+and all 202 objects byte-identical to build/us/obj.
+Next: real Deck double-click acceptance, then save/load, CRT, fullscreen
+and rumble checks. No Linux push or release.
+
+Linux graphical launcher preview (2026-10-22): the Deck standalone B-button
+closure was confirmed as Desktop Layout mapping B to Escape; Gamepad Mode fixed
+it without changing game input code. A native SDL3 Linux front window now
+reuses the Windows purple/gold pixel style and the existing shared Settings
+editor. It validates/recalls the user's US ROM, edits bindings, scale,
+fullscreen startup, VSync, CRT and rumble, and starts the packaged game with
+package-local userdata. The Linux Settings window scales to fit Deck-height
+displays. The diagnostic launcher remains available with disposable saves.
+Prior local commits: a3c2a59 diagnostics, 7a3cabe Toy Block Tower fix,
+c239a3a Gamepad Mode documentation/package, and a45b30b native Linux
+launcher. Windows v0.3.1-beta is untouched.
+Normal and ASan headless BIOS/I/O/save/Toy Block Tower tests pass; input,
+rumble and software/OpenGL CRT tests pass. Extracted WSLg UI automation
+opened the launcher and ROM, saved Settings, launched gameplay, sent keyboard
+input, and returned to the launcher after Escape. Hardware Deck testing of
+the launcher and save/load/CRT/fullscreen/rumble remains pending; Steam
+Machine testing is deferred by the user. Fresh build/v7-84 matched the
+original ROM MD5 and all 202 objects byte for byte. The committed
+launcher-preview archive was extracted outside the worktree and passed native
+ELF/library and WSLg launcher/settings/game checks; the verified archive and
+SHA-256 are in the user's Windows Downloads folder. Next: obtain real Deck
+save/load, CRT, fullscreen and physical rumble feedback, then prepare a clean
+v0.1.0-beta candidate. No Linux release is published or pushed.
+
+Linux first playable build (2026-10-21), local and unpublished:
+linux-port starts at verified Windows v0.3.0-beta commit
+970cdd91580a4cbb7d0a80517df251b2aa0af5b0. Worktree:
+/home/benny/Decomp/warioland4-linux (locked against accidental pruning).
+Implementation commit: 7906092 (first native Linux x86-64 port).
+No tag, push or release. Windows port remains at Beta 3; its
+runtime sources, release binaries and existing local notes are preserved.
+See docs/LINUX_FIRST_BUILD.md in the Linux worktree for commands and evidence.
+Ubuntu 26.04.1 / WSL2 x86-64 now has Clang 21.1.8, CMake 4.2.3,
+Ninja 1.13.2 and SDL3 3.4.2. The approved apt installation used
+--no-install-recommends; no additional sanitizer package was installed.
+Native ELF: build/linux/wl4. Linux fixed mmap/mprotect, shared I/O aliases,
+SIGSEGV/SIGTRAP redirection, alternate signal stack and POSIX file operations
+are implemented. The ET_EXEC image starts at 0x40000000 to keep the randomized
+brk heap clear of GBA memory; 24 repeated startups pass. Shared game sources
+and generated symbols are unchanged. A shared coroutine-owner leak was fixed.
+Normal and Linux ASan BIOS/I/O/coroutine/save/input/event tests pass. The
+8500-frame Hall route matches retained Windows Beta 3 SRAM, late pictures and
+audio exactly; 40 captured late memory steps match with existing masks.
+ASan uses installed GCC libasan with Clang instrumentation. High fake stacks
+are disabled to preserve 32-bit DMA addresses; intentional open-bus unit
+probes are uninstrumented. Default shadow protection remains enabled, and
+the deliberate stack-buffer overflow is detected. No whole-game claim.
+Visible WSLg X11/OpenGL gameplay reaches Hall room 11: 8528 frames in
+142.782 seconds, 8507 main-loop steps, zero clock resets, zero audio drops,
+two audio refills total. PulseAudio monitor contains nonzero game audio.
+Keyboard A press/release and F11 fullscreen toggles pass. Software/OpenGL
+CRT checks pass. Earlier transient WSLg audio stalls remain documented;
+physical controller/rumble and real Linux desktop/Steam Deck tests are pending.
+Separate Windows normal/ASan builds (including launcher) and runtime/input/
+event tests pass. All automated game tests use explicit disposable save and
+settings paths. The supplied ROM is read-only and retains its supported MD5.
+GBA checks v7-72 through final v7-75: ROM-SAME, all 202 objects OBJ-SAME,
+MD5 940b597bef3be3f4041021b47a2f4096. These builds use the Windows worktree's
+unchanged GBA inputs (equal after newline normalization). Final checkpoint v7-76 outputs live in the Linux worktree: ROM-SAME and all
+202 objects OBJ-SAME; next fresh: v7-77. The legacy make-check checksum target
+uses hardcoded build/us; explicit baseline comparisons passed.
+Normal and ASan checks also pass new partial-write, failed-rename and UTF-8
+save tests. See build/evidence/checkpoint. Implementation commit 7906092 and
+handover commit 094f2c1 remain local; no push or publication.
+
+Private Steam Deck Desktop Mode test package (2026-10-21): packaging commit
+21d2c5f adds a reproducible SDL3 3.4.2 compatibility build, a portable Linux
+ELF bundle, launcher, settings helper, licenses, and exact Deck instructions.
+The package includes SDL3 but uses host glibc and the host ELF loader. Game
+and SDL3 require GLIBC 2.34 and 2.38 respectively. WSLg extracted-package
+checks passed 400+50 headless frames, save reload, all six CRT/VSync variants
+at about 59.7 Hz, and measured nonzero PulseAudio samples. Synthetic X11
+keyboard input reached GBA A after focus retries; WSLg focus makes this probe
+intermittent. A real Steam Deck has not yet been tested. Final fresh GBA check
+v7-77: ROM-SAME, all 202 objects OBJ-SAME, MD5
+940b597bef3be3f4041021b47a2f4096. No ROM, save, or extracted artwork
+is in the package. Next: user tests the private archive on a physical Deck,
+especially controls, audio, VSync/CRT, saves, and rumble; collect its SteamOS
+version and loader check. No Linux graphical launcher yet.
+
+The real Deck log used the earlier provisional archive that bundled Ubuntu
+glibc/loader, and showed no default audio device. The user's Deck also has no
+audio device in system settings. Start exit status and backtrace were absent.
+The revised private deckfix archive uses host glibc/loader, includes SDL3
+with dynamic PipeWire/PulseAudio/ALSA backends, and adds a graphical diagnostic
+launcher with disposable save/settings and actual game exit-code logging.
+WSL2 700-frame two-Start comparisons match across old and host-glibc builds;
+WSLg extracted gameplay survived 825 visible OpenGL frames with reported
+VSync and zero audio drops. Normal/ASan and input/rumble-event tests pass.
+Fresh GBA v7-78 is ROM-SAME, all 202 objects OBJ-SAME, MD5
+940b597bef3be3f4041021b47a2f4096. Next: retest this exact new package on
+a physical Deck, return its one diagnostic log, then investigate any
+Deck-specific Start fault. Deck diagnostic implementation commit ae62f34 is local; the latest
+handover documentation will be committed separately. Nothing is pushed or
+published.
+
 
 Windows v0.3.1-beta private review (2026-10-22), local and unpublished:
 Toy Block Tower fix 4b61e24 and user-acceptance documentation a032856 are committed.
