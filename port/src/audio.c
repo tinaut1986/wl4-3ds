@@ -1,5 +1,4 @@
 #include "port/audio.h"
-#include "port/profile.h"
 #include "port/host_address.h"
 
 #include <string.h>
@@ -273,7 +272,11 @@ void PortAudioSetFifoDma(int fifo, uint32_t source)
     s.fifo[fifo].dma = source;
 }
 
-static void RunTimers(int32_t cycles)
+// The registers cannot change during a PortAudioRun (the game writes them between runs), so
+// what they set is worked out once per run.
+static int32_t sTimerPeriod[2];  // 0: stopped, or counting the timer below
+
+static void SetUpTimers(void)
 {
     static const unsigned int kPrescale[4] = { 0, 6, 8, 10 };
     const uint8_t *io = PortIoHost();
@@ -282,12 +285,24 @@ static void RunTimers(int32_t cycles)
     for (n = 0; n < 2; n++) {
         unsigned int base = REG_TM0CNT_L + 4 * n;
         uint16_t reload = (uint16_t)(io[base] | io[base + 1] << 8), control = io[base + 2];
-        int32_t period = (int32_t)((0x10000u - reload) << kPrescale[control & 3]);
 
-        if (!(control & 0x80) || (control & 4)) {  // stopped, or counting the timer below
+        sTimerPeriod[n] = (!(control & 0x80) || (control & 4))
+                              ? 0
+                              : (int32_t)((0x10000u - reload) << kPrescale[control & 3]);
+        if (sTimerPeriod[n] == 0)
             s.timerRunning[n] = 0;
+    }
+}
+
+static void RunTimers(int32_t cycles)
+{
+    int n;
+
+    for (n = 0; n < 2; n++) {
+        int32_t period = sTimerPeriod[n];
+
+        if (period == 0)
             continue;
-        }
         if (!s.timerRunning[n]) {
             s.timerRunning[n] = 1;
             s.timerCount[n] = period;
@@ -426,13 +441,14 @@ static void Sample(void)
 
 void PortAudioRun(unsigned int cycles)
 {
-    PORT_PROFILE_BEGIN(start);
     s.clock += cycles;
+    if (s.clock < PORT_AUDIO_CYCLES_PER_SAMPLE)
+        return;
+    SetUpTimers();
     while (s.clock >= PORT_AUDIO_CYCLES_PER_SAMPLE) {
         s.clock -= PORT_AUDIO_CYCLES_PER_SAMPLE;
         Sample();
     }
-    PORT_PROFILE_END(PORT_PROFILE_APU, start);
 }
 
 size_t PortAudioTake(int16_t *frames, size_t maxFrames)

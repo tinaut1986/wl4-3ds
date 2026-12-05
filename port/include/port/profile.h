@@ -8,8 +8,8 @@
 
 enum PortProfileSlot {
     PORT_PROFILE_SOUND_MAIN,  // the m4a mixer (SoundMain)
-    PORT_PROFILE_APU,         // the sound hardware model (PortAudioRun)
-    PORT_PROFILE_HBLANK,      // the per-line handler (the 3DS records the PPU registers)
+    PORT_PROFILE_APU,         // the sound hardware model (unused: timing each of its ~460 runs a frame cost too much)
+    PORT_PROFILE_HBLANK,      // the per-line handler (unused, likewise)
     PORT_PROFILE_VIDEO_BUILD, // 3DS: the renderer's preflight and commit (the GPU commands)
     PORT_PROFILE_VIDEO_DRAW,  // 3DS: the top screen's quad
     PORT_PROFILE_VIDEO_BOTTOM,// 3DS: the bottom screen
