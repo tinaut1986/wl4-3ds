@@ -1,0 +1,250 @@
+// Wario Land 4 on the 3DS: start-up, the frame loop and the bottom-screen status.
+//
+// This is the P2 skeleton (docs/PLAN.md): it loads the player's ROM, runs the game on its
+// coroutine with the PC port's I/O, DMA and interrupt model, and shows on the bottom screen how
+// the run goes. The GPU renderer (P3) and audio (P4) come next.
+
+#include <3ds.h>
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <dirent.h>
+#include <strings.h>
+#include <sys/stat.h>
+
+#include "gba/gba_hw.h"
+#include "os_3ds.h"
+#include "port/audio.h"
+#include "port/frame.h"
+#include "port/gba_functions.h"
+#include "port/gba_io.h"
+#include "port/gba_memory.h"
+#include "port/host_address.h"
+#include "port/ppu.h"
+#include "port/rom.h"
+#include "port/save.h"
+#include "ppu_lines_3ds.h"
+
+#define REG_KEYINPUT 0x130
+#define KEYS_ALL 0x3FF
+
+static PrintConsole sConsole;
+static int sConsoleReady;
+static FILE *sLog;
+
+void Os3dsLog(const char *format, ...)
+{
+    va_list args;
+
+    if (sLog == NULL)
+        sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
+    if (sLog != NULL) {
+        va_start(args, format);
+        vfprintf(sLog, format, args);
+        va_end(args);
+        fputc('\n', sLog);
+        fflush(sLog);
+    }
+    if (sConsoleReady) {
+        va_start(args, format);
+        vprintf(format, args);
+        va_end(args);
+        putchar('\n');
+    }
+}
+
+void Os3dsCrashReport(const char *text)
+{
+    FILE *f = fopen(WL4_3DS_DATA_DIR "crash.txt", "w");
+
+    if (f != NULL) {
+        fputs(text, f);
+        fclose(f);
+    }
+    if (sConsoleReady) {
+        consoleSelect(&sConsole);
+        printf("\x1b[2J\x1b[0;0H%s\nSaved to crash.txt. Hold START+SELECT to quit.\n", text);
+        gfxFlushBuffers();
+        gfxSwapBuffers();
+        for (;;) {
+            hidScanInput();
+            if ((hidKeysHeld() & (KEY_START | KEY_SELECT)) == (KEY_START | KEY_SELECT))
+                break;
+            gspWaitForVBlank();
+        }
+    }
+    svcExitProcess();
+}
+
+// --- The game -----------------------------------------------------------------------------------
+
+void AgbMain(void);
+void irq_handler(void);
+
+// What crt0's _start does after setting up the stacks: it points the interrupt vector at
+// irq_handler in the ROM, calls AgbMain, and starts again if AgbMain returns.
+static void GameEntry(void)
+{
+    for (;;) {
+        *(volatile uint32_t *)PortHostAddress(0x03007FFCu) = PortNativeFunctionToGba(irq_handler) & ~1u;
+        AgbMain();
+    }
+}
+
+// GBA KEYINPUT has the same ten bits, in the same order, as the 3DS's A, B, SELECT, START,
+// D-pad, R and L. The Circle Pad doubles the D-pad; X and Y double A and B.
+static uint16_t ReadKeys(void)
+{
+    u32 held = hidKeysHeld();
+    uint16_t keys = (uint16_t)(held & KEYS_ALL);
+
+    if (held & KEY_CPAD_RIGHT)
+        keys |= KEY_DRIGHT;
+    if (held & KEY_CPAD_LEFT)
+        keys |= KEY_DLEFT;
+    if (held & KEY_CPAD_UP)
+        keys |= KEY_DUP;
+    if (held & KEY_CPAD_DOWN)
+        keys |= KEY_DDOWN;
+    if (held & KEY_X)
+        keys |= KEY_A;
+    if (held & KEY_Y)
+        keys |= KEY_B;
+    return keys;
+}
+
+// The ROM: rom.gba in the data folder, or else the first .gba file there.
+static int FindRom(char *path, size_t size)
+{
+    struct stat st;
+    struct dirent *entry;
+    DIR *dir;
+
+    snprintf(path, size, "%srom.gba", WL4_3DS_DATA_DIR);
+    if (stat(path, &st) == 0)
+        return 0;
+    dir = opendir(WL4_3DS_DATA_DIR);
+    if (dir == NULL)
+        return -1;
+    while ((entry = readdir(dir)) != NULL) {
+        size_t n = strlen(entry->d_name);
+        if (n > 4 && strcasecmp(entry->d_name + n - 4, ".gba") == 0) {
+            snprintf(path, size, "%s%s", WL4_3DS_DATA_DIR, entry->d_name);
+            closedir(dir);
+            return 0;
+        }
+    }
+    closedir(dir);
+    return -1;
+}
+
+static void WaitToQuit(void)
+{
+    printf("\nPress START to quit.\n");
+    while (aptMainLoop()) {
+        hidScanInput();
+        if (hidKeysDown() & KEY_START)
+            break;
+        gspWaitForVBlank();
+    }
+}
+
+int main(void)
+{
+    char romPath[256];
+    u64 started, last;
+    unsigned int lastFrames = 0;
+    unsigned long lastTraps = 0;
+    int running = 1;
+
+    Os3dsInstallExceptionHandler();
+    gfxInitDefault();
+    consoleInit(GFX_BOTTOM, &sConsole);
+    sConsoleReady = 1;
+    mkdir("sdmc:/3ds", 0777);
+    mkdir(WL4_3DS_DATA_DIR, 0777);
+
+    printf("Wario Land 4 3DS %s\n\n", WL4_3DS_VERSION);
+    if (FindRom(romPath, sizeof(romPath))) {
+        printf("No ROM found.\n\nPut your Wario Land 4 (USA/Europe)\nROM in\n  %s\nas rom.gba.\n", WL4_3DS_DATA_DIR);
+        WaitToQuit();
+        gfxExit();
+        return 0;
+    }
+    Os3dsLog("ROM: %s", romPath);
+    if (PortLoadRom(romPath)) {
+        printf("\nThat ROM cannot be used: it must be\nWario Land 4 (USA, Europe), MD5\n%s.\n", PORT_ROM_MD5);
+        WaitToQuit();
+        gfxExit();
+        return 0;
+    }
+    Os3dsLog("ROM loaded at 0x%08X, %u game functions", (unsigned)WL4_3DS_ROM_HOST, gGbaFunctionCount);
+
+    if (PortIoMap()) {
+        Os3dsLog("Cannot set up the I/O registers");
+        WaitToQuit();
+        gfxExit();
+        return 1;
+    }
+    PortPpuReset(PORT_PPU_COLORS_GBA);
+    if (PortSaveOpen(WL4_3DS_DATA_DIR "wl4.sav"))
+        Os3dsLog("The save file cannot be used; playing without saving");
+    if (PortFrameStart(GameEntry)) {
+        Os3dsLog("Cannot start the game");
+        WaitToQuit();
+        gfxExit();
+        return 1;
+    }
+    Os3dsLog("Running. START+SELECT+L+R quits.");
+
+    started = last = osGetTime();
+    while (running && aptMainLoop()) {
+        int16_t discard[2048];
+        u64 now;
+
+        hidScanInput();
+        if ((hidKeysHeld() & (KEY_START | KEY_SELECT | KEY_L | KEY_R)) == (KEY_START | KEY_SELECT | KEY_L | KEY_R))
+            break;
+        PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys() & KEYS_ALL));
+        if (!PortFrameRun()) {
+            Os3dsLog("The game stopped after %u frames", PortFrameCount());
+            break;
+        }
+        PortSaveFrame();
+        while (PortAudioTake(discard, sizeof(discard) / sizeof(discard[0]) / 2) != 0)
+            ;  // audio comes with P4
+
+        now = osGetTime();
+        if (now - last >= 1000) {
+            unsigned int frames = PortFrameCount() - lastFrames;
+            unsigned long traps = Os3dsTrapCount() - lastTraps;
+            uint32_t log[4][2];
+            unsigned int n = Os3dsRedirectLog(log, 4), i;
+            printf("\x1b[8;0H");
+            printf("frame %-8u steps %-8u     \n", PortFrameCount(), PortFrameSteps());
+            printf("fps %-4u  I/O traps/frame %-6lu    \n", frames, frames ? traps / frames : 0);
+            printf("untranslated accesses %-8lu     \n", Os3dsRedirectCount());
+            for (i = 0; i < n; i++)
+                printf(" pc exe+%06lX addr %08lX      \n", (unsigned long)(log[i][0] - 0x00100000u),
+                       (unsigned long)log[i][1]);
+            printf("DISPCNT line 0: %04X    \n",
+                   (unsigned)(PpuLines3dsIo()[0][0] | PpuLines3dsIo()[0][1] << 8));
+            printf("uptime %llus\n", (unsigned long long)((now - started) / 1000));
+            lastFrames = PortFrameCount();
+            lastTraps = Os3dsTrapCount();
+            last = now;
+        }
+        gfxFlushBuffers();
+        gfxSwapBuffers();
+        gspWaitForVBlank();
+    }
+
+    if (PortSaveClose())
+        Os3dsLog("The last save could not be written");
+    if (sLog != NULL)
+        fclose(sLog);
+    gfxExit();
+    return 0;
+}

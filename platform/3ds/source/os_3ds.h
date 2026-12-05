@@ -1,0 +1,27 @@
+#ifndef WL4_3DS_OS_3DS_H
+#define WL4_3DS_OS_3DS_H
+
+#include <stdint.h>
+
+// The 3DS side of port/include/port/os.h (os_3ds.c) and the app's log (main_3ds.c).
+
+// Sets the exception handler that runs the trapped I/O accesses and reports crashes. Call it
+// first thing in main, on the thread that runs the game.
+void Os3dsInstallExceptionHandler(void);
+
+// I/O accesses trapped so far, and untranslated GBA addresses reached (each one a bug to fix
+// at its source: Os3dsRedirectLog gives the first few, as {pc, address}).
+unsigned long Os3dsTrapCount(void);
+unsigned long Os3dsRedirectCount(void);
+unsigned int Os3dsRedirectLog(uint32_t (*out)[2], unsigned int max);
+
+// The app's data folder, with a trailing slash.
+#define WL4_3DS_DATA_DIR "sdmc:/3ds/Wario Land 4 3DS/"
+
+// Appends a line to the log file in the data folder and prints it on the bottom screen.
+void Os3dsLog(const char *format, ...) __attribute__((format(printf, 1, 2)));
+
+// Writes crash.txt in the data folder and shows the text. Safe in the exception handler.
+void Os3dsCrashReport(const char *text);
+
+#endif  // WL4_3DS_OS_3DS_H

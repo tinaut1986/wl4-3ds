@@ -1,0 +1,139 @@
+BasicInfo:
+  Title: "Wario Land 4 3DS"
+  ProductCode: "CTR-P-WL43"
+  Logo: Homebrew
+
+RomFs:
+  RootPath: $(APP_ROMFS)
+
+TitleInfo:
+  Category: Application
+  UniqueId: 0x0A774
+
+Option:
+  UseOnSD: true
+  FreeProductCode: true
+  MediaFootPadding: false
+  EnableCrypt: false
+  EnableCompress: true
+
+AccessControlInfo:
+  CoreVersion: 2
+  DescVersion: 2
+  ReleaseKernelMajor: "02"
+  ReleaseKernelMinor: "33"
+  UseExtSaveData: false
+  FileSystemAccess:
+    - CategoryFileSystemTool
+    - DirectSdmc
+    - DirectSdmcWrite
+  MemoryType: Application
+  SystemMode: 64MB
+  IdealProcessor: 0
+  AffinityMask: 3
+  Priority: 16
+  # Bit 7: multi-core mode; & 0x7F = 30, the most of core 1 APT_SetAppCpuTimeLimit may ask (Luma's
+  # PM refuses more with 0xD8E05BF4). 0xD0 (80) was tried on 2026-10-16 and starved the system
+  # services on core 1 on the 2DS: audio underruns, the game's FTP at 3 KB/s (platform_3ds_minimal.c).
+  MaxCpu: 0x9E
+  HandleTableSize: 0x200
+  DisableDebug: false
+  EnableForceDebug: false
+  CanWriteSharedPage: true
+  CanUsePrivilegedPriority: false
+  CanUseNonAlphabetAndNumber: true
+  PermitMainFunctionArgument: true
+  CanShareDeviceMemory: true
+  RunnableOnSleep: false
+  SpecialMemoryArrange: true
+  SystemModeExt: Legacy
+  CpuSpeed: 804MHz
+  EnableL2Cache: true
+  CanAccessCore2: true
+  IORegisterMapping:
+    - 1ff00000-1ff7ffff
+  MemoryMapping:
+    - 1f000000-1f5fffff:r
+  SystemCallAccess:
+    ControlMemory: 1
+    QueryMemory: 2
+    ExitProcess: 3
+    CreateThread: 8
+    ExitThread: 9
+    SleepThread: 10
+    GetThreadPriority: 11
+    SetThreadPriority: 12
+    CreateMutex: 19
+    ReleaseMutex: 20
+    CreateSemaphore: 21
+    ReleaseSemaphore: 22
+    CreateEvent: 23
+    SignalEvent: 24
+    ClearEvent: 25
+    CreateTimer: 26
+    SetTimer: 27
+    CancelTimer: 28
+    ClearTimer: 29
+    CreateMemoryBlock: 30
+    MapMemoryBlock: 31
+    UnmapMemoryBlock: 32
+    CreateAddressArbiter: 33
+    ArbitrateAddress: 34
+    CloseHandle: 35
+    WaitSynchronization1: 36
+    WaitSynchronizationN: 37
+    DuplicateHandle: 39
+    GetSystemTick: 40
+    GetHandleInfo: 41
+    GetSystemInfo: 42
+    GetProcessInfo: 43
+    GetThreadInfo: 44
+    ConnectToPort: 45
+    SendSyncRequest1: 46
+    SendSyncRequest2: 47
+    SendSyncRequest3: 48
+    SendSyncRequest4: 49
+    SendSyncRequest: 50
+    GetResourceLimit: 56
+    GetResourceLimitLimitValues: 57
+    GetResourceLimitCurrentValues: 58
+    Break: 60
+    OutputDebugString: 61
+  # ac:u, http:C, soc:U and ssl:C are what let RetroAchievements reach the
+  # network. Unlike the .3dsx under the Homebrew Launcher, which inherits
+  # broad permissions, an installed title only gets the services listed here:
+  # without them httpcInit fails on the first request and the achievements UI
+  # simply reports "offline" on a perfectly good connection. Do not drop them.
+  ServiceAccessControl:
+    - APT:U
+    - ac:u
+    - am:net
+    - cfg:u
+    - dsp::DSP
+    - fs:USER
+    - gsp::Gpu
+    - hid:USER
+    - http:C
+    - ptm:u
+    - soc:U
+    - ssl:C
+
+SystemControlInfo:
+  SaveDataSize: 0KB
+  # Only a fallback: the Makefile passes the port's version (vX.Y.Z) to makerom
+  # as -major/-minor/-micro, which wins over this. A reinstall with the same
+  # title version can leave the HOME Menu serving its cached icon and banner
+  # for this title ID; each release has a new title version, which marks the
+  # entry stale.
+  RemasterVersion: 2
+  StackSize: 0x40000
+  Dependency:
+    ac: 0x0004013000002402
+    cfg: 0x0004013000001702
+    dsp: 0x0004013000001a02
+    gsp: 0x0004013000001c02
+    hid: 0x0004013000001d02
+    http: 0x0004013000002902
+    ptm: 0x0004013000002202
+    socket: 0x0004013000002e02
+    ssl: 0x0004013000002f02
