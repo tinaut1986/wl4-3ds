@@ -2,7 +2,8 @@
 //
 // This is the P2 skeleton (docs/PLAN.md): it loads the player's ROM, runs the game on its
 // coroutine with the PC port's I/O, DMA and interrupt model, and shows on the bottom screen how
-// the run goes. The GPU renderer (P3) and audio (P4) come next.
+// the run goes; the top screen is drawn by the GPU renderer (video_3ds.c), the sound goes to
+// NDSP (audio_3ds.c).
 
 #include <3ds.h>
 
@@ -27,6 +28,7 @@
 #include "port/save.h"
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
+#include "audio_3ds.h"
 
 #define REG_KEYINPUT 0x130
 #define KEYS_ALL 0x3FF
@@ -148,6 +150,8 @@ static void WaitToQuit(void)
         hidScanInput();
         if (hidKeysDown() & KEY_START)
             break;
+        gfxFlushBuffers();
+        gfxSwapBuffers();
         gspWaitForVBlank();
     }
 }
@@ -198,13 +202,13 @@ int main(void)
         gfxExit();
         return 1;
     }
+    Audio3dsInit();
     if (!Video3dsInit())
         Os3dsLog("No GPU renderer: the top screen stays black");
     Os3dsLog("Running. START+SELECT+L+R quits; SELECT+L changes the picture size.");
 
     started = last = osGetTime();
     while (running && aptMainLoop()) {
-        int16_t discard[2048];
         u64 now;
 
         hidScanInput();
@@ -218,9 +222,8 @@ int main(void)
             break;
         }
         Video3dsRenderFrame();
+        Audio3dsFrame();
         PortSaveFrame();
-        while (PortAudioTake(discard, sizeof(discard) / sizeof(discard[0]) / 2) != 0)
-            ;  // audio comes with P4
 
         now = osGetTime();
         if (now - last >= 1000) {
@@ -243,8 +246,11 @@ int main(void)
                 printf("DISPCNT %04X%s          \n", (unsigned)lines.dispcnt[0], lines.uniform ? "" : " (per line)");
                 printf("GPU drawn %lu failed %lu busy %lu  \n", video.drawn, video.failed, video.dropped);
                 printf("unsupported %lu                \n", video.buildUnsupported);
+                printf("sound %s, late frames %lu      \n", Audio3dsActive() ? "on" : "OFF", Audio3dsDropped());
             }
             printf("uptime %llus\n", (unsigned long long)((now - started) / 1000));
+            // The console writes the bottom framebuffer through the CPU cache.
+            gfxFlushBuffers();
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
             last = now;
@@ -255,6 +261,7 @@ int main(void)
         Os3dsLog("The last save could not be written");
     if (sLog != NULL)
         fclose(sLog);
+    Audio3dsExit();
     Video3dsExit();
     gfxExit();
     return 0;
