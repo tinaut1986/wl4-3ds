@@ -33,6 +33,8 @@ void Os3dsCrashReport(const char *text);
 
 // After a crash, the crash screen calls restart every 0.1 s; it exits the process to start the
 // game again when the FTP server asks for it (SITE RESTART), else returns false.
+// How often the faulting instruction was at the kernel's pc, 8 and 4 bytes before it.
+void Os3dsFaultBack(unsigned long out[3]);
 void Os3dsSetCrashRestart(bool (*restart)(void));
 
 #endif  // WL4_3DS_OS_3DS_H

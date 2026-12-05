@@ -181,16 +181,18 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         return true;
     }
     if (!strcmp(verb, "STATE")) {
+        unsigned long back[3];
+        Os3dsFaultBack(back);
         const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
         const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
         snprintf(reply, cap,
                  "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
-                 " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u",
+                 " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u | fault pc+0 %lu -8 %lu -4 %lu",
                  PortFrameCount(), PortFrameSteps(), sFps, PortViewFullViewOption(), PortViewWidth(),
                  PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs,
                  sProfileMs[PORT_PROFILE_SOUND_MAIN], sProfileMs[PORT_PROFILE_APU], sProfileMs[PORT_PROFILE_HBLANK],
                  sProfileMs[PORT_PROFILE_VIDEO_BUILD], sProfileMs[PORT_PROFILE_VIDEO_DRAW],
-                 sProfileMs[PORT_PROFILE_VIDEO_BOTTOM]);
+                 sProfileMs[PORT_PROFILE_VIDEO_BOTTOM], back[0], back[1], back[2]);
         return true;
     }
     if (!strcmp(verb, "PEEK")) {

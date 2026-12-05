@@ -212,28 +212,37 @@ static void Patch(uint32_t site);
 static uint32_t Instruction(uint32_t pc);
 
 // Which instruction faulted: the kernel's saved pc points at it or 8 bytes past it, depending on
-// the path the exception took. The one whose decoded access hits the faulting address is it.
+// the path the exception took. The one whose decoded access hits the faulting address is it:
+// first one that reaches that very address, then one that reaches its page. (Page first took
+// the wrong one of two stores in a row to the registers, and skipped what was between them.)
+static unsigned long sFaultBack[3];  // how often each of kBack was the answer
+
 static int FindFaulting(CpuRegisters *regs, uint32_t far, uint32_t *pcOut, struct ArmAccess *a)
 {
     static const uint32_t kBack[] = { 0, 8, 4 };
-    unsigned int k, i;
+    unsigned int pass, k, i;
 
     if (regs->cpsr & 0x20)
         return -1;  // Thumb: game code is built as ARM
-    for (k = 0; k < sizeof(kBack) / sizeof(kBack[0]); k++) {
-        uint32_t pc = regs->pc - kBack[k];
-        struct ArmAccessRegs r;
-        memcpy(r.r, regs->r, sizeof(regs->r));
-        r.r[13] = regs->sp;
-        r.r[14] = regs->lr;
-        r.r[15] = pc;
-        if (ArmAccessDecode(Instruction(pc), &r, a))
-            continue;
-        for (i = 0; i < a->count; i++)
-            if ((far & ~0xFFFu) == (a->units[i].address & ~0xFFFu)) {
-                *pcOut = pc;
-                return 0;
+    for (pass = 0; pass < 2; pass++) {
+        for (k = 0; k < sizeof(kBack) / sizeof(kBack[0]); k++) {
+            uint32_t pc = regs->pc - kBack[k];
+            struct ArmAccessRegs r;
+            memcpy(r.r, regs->r, sizeof(regs->r));
+            r.r[13] = regs->sp;
+            r.r[14] = regs->lr;
+            r.r[15] = pc;
+            if (ArmAccessDecode(Instruction(pc), &r, a))
+                continue;
+            for (i = 0; i < a->count; i++) {
+                uint32_t address = a->units[i].address;
+                if (pass == 0 ? far - address < a->units[i].size : (far & ~0xFFFu) == (address & ~0xFFFu)) {
+                    *pcOut = pc;
+                    sFaultBack[k]++;
+                    return 0;
+                }
             }
+        }
     }
     return -1;
 }
@@ -483,6 +492,13 @@ void Os3dsPatchedAccess(CpuRegisters *regs)
         Unpatch(s);
 }
 
+void Os3dsFaultBack(unsigned long out[3])
+{
+    out[0] = sFaultBack[0];
+    out[1] = sFaultBack[1];
+    out[2] = sFaultBack[2];
+}
+
 void Os3dsPatchStats(unsigned long *kernelTraps, unsigned long *patched, unsigned long *unpatched)
 {
     *kernelTraps = sKernelTraps;
@@ -562,6 +578,8 @@ static void Fatal(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
         n += snprintf(text + n, sizeof(text) - n, "r%-2d %08lX%s", i, (unsigned long)regs->r[i], i % 4 == 3 ? "\n" : "  ");
     n += snprintf(text + n, sizeof(text) - n, "\nI/O accesses %lu (kernel traps %lu, sites patched %lu), untranslated accesses %lu\n",
                   sTraps, sKernelTraps, sPatched, sRedirects);
+    n += snprintf(text + n, sizeof(text) - n, "faulting pc at the kernel's pc %lu, -8 %lu, -4 %lu\n", sFaultBack[0],
+                  sFaultBack[1], sFaultBack[2]);
     // Where the game was, and the code addresses on the game's stack (most recent first): enough
     // to tell which caller handed over a bad pointer.
     if (n < (int)sizeof(text))
