@@ -6,7 +6,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 - **Active release branch:** `release/v0.1.0`.
 - **Priority:** first console test of `feat/gpu-renderer` (boot, I/O trap, picture, sound) →
-  fix what it shows → P3.2 → P5.2 → P6.
+  fix what it shows → P3.4 on the console → P3.5 → P3.2 → P5.2 → P6.
 - **Waiting for the owner:** the first console test: the CIA from the last green
   `Build 3DS` run of `feat/gpu-renderer` (Actions → the run → artifacts). What to look at:
   `platform/3ds/README.md`, "What the bottom screen shows". Also: decide D6 (GPL).
@@ -16,6 +16,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `release/v0.1.0` | P0 | working line |
 | `feat/3ds-skeleton` | P1, P2 (memory model, I/O trap, frame loop, CI) | built by CI; not run on a console yet |
 | `feat/gpu-renderer` | P3.1, P4.1, P5.1 on top of `feat/3ds-skeleton` (stacked: it needs the skeleton) | built by CI; waits for the owner's first test |
+| `feat/full-view` | P3.4 on top of `feat/gpu-renderer` | PC done and checked; 3DS hooked, built locally, not run on a console yet |
 
 ## Decisions log
 
@@ -72,6 +73,24 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   the first public release, whatever the renderer's license.
 - **D7 (2026-12-05) No 3DSX.** The game's data symbols are absolute (ROM at `0x08000000`, RAM in
   the block), which the 3DSX's relocations cannot express. CIA only, as Minish Cap.
+- **D8 (2026-12-05) Full View.** The canvas is 400x240 for the whole run when the option is on;
+  only `GM_GAME_SCREEN` uses it (`SceneIsWide`), other screens are drawn 240x160 in its centre.
+  - Level maps are 512x256, enough for 400x240; `port/src/wide_room.c` streams the extra columns
+    and rows of the three map layers. BG3 already wraps at 512x256.
+  - The camera is clamped after the game's own update to the room's `gRoomCameraBounds` (the
+    border tiles hold markers). Rooms smaller than the view are drawn whole, centred.
+  - The paging camera (room header byte 24 == 1, sub-mode 5 moving 32 q a frame to a target)
+    needs its target computed for the taller view (`PortWideSpecialCameraY`); clamping after
+    the game made it never reach the target and froze the game in sub-mode 5.
+  - Sprite spawn and visibility ranges follow the view (`VIEW_*` macros, GBA literals on agbcc).
+  - OAM Y has 8 bits, so the game notes each entry's full Y (`VIEW_NOTE_OAM_Y`); the renderer
+    uses it to tell a sprite below the GBA screen from one above it.
+  - The HUD entries in the right/bottom half move with the view's right/bottom edge.
+  - Windows that end at the GBA screen's edge end at the view's edge (PC PPU and the GPU model's
+    `windowsToViewEdges`): the game's WIN1 covers 240x160 and outside it shows only blending.
+  - HBlank effects are stretched per line (each GBA line covers 1.5 view lines): approximate,
+    accepted.
+  - Checked: narrow runs byte-identical on PC, agbcc asm of all 186 files identical.
 - **Note on "no software fallback".** Minish Cap itself still draws a frame in software when its
   GPU path cannot build it (atlas full, an unsupported case). Here such a frame keeps the last
   picture and is counted (`failed` on the bottom screen); each one is a renderer bug to fix.
@@ -116,7 +135,16 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - [ ] **P3.2** Blending, brightness, windows, mosaic, affine: checked scene by scene (title,
   passage select, a level with water, a boss with rotation).
 - [ ] **P3.3** Display options as in the other ports: Original / Scaled / Pixel Perfect, GBA
-  colour, wide view where the game has the map for it.
+  colour. (The wide view is P3.4.)
+- [ ] **P3.4** Full View (owner, 2026-12-05): the levels at 400x240, 1:1, as Minish Cap's; an
+  option, off by default (PC: `--full-view` and Settings; 3DS: SELECT+R). PC done (D8). Accept:
+  on the console, big rooms fill the top screen with the HUD at its edges, small rooms centred,
+  the paging camera and the vortex work, no marker tiles at room edges; off = as before.
+  To do: keep the setting on the 3DS (with the other settings, when there are any).
+- [ ] **P3.5** Stereoscopic 3D by layers (owner, 2026-12-05), as MZM and Mania: each BG layer and
+  the sprites at their own depth with the 3D slider. The renderer already has the pieces from
+  Minish Cap (`objDepth`, `bgDepthQ`, the right-eye texture, `stereo_3ds.h`); works with or
+  without Full View.
 
 ### P4 Audio
 

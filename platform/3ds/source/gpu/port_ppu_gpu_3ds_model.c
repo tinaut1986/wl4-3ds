@@ -673,11 +673,13 @@ static float obj_order_depth(const PpuGpu3DSObj* obj) {
     return -(float)(4u * MODE1_GBA_OAM_COUNT - order) * (1.0f / (4.0f * MODE1_GBA_OAM_COUNT + 1.0f));
 }
 
-static bool window_vertical_active(uint16_t dispcnt, uint16_t enable,
+static bool window_vertical_active(const PpuGpu3DSFrameView* frame, uint16_t dispcnt, uint16_t enable,
                                    uint16_t vertical, unsigned line) {
     unsigned top = vertical >> 8u;
     unsigned bottom = vertical & 0xffu;
     if ((dispcnt & enable) == 0) return false;
+    /* windowsToViewEdges: a window down to the GBA screen's bottom reaches the view's. */
+    if (frame->windowsToViewEdges && bottom >= MODE1_GBA_NATIVE_HEIGHT && top <= bottom) bottom = frame->height;
     if (bottom > MODE1_GBA_HEIGHT) bottom = MODE1_GBA_HEIGHT;
     return top > bottom ? line >= top || line < bottom
                         : line >= top && line < bottom;
@@ -687,13 +689,13 @@ static bool window_vertical_active(uint16_t dispcnt, uint16_t enable,
 static bool win0_vertical_active(const PpuGpu3DSFrameView* frame, const uint8_t* io,
                                  uint16_t dispcnt, unsigned line) {
     if (frame->win0Lines != NULL) return (dispcnt & MODE1_DISP_WIN0_ON) != 0;
-    return window_vertical_active(dispcnt, MODE1_DISP_WIN0_ON, read16(io, MODE1_IO_WIN0V), line);
+    return window_vertical_active(frame, dispcnt, MODE1_DISP_WIN0_ON, read16(io, MODE1_IO_WIN0V), line);
 }
 
 static unsigned window_state(const PpuGpu3DSFrameView* frame, const uint8_t* io, uint16_t dispcnt,
                              unsigned line) {
     return (win0_vertical_active(frame, io, dispcnt, line) ? 1u : 0u) |
-           (window_vertical_active(dispcnt, MODE1_DISP_WIN1_ON,
+           (window_vertical_active(frame, dispcnt, MODE1_DISP_WIN1_ON,
                                    read16(io, MODE1_IO_WIN1V), line)
                     ? 2u
                     : 0u);
@@ -738,9 +740,11 @@ static bool frame_features_supported(const PpuGpu3DSFrameView* frame,
     return true;
 }
 
-static bool in_horizontal_window(unsigned x, unsigned left, unsigned right,
+static bool in_horizontal_window(const PpuGpu3DSFrameView* frame, unsigned x, unsigned left, unsigned right,
                                  unsigned width) {
     if (left == right) return false;
+    /* windowsToViewEdges: a window out to the GBA screen's right edge reaches the view's. */
+    if (frame->windowsToViewEdges && right >= MODE1_GBA_BG_CLIP_X && left <= right) right = width;
     if (right > width) right = width;
     return left > right ? x >= left || x < right : x >= left && x < right;
 }
@@ -758,7 +762,7 @@ static size_t build_regions(const PpuGpu3DSFrameView* frame,
     const uint16_t dispcnt = frame->dispcntPerLine[band->firstLine];
     const bool win0Active = win0_vertical_active(frame, io, dispcnt, band->firstLine);
     const bool win1Active = window_vertical_active(
-            dispcnt, MODE1_DISP_WIN1_ON, read16(io, MODE1_IO_WIN1V),
+            frame, dispcnt, MODE1_DISP_WIN1_ON, read16(io, MODE1_IO_WIN1V),
             band->firstLine);
     const bool objwinActive =
             (dispcnt & (MODE1_DISP_OBJ_ON | MODE1_DISP_OBJWIN_ON)) ==
@@ -784,10 +788,10 @@ static size_t build_regions(const PpuGpu3DSFrameView* frame,
     const unsigned win0Right = frame->win0Lines != NULL ? frame->win0Lines[band->firstLine * 2u + 1u] : win0h & 0xffu;
     for (unsigned x = 0; x < frame->width; ++x) {
         if (win1Active &&
-            in_horizontal_window(x, win1h >> 8u, win1h & 0xffu, frame->width))
+            in_horizontal_window(frame, x, win1h >> 8u, win1h & 0xffu, frame->width))
             fixed[x] = PPU_GPU3DS_REGION_WIN1;
         if (win0Active &&
-            in_horizontal_window(x, win0Left, win0Right, frame->width))
+            in_horizontal_window(frame, x, win0Left, win0Right, frame->width))
             fixed[x] = PPU_GPU3DS_REGION_WIN0;
     }
 
@@ -4522,16 +4526,16 @@ static bool bands_share_regions(const PpuGpu3DSFrameView* frame,
         if (read16(a, windowRegisters[i]) != read16(b, windowRegisters[i]))
             return false;
     }
-    return window_vertical_active(dispcnt, MODE1_DISP_WIN0_ON,
+    return window_vertical_active(frame, dispcnt, MODE1_DISP_WIN0_ON,
                                   read16(a, MODE1_IO_WIN0V),
                                   left->firstLine) ==
-                   window_vertical_active(dispcnt, MODE1_DISP_WIN0_ON,
+                   window_vertical_active(frame, dispcnt, MODE1_DISP_WIN0_ON,
                                           read16(b, MODE1_IO_WIN0V),
                                           right->firstLine) &&
-           window_vertical_active(dispcnt, MODE1_DISP_WIN1_ON,
+           window_vertical_active(frame, dispcnt, MODE1_DISP_WIN1_ON,
                                   read16(a, MODE1_IO_WIN1V),
                                   left->firstLine) ==
-                   window_vertical_active(dispcnt, MODE1_DISP_WIN1_ON,
+                   window_vertical_active(frame, dispcnt, MODE1_DISP_WIN1_ON,
                                           read16(b, MODE1_IO_WIN1V),
                                           right->firstLine);
 }

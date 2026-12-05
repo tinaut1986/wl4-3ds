@@ -245,7 +245,7 @@ because it needs agbcc and libclang (`pip install libclang`).
 
 ## Runtime
 
-`wl4.exe [ROM] [--scale N] [--frames N [--dump FILE] [--shots FILE] [--wav FILE] [--from-step S]] [--input FILE] [--save FILE] [--mgba-colors] [--selftest] [--test-bios] [--test-io] [--fault rom-write|unmapped|stack-overflow] [--asan-probe]`
+`wl4.exe [ROM] [--scale N] [--frames N [--dump FILE] [--shots FILE] [--wav FILE] [--from-step S]] [--input FILE] [--save FILE] [--full-view] [--mgba-colors] [--selftest] [--test-bios] [--test-io] [--fault rom-write|unmapped|stack-overflow] [--asan-probe]`
 
 With no `--frames` or tests, the game runs in a window (`port/platform/sdl/sdl_frontend.c`), at
 `--scale` times 240x160 (default 3). The window scales in whole steps. The keys are mGBA's
@@ -256,6 +256,13 @@ cycles (about 59.73 a second). Sound plays on the default device. The system clo
 the frames drifts from the device's, so the sound stream plays up to 0.5% faster or slower to
 keep about 4 frames queued. Fast forward drops the sound. If the game faults, the report goes
 to stderr and, in the window, to a dialog as well.
+
+`--full-view` (or Settings → Display → Full View) draws the levels at 400x240, one game pixel to
+one window pixel, showing more of the room: the 3DS top screen's size, as Minish Cap's Full View.
+Menus and other screens stay 240x160, centred. `port/include/port/view.h` describes the pieces:
+the extra map columns/rows streamed by `port/src/wide_room.c`, the camera kept inside the room's
+`gRoomCameraBounds`, sprites spawned and drawn across the whole view, the HUD moved to the view's
+edges and the windows stretched to them. Without it the game is byte-identical to before.
 
 `port/src/save.c` keeps the cartridge's 32 KiB of SRAM in mGBA-compatible `.sav` format.
 The window uses `%APPDATA%\wl4\wl4.sav`, or `--save FILE`; headless runs save only with

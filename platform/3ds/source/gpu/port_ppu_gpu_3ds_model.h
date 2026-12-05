@@ -275,6 +275,10 @@ typedef struct PpuGpu3DSFrameView {
     /* Full View (Wide + Pixel Perfect): the shadow tilemaps cover the whole
      * view from x=0, not only the columns past 240 (virtuappu_mode1_ws_full_view). */
     bool wsFullView;
+    /* A window that reaches the GBA screen's right or bottom edge (240, 160) reaches the
+     * view's: WL4's Full View, where the game opens WIN1 over the whole GBA screen to keep its
+     * blend out of the rest (port/include/port/view.h). */
+    bool windowsToViewEdges;
     /* OAM Y at or past objYWrap, or flagged in objYNegative, is above the top
      * (y - 256): the frame's logical height, as mode1.c's
      * mode1_obj_y_wrap_threshold, and the port's per-entry metadata. */

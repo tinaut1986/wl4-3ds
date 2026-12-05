@@ -24,6 +24,7 @@ an emulator can be copied in).
 | D-pad / Circle Pad | D-pad |
 | L, R, START, SELECT | the same |
 | SELECT + L | picture size: 1.5x or 1:1 |
+| SELECT + R | Full View on/off: the levels at 400x240, 1:1 (off at start, not saved yet) |
 | START + SELECT + L + R | quit |
 
 ## What the bottom screen shows (for testing)
@@ -59,10 +60,28 @@ the faulting address, the instruction as `exe+OFFSET`) and shows it.
   frame on the GPU. No software renderer.
 - **Sound** (`source/audio_3ds.c`): the PC port's model of the GBA sound hardware, to NDSP.
 
+## Full View
+
+The levels drawn at 400x240, one game pixel to one screen pixel, showing more of the room around
+Wario, like Minish Cap's Full View. Off by default. The game side is shared with the PC build
+(`port/include/port/view.h`). On the 3DS, `source/ppu_lines_3ds.c` records the per-line registers
+at the view's height (each GBA line covers 1.5 view lines) and `source/video_3ds.c` gives the GPU
+renderer the view's size, every layer drawn across it from its own 512x256 map (`bgRepeatMask`),
+the sprites' full Y (`objYNegative`) and windows that reach the view's edges
+(`windowsToViewEdges`, added to the renderer for this). The renderer is built for 400x240
+(`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size. A room smaller than the
+view is drawn whole, centred, black around it.
+
 ## Building
 
 With devkitPro (devkitARM, libctru, citro3d, citro2d): `make -C platform/3ds`. CI does the same
 in `devkitpro/devkitarm` (`.github/workflows/build-3ds.yml`); the CIA is in the run's artifacts.
+
+On Windows, from devkitPro's msys2 bash: put a `python3` on the PATH, give `BUILD` and `TARGET`
+as Windows paths (`BUILD=D:/.../platform/3ds/build TARGET=D:/.../platform/3ds/wl4-3ds`), because
+the Windows `ld.exe` cannot read msys paths in the object response file, and pass devkitPro's
+`BANNERTOOL=/opt/devkitpro/tools/bin/bannertool.exe MAKEROM=/opt/devkitpro/tools/bin/makerom.exe`
+(`tools/bin` holds Linux binaries).
 
 Without devkitARM (the cloud workspace), two type-checking passes with clang:
 

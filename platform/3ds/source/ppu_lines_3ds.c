@@ -1,5 +1,10 @@
 // The display registers as each visible line was drawn, for the GPU renderer.
 //
+// With Full View (port/include/port/view.h) a level's view is 240 lines tall. The game still
+// runs the GBA's 160 lines, so each GBA line's registers stand for the view lines it covers,
+// as on the PC's PPU (port/src/ppu.c, DrawLine): GBA line L covers view lines L*H/160 up to
+// (L+1)*H/160.
+//
 // port/src/frame.c calls PortPpuHBlank() at the start of each line's HBlank, before that
 // line's HBlank DMA, as the PC's software PPU expects. Here nothing is drawn: the registers the
 // picture depends on are recorded per line, so the GPU renderer can draw the frame at once at
@@ -10,17 +15,21 @@
 
 #include "port/gba_io.h"
 #include "port/ppu.h"
+#include "port/view.h"
 #include "ppu_lines_3ds.h"
 
-static uint8_t sLines[2][PORT_SCREEN_HEIGHT][PPU_LINES_3DS_ROW] __attribute__((aligned(4)));
-static uint16_t sDispcnt[2][PORT_SCREEN_HEIGHT];
+#define VIEW_LINES PORT_VIEW_FULL_HEIGHT
+
+static uint8_t sLines[2][VIEW_LINES][PPU_LINES_3DS_ROW] __attribute__((aligned(4)));
+static uint16_t sDispcnt[2][VIEW_LINES];
 static int sUniform[2];
+static int sHeight[2];    // the view lines of each buffer's frame
 static int sBuilding;     // the buffer lines are recorded into
 static unsigned int sFrames;
 // The affine reference points are latched at the start of the frame and advanced by PB/PD each
 // line, unless the game writes them: what the renderer needs per line is the latched value.
 // Indexed [buffer][register: BG2X, BG2Y, BG3X, BG3Y][line].
-static int32_t sRef[2][4][PORT_SCREEN_HEIGHT] __attribute__((aligned(4)));
+static int32_t sRef[2][4][VIEW_LINES] __attribute__((aligned(4)));
 static int32_t sLatch[4];
 
 static int32_t Read28(const uint8_t *io, unsigned int offset)
@@ -52,20 +61,33 @@ void PortPpuHBlank(unsigned int line)
     if (line == 0) {
         for (i = 0; i < 4; i++)
             sLatch[i] = Read28(io, kRef[i]);
+        sHeight[sBuilding] = PortViewHeight();
+        if (sHeight[sBuilding] > VIEW_LINES || sHeight[sBuilding] < PORT_SCREEN_HEIGHT)
+            sHeight[sBuilding] = PORT_SCREEN_HEIGHT;
     } else {
         for (i = 0; i < 4; i++)
             if (writes & (1u << i))
                 sLatch[i] = Read28(io, kRef[i]);
     }
     if (line < PORT_SCREEN_HEIGHT) {
-        memcpy(sLines[sBuilding][line], io, PPU_LINES_3DS_IO_BYTES);
-        sDispcnt[sBuilding][line] = (uint16_t)(io[0] | io[1] << 8);
+        unsigned int height = (unsigned int)sHeight[sBuilding];
+        unsigned int first = line * height / PORT_SCREEN_HEIGHT;
+        unsigned int end = (line + 1) * height / PORT_SCREEN_HEIGHT, v;
+
+        memcpy(sLines[sBuilding][first], io, PPU_LINES_3DS_IO_BYTES);
+        sDispcnt[sBuilding][first] = (uint16_t)(io[0] | io[1] << 8);
         if (line == 0)
             sUniform[sBuilding] = 1;
-        else if (sUniform[sBuilding] && memcmp(sLines[sBuilding][line], sLines[sBuilding][0], PPU_LINES_3DS_IO_BYTES) != 0)
+        else if (sUniform[sBuilding] && memcmp(sLines[sBuilding][first], sLines[sBuilding][0], PPU_LINES_3DS_IO_BYTES) != 0)
             sUniform[sBuilding] = 0;
         for (i = 0; i < 4; i++)
-            sRef[sBuilding][i][line] = sLatch[i];
+            sRef[sBuilding][i][first] = sLatch[i];
+        for (v = first + 1; v < end; v++) {
+            memcpy(sLines[sBuilding][v], sLines[sBuilding][first], PPU_LINES_3DS_IO_BYTES);
+            sDispcnt[sBuilding][v] = sDispcnt[sBuilding][first];
+            for (i = 0; i < 4; i++)
+                sRef[sBuilding][i][v] = sLatch[i];
+        }
         // After the line: the internal reference points move on by dmx (PB) and dmy (PD).
         sLatch[0] += Read16s(io, 0x22);
         sLatch[1] += Read16s(io, 0x26);
@@ -105,6 +127,7 @@ void PpuLines3dsLast(struct PpuLines3dsFrame *out)
     out->bg3x = sRef[b][2];
     out->bg3y = sRef[b][3];
     out->uniform = sUniform[b];
+    out->height = sHeight[b] ? sHeight[b] : PORT_SCREEN_HEIGHT;
 }
 
 unsigned int PpuLines3dsFrames(void)
