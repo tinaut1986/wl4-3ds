@@ -1,8 +1,12 @@
 #---------------------------------------------------------------------------------
 # Wario Land 4 3DS: the Nintendo 3DS build (devkitARM, libctru, citro3d, citro2d).
 #
-#   make              the CIA (and the ELF)        make 3dsx    the 3DSX
+#   make              the CIA (and the ELF)
 #   make clean
+#
+# There is no 3DSX: the game's data symbols are absolute addresses (the ROM at 0x08000000, RAM in
+# the GBA block), which the 3DSX's relocatable format cannot hold, and the Homebrew Launcher
+# would not give the game the memory map it needs anyway.
 #
 # The game is the decompilation's src/ built natively (PORTABLE + WL4_3DS), with the PC port's
 # runtime (port/src) and this directory's frontend. See platform/3ds/README.md.
@@ -19,8 +23,6 @@ CTRULIB   := $(DEVKITPRO)/libctru
 PORTLIBS  := $(DEVKITPRO)/portlibs/3ds
 CC        := $(DEVKITARM)/bin/arm-none-eabi-gcc
 LD        := $(DEVKITARM)/bin/arm-none-eabi-gcc
-SMDHTOOL  := $(DEVKITPRO)/tools/bin/smdhtool
-3DSXTOOL  := $(DEVKITPRO)/tools/bin/3dsxtool
 PICASSO   := $(DEVKITPRO)/tools/bin/picasso
 PYTHON    ?= python3
 
@@ -125,13 +127,12 @@ OBJS_3DS     := $(call obj_of,$(SRCS_3DS))
 OBJS_ASM     := $(patsubst $(ROOT)/%,$(BUILD)/obj/%,$(ASMS_3DS:.s=.o)) $(BUILD)/obj/gba_symbols_3ds.o
 OBJS         := $(OBJS_GAME) $(OBJS_RUNTIME) $(OBJS_3DS) $(OBJS_ASM)
 
-.PHONY: all clean cia 3dsx elf print-version
+.PHONY: all clean cia elf print-version
 .SUFFIXES:
 
 all: $(TARGET).cia
 
 cia: $(TARGET).cia
-3dsx: $(TARGET).3dsx
 elf: $(TARGET).elf
 
 print-version:
@@ -181,13 +182,7 @@ $(TARGET).cia: $(TARGET).elf $(BUILD)/wl4-3ds.smdh $(BUILD)/banner.bnr
 	@$(MAKEROM) -f cia -o $@ -elf $(TARGET).elf -rsf $(CURDIR)/cia/wl43ds.rsf $(CIA_VERSION) \
 		-icon $(BUILD)/wl4-3ds.smdh -banner $(BUILD)/banner.bnr -DAPP_ROMFS=$(CURDIR)/romfs
 
-$(TARGET).smdh: $(CURDIR)/assets/icon-48.png
-	@$(SMDHTOOL) --create "$(APP_TITLE)" "$(APP_DESCRIPTION)" "$(APP_AUTHOR)" $< $@
-
-$(TARGET).3dsx: $(TARGET).elf $(TARGET).smdh
-	@$(3DSXTOOL) $(TARGET).elf $@ --smdh=$(TARGET).smdh
-
 clean:
-	@rm -rf $(BUILD) $(TARGET).elf $(TARGET).cia $(TARGET).3dsx $(TARGET).smdh
+	@rm -rf $(BUILD) $(TARGET).elf $(TARGET).cia
 
 -include $(shell find $(BUILD)/obj -name '*.d' 2>/dev/null)

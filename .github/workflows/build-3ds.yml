@@ -36,7 +36,7 @@ jobs:
           export DEVKITPRO=/opt/devkitpro
           export DEVKITARM=/opt/devkitpro/devkitARM
           chmod +x platform/3ds/tools/bin/bannertool platform/3ds/tools/bin/makerom
-          make -C platform/3ds -j"$(nproc)" all 3dsx
+          make -C platform/3ds -j"$(nproc)" all
 
       - name: Upload
         uses: actions/upload-artifact@v4
@@ -44,5 +44,4 @@ jobs:
           name: wl4-3ds-${{ github.sha }}
           path: |
             platform/3ds/wl4-3ds.cia
-            platform/3ds/wl4-3ds.3dsx
             platform/3ds/build/wl4-3ds.map
