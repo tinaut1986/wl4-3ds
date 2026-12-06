@@ -31,3 +31,11 @@ void DebugLink_SetFps(unsigned fps);
 // Milliseconds of the last second spent in the game logic, the video's own work, waiting for the
 // GPU frame and the audio (SITE STATE).
 void DebugLink_SetTimes(unsigned gameMs, unsigned videoMs, unsigned waitMs, unsigned audioMs);
+#ifdef PPU_GPU3DS_PROFILE
+// Once a frame after the video, with its CPU ticks: the renderer's phases (PROFILE=1 builds) for
+// SITE PHASES, summed over the second and those of the second's slowest video frame.
+void DebugLink_FramePhases(unsigned long long videoTicks);
+#endif
+// The last second's worst frame of CPU work (and the game's part of it), frames that came late, and the GPU's average and
+// worst drawing time (tenths of a ms) for SITE STATE.
+void DebugLink_SetFrameStats(unsigned worstTenths, unsigned worstGameTenths, unsigned late, unsigned gpuAverageTenths, unsigned gpuWorstTenths);

@@ -9,6 +9,7 @@
 #include "port/gba_memory.h"
 #include "port/host_address.h"
 #include "port/os.h"
+#include "port/profile.h"
 #include "port/save_state.h"
 #include "port/x86_access.h"
 
@@ -153,6 +154,8 @@ void PortIoRaiseInterrupt(uint16_t flags)
 
 static void DmaRunTimed(int timing);
 
+unsigned int gPortPerfSkip;
+
 unsigned int PortIoAdvance(void)
 {
     uint16_t status = PortIoRead16(REG_DISPSTAT);
@@ -160,17 +163,19 @@ unsigned int PortIoAdvance(void)
 
     if (!sInHBlank) {
         sInHBlank = 1;
-        if (sHBlankHandler != NULL)
+        if (sHBlankHandler != NULL && !(gPortPerfSkip & PORT_PERF_SKIP_HBLANK))
             sHBlankHandler(sLine);
-        PortAudioRun(HBLANK_START_CYCLES);
-        if (sLine < VISIBLE_LINES)
+        if (!(gPortPerfSkip & PORT_PERF_SKIP_APU))
+            PortAudioRun(HBLANK_START_CYCLES);
+        if (sLine < VISIBLE_LINES && !(gPortPerfSkip & PORT_PERF_SKIP_DMA))
             DmaRunTimed(DMA_AT_HBLANK);
         if (status & DISPSTAT_HBLANK_IRQ)
             PortIoRaiseInterrupt(INTR_HBLANK);
         events |= PORT_IO_HBLANK_STARTED;
     } else {
         sInHBlank = 0;
-        PortAudioRun(LINE_CYCLES - HBLANK_START_CYCLES);
+        if (!(gPortPerfSkip & PORT_PERF_SKIP_APU))
+            PortAudioRun(LINE_CYCLES - HBLANK_START_CYCLES);
         sLine = (sLine + 1) % LINES;
         if (sLine == VBLANK_FIRST_LINE) {
             DmaRunTimed(DMA_AT_VBLANK);

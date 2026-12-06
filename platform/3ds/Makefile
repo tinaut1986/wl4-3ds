@@ -110,6 +110,12 @@ FTP ?= 1
 ifeq ($(FTP),1)
 DEFINES  += -DWL4_3DS_FTP
 endif
+# PROFILE=1 (with FTP): the renderer's phase timing (PPU_GPU3DS_PROFILE) for SITE PHASES. Its
+# timestamps are system calls, some per decoded tile, so it slows the build it measures a little;
+# for measuring only.
+ifeq ($(PROFILE),1)
+DEFINES  += -DPPU_GPU3DS_PROFILE
+endif
 INCLUDES := -I$(ROOT)/include -I$(ROOT)/port/include -I$(ROOT)/port/third_party/minicoro \
             -I$(CURDIR)/source -I$(CURDIR)/source/gpu -I$(BUILD) -I$(CTRULIB)/include -I$(PORTLIBS)/include
 CFLAGS_COMMON := -O2 -g -fomit-frame-pointer -mword-relocations -ffunction-sections -fdata-sections \

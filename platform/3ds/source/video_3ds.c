@@ -182,14 +182,32 @@ static void DrawTop(C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
 
 // The time spent waiting for the GPU frame (the previous frame's display and drawing), in CPU
 // ticks, so the profile can tell the waiting from the work.
-static u64 sWaitTicks;
+static u64 sWaitTicks, sFrameWaitTicks;
+// The GPU's drawing time per frame (citro3d's, in ms), summed and the worst, since the last take.
+static float sGpuSum, sGpuMax;
+static unsigned sGpuFrames;
 
 static bool BeginTop(void)
 {
-    u64 t = svcGetSystemTick();
+    u64 t = svcGetSystemTick(), d;
     bool ok = PlatformGpu3DS_BeginCustomTop();
-    sWaitTicks += svcGetSystemTick() - t;
+    d = svcGetSystemTick() - t;
+    sWaitTicks += d;
+    sFrameWaitTicks += d;
     return ok;
+}
+
+unsigned long long Video3dsFrameWaitTicks(void)
+{
+    return sFrameWaitTicks;
+}
+
+void Video3dsTakeGpuTimes(unsigned *averageTenths, unsigned *worstTenths)
+{
+    *averageTenths = sGpuFrames ? (unsigned)(sGpuSum * 10.0f / (float)sGpuFrames) : 0;
+    *worstTenths = (unsigned)(sGpuMax * 10.0f);
+    sGpuSum = sGpuMax = 0.0f;
+    sGpuFrames = 0;
 }
 
 unsigned long long Video3dsTakeWaitTicks(void)
@@ -205,8 +223,17 @@ void Video3dsRenderFrame(void)
     struct PpuLines3dsFrame lines;
     bool ok, ahead, wide;
 
+    sFrameWaitTicks = 0;
     if (!sReady)
         return;
+    {
+        // The drawing of the frame before the one whose start BeginTop waits for.
+        float gpu = C3D_GetDrawingTime();
+        sGpuSum += gpu;
+        sGpuFrames++;
+        if (gpu > sGpuMax)
+            sGpuMax = gpu;
+    }
     PpuLines3dsLast(&lines);
     wide = FrameIsWide(&lines);
     FillView(&view, wide);
@@ -231,10 +258,16 @@ void Video3dsRenderFrame(void)
         sStats.dropped++;
         return;
     }
-    if (ok && PortPpuGpu3DS_DrawPrepared()) {
+    {
+        // "draw": the GPU commands for the frame (the renderer's batches, both eyes) and the
+        // picture on the top screen.
         PORT_PROFILE_BEGIN(start);
-        DrawTop((C3D_Tex *)PortPpuGpu3DS_OutputTexture(), &view, wide);
+        ok = ok && PortPpuGpu3DS_DrawPrepared();
+        if (ok)
+            DrawTop((C3D_Tex *)PortPpuGpu3DS_OutputTexture(), &view, wide);
         PORT_PROFILE_END(PORT_PROFILE_VIDEO_DRAW, start);
+    }
+    if (ok) {
         sStats.drawn++;
     } else {
         // Nothing the GPU can show for this frame: the screen keeps the last picture (no

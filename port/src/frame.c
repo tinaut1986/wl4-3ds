@@ -8,6 +8,7 @@
 #include "port/gba_memory.h"
 #include "port/host_address.h"
 #include "port/ppu.h"
+#include "port/profile.h"
 #include "port/save_state.h"
 #include "port/view.h"
 
@@ -186,9 +187,13 @@ int PortFrameRun(void)
         unsigned int events;
 
         if (!sStarted || sWake) {
+            int alive;
+            PORT_PROFILE_BEGIN(start);
             sStarted = 1;
             sWake = 0;
-            if (!PortGameThreadResume())
+            alive = PortGameThreadResume();
+            PORT_PROFILE_END(PORT_PROFILE_GAME_LOGIC, start);
+            if (!alive)
                 return 0;
         }
         // The game is halted. If it halted with an interrupt still requested (IME clear), the

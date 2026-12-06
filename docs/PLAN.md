@@ -24,6 +24,10 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - The crash screen hangs before it writes `crash.txt`/`crash-io.txt` and before its restart
     loop (SITE RESTART does nothing there); needs a look.
   - A stretch of the demo runs at 30 fps with game logic at ~500 ms/s (mode 8), cause unknown.
+  - Old 2DS (2026-12-06, `perf/old3ds-60fps`, D13): the level of state 3 at 60 fps with ~390 ms/s
+    free; the demo at 53-56 fps with as much free: spikes, 6-12 frames a second late, the
+    slowest ~20 ms with ~15 of it video, mostly MAPS (map geometry rebuilt when a layer's scroll
+    crosses a tile edge). GPU drawing 3-6 ms a frame, not the limit.
   - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
     the output sample (no clipping found on the PC); waiting for their ear.
   - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
@@ -37,7 +41,8 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 |---|---|---|
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
-| `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | not pushed; save states tested on the New 3DS, for the owner to try |
+| `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
+| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check | in progress; New 3DS (no speedup) and Old 2DS |
 
 ## Decisions log
 
@@ -123,6 +128,21 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D13 (2026-12-06) Old 3DS performance, first round.** Measured on the New 3DS with
+  `no-speedup.flag` and on the owner's Old 2DS (same figures within a few %), level of state 3, ms
+  per second: renderer build ~240, game logic ~130-150 (m4a mixer ~20 of it), APU ~122, the
+  "audio" slot 77, HBlank handler 30, timed DMA 15. Done: the APU makes its samples in one go
+  (`PortAudioFlush`: before any sound/timer/FIFO register access, `PortAudioTake` and at VBlank)
+  instead of 912 runs a frame, mixing set up once per flush, DC filter in 32 bits; the PC's WAV is
+  identical, sample for sample (APU 122 -> ~68). The save check compared the 32 KiB of SRAM every
+  frame, ~0.5 ms memory bound: now an eighth a frame on the 3DS (`PORT_SAVE_SLICES`), the full
+  check elsewhere, whose timing the save tests check ("audio" 77 -> ~26). Tools: `SITE PERF
+  <mask>` skips a part to measure it by difference; SITE STATE has the worst frame, late frames
+  and GPU time; a `PROFILE=1` build has the renderer's phases in `SITE PHASES`. Renderer findings:
+  at 240 px the BG rings are off by design (`width <= 240`), so backgrounds are quads per tile,
+  kept while the tilemap window is unchanged and rebuilt (~7 ms for the layers together on the
+  Old 2DS) when a scroll crosses a tile edge; OBJ ~100 ms/s in the level. Full View: 30 fps,
+  "draw" (the CPU issuing GPU commands) ~7 ms a frame.
 - **D12 (2026-12-06) Save states independent of the build.** Owner: "que no dependan de la
   versión que hay instalada". Everything the game keeps is in GBA memory at fixed addresses (the
   3DS block is at constant addresses too), ROM data is read at its ROM address and function
