@@ -8,6 +8,7 @@
 #include "ftp_server_3ds.h"
 #include "os_3ds.h"
 #include "port/frame.h"
+#include "port/gba_io.h"
 #include "port/host_address.h"
 #include "port/profile.h"
 #include "port/view.h"
@@ -203,7 +204,10 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
             snprintf(reply, cap, "501 PEEK <hex address> <length 1-%d>", LINK_PEEK_MAX);
             return true;
         }
-        address = PortHostAddress(address);
+        if (address >= 0x04000000ul && address + length <= 0x04000000ul + PORT_IO_SIZE)
+            address = (unsigned long)(uintptr_t)(PortIoHost() + (address - 0x04000000ul)); /* never traps */
+        else
+            address = PortHostAddress(address);
         if (!MemoryOk((uintptr_t)address, (unsigned)length, false)) {
             snprintf(reply, cap, "550 Not readable.");
             return true;
