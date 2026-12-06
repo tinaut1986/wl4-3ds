@@ -48,21 +48,114 @@ static FILE *sLog;
 static bool sReplay;  // input.keys is pressed (main)
 static LightLock sLogLock = 1; // LightLock_Init's value
 
-static void LogToFile(const char *format, va_list args)
+// While the game runs, log lines go to a buffer and a thread writes them: a write to the SD card
+// waits ~11 ms for the card, which on the main thread made a frame late at every key change
+// (LogPath). The thread is above the main one, so a main thread stuck in a loop does not hold the
+// lines back; while it waits for the card, the main thread runs. Before the thread starts and
+// after it stops, lines are written at once.
+#define LOG_PENDING 8192
+static char sLogPending[LOG_PENDING];
+static unsigned sLogPendingLength;
+static LightLock sLogFileLock = 1;  // the file and sLog: one writer at a time
+static LightEvent sLogEvent;
+static volatile bool sLogWriterRun;
+static Thread sLogWriter;
+
+static void LogOpen(void)
 {
-    LightLock_Lock(&sLogLock);
     if (sLog == NULL) {
         // The last run's log survives one start, for a run that froze the console.
         remove(WL4_3DS_DATA_DIR "log-prev.txt");
         rename(WL4_3DS_DATA_DIR "log.txt", WL4_3DS_DATA_DIR "log-prev.txt");
         sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
     }
-    if (sLog != NULL) {
-        vfprintf(sLog, format, args);
-        fputc('\n', sLog);
-        fflush(sLog);
+}
+
+// Writes the buffered lines; they are taken from the buffer first, so sLogLock is not held
+// while the card is written.
+static void LogFlushPending(void)
+{
+    static char chunk[LOG_PENDING];
+    unsigned length;
+
+    LightLock_Lock(&sLogFileLock);
+    LightLock_Lock(&sLogLock);
+    length = sLogPendingLength;
+    memcpy(chunk, sLogPending, length);
+    sLogPendingLength = 0;
+    LightLock_Unlock(&sLogLock);
+    if (length > 0) {
+        LogOpen();
+        if (sLog != NULL) {
+            fwrite(chunk, 1, length, sLog);
+            fflush(sLog);
+        }
+    }
+    LightLock_Unlock(&sLogFileLock);
+}
+
+static void LogWriter(void *arg)
+{
+    (void)arg;
+    while (sLogWriterRun) {
+        LightEvent_Wait(&sLogEvent);
+        LogFlushPending();
+    }
+    LogFlushPending();
+}
+
+static void LogWriterStart(void)
+{
+    s32 priority = 0x30;
+
+    LightEvent_Init(&sLogEvent, RESET_ONESHOT);
+    sLogWriterRun = true;
+    svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+    sLogWriter = threadCreate(LogWriter, NULL, 8 * 1024, priority > 0x18 ? priority - 1 : 0x18, 0, false);
+    if (sLogWriter == NULL)
+        sLogWriterRun = false;
+}
+
+static void LogWriterStop(void)
+{
+    if (sLogWriter != NULL) {
+        sLogWriterRun = false;
+        LightEvent_Signal(&sLogEvent);
+        threadJoin(sLogWriter, U64_MAX);
+        threadFree(sLogWriter);
+        sLogWriter = NULL;
+    }
+    LogFlushPending();
+}
+
+static void LogToFile(const char *format, va_list args)
+{
+    char line[256];
+    int n = vsnprintf(line, sizeof(line) - 1, format, args);
+
+    if (n < 0)
+        return;
+    if (n > (int)sizeof(line) - 2)
+        n = sizeof(line) - 2;
+    line[n++] = '\n';
+    LightLock_Lock(&sLogLock);
+    if (sLogWriterRun && sLogPendingLength + n <= LOG_PENDING) {
+        memcpy(sLogPending + sLogPendingLength, line, n);
+        sLogPendingLength += n;
+        LightLock_Unlock(&sLogLock);
+        LightEvent_Signal(&sLogEvent);
+        return;
     }
     LightLock_Unlock(&sLogLock);
+    // No writer, or the buffer is full: the buffered lines, then this one, now.
+    LogFlushPending();
+    LightLock_Lock(&sLogFileLock);
+    LogOpen();
+    if (sLog != NULL) {
+        fwrite(line, 1, n, sLog);
+        fflush(sLog);
+    }
+    LightLock_Unlock(&sLogFileLock);
 }
 
 void Os3dsLogQuiet(const char *format, ...)
@@ -97,7 +190,19 @@ void Os3dsLog(const char *format, ...)
 
 void Os3dsCrashReport(const char *text)
 {
-    FILE *f = fopen(WL4_3DS_DATA_DIR "crash.txt", "w");
+    FILE *f;
+
+    // The buffered log lines, unless the crash came while the log was being written.
+    if (LightLock_TryLock(&sLogFileLock) == 0) {
+        if (LightLock_TryLock(&sLogLock) == 0) {
+            LightLock_Unlock(&sLogLock);
+            LightLock_Unlock(&sLogFileLock);
+            LogFlushPending();
+        } else {
+            LightLock_Unlock(&sLogFileLock);
+        }
+    }
+    f = fopen(WL4_3DS_DATA_DIR "crash.txt", "w");
 
     if (f != NULL) {
         fputs(text, f);
@@ -372,6 +477,7 @@ static bool CrashRestart(void)
     Os3dsLog("Restarting after the crash");
     FtpServer_Stop();
     aptSetChainloaderToSelf();
+    LogWriterStop();
     if (sLog != NULL)
         fclose(sLog);
     Audio3dsExit();
@@ -502,6 +608,7 @@ int main(void)
         svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
         watchdog = threadCreate(Watchdog, NULL, 16 * 1024, priority > 0x18 ? priority - 1 : 0x18, 0, false);
     }
+    LogWriterStart();
 
     started = last = osGetTime();
     gameTicks = videoTicks = audioTicks = 0;
@@ -665,6 +772,7 @@ int main(void)
         }
     }
 
+    LogWriterStop();
     sWatchdogRun = false;
     if (watchdog) {
         threadJoin(watchdog, U64_MAX);

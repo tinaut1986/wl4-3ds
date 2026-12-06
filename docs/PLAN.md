@@ -147,6 +147,13 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   pass by part (input, game, video, GPU wait, audio, save), plus the second's totals. `SITE
   DROPS` and the game's exit write it to `debug/drops.txt`. First reading, Old 2DS: single 33 ms
   passes in menu transitions, 15 ms of them waiting for the GPU.
+  The owner's first play (Old 2DS, Full View): a late frame nearly every second in a level, with
+  11-17 ms before the game step: LogPath writes a log.txt line at each key change and fflush
+  waited for the SD card on the main thread. Log lines now go to a buffer that a thread above the
+  main one writes (main_3ds.c); 90 key changes in a row then cost 0.0-0.1 ms. Also seen: a room
+  change is one ~38 ms game step (the room load, behind the fade), a save write ~95 ms (the
+  SRAM file, in menus), and seconds in a level with ~16 ms of video building plus ~13 ms of
+  GPU wait (to profile).
 - **D14 (2026-12-06) Frame skip, as MZM's.** Owner, seeing frame drops on the Old 2DS: "un frame
   skip similar al de mzm". OPTIONS -> FRAME SKIP (`frame_skip` in settings.cfg): AUTO (default)
   skips the drawing of a step that is more than half a refresh behind a clock of game time, so
