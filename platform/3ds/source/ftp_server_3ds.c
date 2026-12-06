@@ -75,16 +75,7 @@ typedef struct Session {
 
 static void CloseSocket(int* fd) {
     if (*fd >= 0) {
-        /* On the way out, a connection the client still holds is reset, not closed: a closing
-         * connection left half done in the network service when the process ended hung the
-         * system's start of the next one (SITE RESTART with the client still connected: both
-         * screens black, the game never reached main). */
-        if (!sRun) {
-            struct linger reset = { 1, 0 };
-            setsockopt(*fd, SOL_SOCKET, SO_LINGER, &reset, sizeof(reset));
-        } else {
-            shutdown(*fd, SHUT_RDWR);
-        }
+        shutdown(*fd, SHUT_RDWR);
         close(*fd);
         *fd = -1;
     }
@@ -623,9 +614,16 @@ bool FtpServer_Start(void)
 
 void FtpServer_Stop(void)
 {
+    int fd;
+
     sRun = false;
-    /* The thread polls with a short nap and sees sRun; it resets its connections itself
-     * (CloseSocket). A shutdown from here would start the graceful close the reset avoids. */
+    /* Wake anything blocked: the thread polls with a short nap anyway. */
+    fd = sData;
+    if (fd >= 0)
+        shutdown(fd, SHUT_RDWR);
+    fd = sCtrl;
+    if (fd >= 0)
+        shutdown(fd, SHUT_RDWR);
     if (sThread) {
         /* A thread that does not end is left running (in Minish Cap, freeing it or the network
          * service under it froze the game); the process exit ends it. */
