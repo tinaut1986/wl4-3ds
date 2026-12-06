@@ -53,7 +53,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
-| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene ~44 fps, not merged); PROFILE build of 07514a3 on the Old 2DS, .18 on the New 3DS |
+| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene ~44 fps, not merged); PROFILE build of 30f9e7d on the Old 2DS, .18 on the New 3DS |
 
 ## Decisions log
 
@@ -162,6 +162,16 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   the test only; it starved audio and FTP in October) 5 ms took 6.6-7 ms with runs of 14, and
   3 ms runs of 11. Work with a 16.7 ms deadline cannot rely on core 1 of an Old 3DS, so the game
   step stays on core 0 there (a New 3DS's core 2 would do, but it already keeps 60).
+  Then general cuts (owner: "Adelante"). Timed per ring on the console: the escape's palette
+  does not change every frame but about one in four, and that frame recolours every visible
+  cell of the four layers (~4500 cells: decode or memo copy into the shadow, then the commit's
+  copy into the texture, over 1 MB of memory traffic); its `ringcells` is ~11 ms of a 24 ms
+  frame, the other three frames take ~11 ms in all. The drops are those frames. A cache miss
+  costs ~60 cycles on the Old 2DS while the game runs (`MEMLAT`, a temporary probe), and a
+  recoloured cell ~2 us, so no rework of the CPU path brings that frame under ~4-5 ms. Kept:
+  ring rows compared with the map in place, word by word (0.75 -> 0.43 ms a frame); going
+  through the cells a column at a time (the ring's memory order) changed nothing and was
+  dropped. Portal 45-48 fps, level 60.
 - **D16 (2026-12-06) Raster effects without the register emulation.** Owner: the escape (portal
   open, timer running) "va muy mal" on the Old 2DS: 26-28 steps a second. Timed on the console:
   the HBlank interrupt took ~300 ms a second, 228 lines a frame of the escape ripple
