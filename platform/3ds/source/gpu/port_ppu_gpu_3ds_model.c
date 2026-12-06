@@ -2454,6 +2454,21 @@ static void ring_decode_cell(PpuGpu3DSCache* cache, PpuGpu3DSRing* ring, const u
     ring_mark_dirty(ring, cell);
 }
 
+/* A map row (32 entries, 64 with the 512-wide map's second block) against the entries a ring
+ * row was last brought up to date from: word by word, both word-aligned. */
+static bool ring_row_matches(const uint16_t* held, const uint8_t* vramRow, bool wideMap) {
+    const uint32_t* const a = (const uint32_t*)(const void*)held;
+    const uint32_t* const b = (const uint32_t*)(const void*)vramRow;
+    uint32_t diff = 0;
+    for (unsigned i = 0; i < 16u; ++i) diff |= a[i] ^ b[i];
+    if (wideMap && diff == 0) {
+        const uint32_t* const c = (const uint32_t*)(const void*)(vramRow + 0x800u);
+        for (unsigned i = 0; i < 16u; ++i) diff |= a[16u + i] ^ c[i];
+    }
+    return diff == 0;
+}
+_Static_assert(offsetof(PpuGpu3DSRing, rowEntries) % 4u == 0, "ring rows are compared by words");
+
 /* Brings one ring up to date for the columns [cLo, cHi] (counted from the
  * view's left tile) of the rows [rowLo, rowHi]. `shadowSource` takes the
  * entries from the shadow tilemap, `viewRelative` indexing it from the view's
@@ -2543,18 +2558,18 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                 if (available > 64u) remember = false;
                 else if (shadowRow) memcpy(rowNow, shadowRow, (size_t)available * sizeof(uint16_t)), rowCount = available;
             } else {
-                memcpy(rowNow, vramRow, 64u);
-                rowCount = 32u;
-                if (wideMap) {
-                    memcpy(rowNow + 32u, vramRow + 0x800u, 64u);
-                    rowCount = 64u;
-                }
+                /* Compared and kept straight from the map (it does not change while a frame is
+                 * built): copying the row first and comparing it bytewise took ~4 us a row on the
+                 * Old 2DS, most rows of most frames. */
+                rowCount = wideMap ? 64u : 32u;
             }
         }
         if (remember && seen->valid && seen->row == R && seen->firstTileX == firstTileX && seen->cLo == cLo &&
             seen->cHi == cHi && seen->available == available && seen->screenBase == screenBase &&
             seen->generations == generations && seen->epoch == ring->epoch && seen->shadowBase == shadowBase &&
-            seen->sources == sources && memcmp(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t)) == 0 &&
+            seen->sources == sources &&
+            (shadowSource ? memcmp(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t)) == 0
+                          : ring_row_matches(ring->rowEntries[ringRow], vramRow, wideMap)) &&
             (!zoneRow || memcmp(ring->rowZones[ringRow], zoneRow, rowCount) == 0)) {
             ++gPpuGpu3DSRingRowSkips;
             continue;
@@ -2674,7 +2689,12 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                 .screenBase = screenBase, .generations = generations, .epoch = ring->epoch,
                 .shadowBase = shadowBase, .sources = sources, .valid = true,
             };
-            memcpy(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t));
+            if (shadowSource) {
+                memcpy(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t));
+            } else {
+                memcpy(ring->rowEntries[ringRow], vramRow, 64u);
+                if (wideMap) memcpy(ring->rowEntries[ringRow] + 32u, vramRow + 0x800u, 64u);
+            }
             if (zoneRow) memcpy(ring->rowZones[ringRow], zoneRow, rowCount);
         }
     }
