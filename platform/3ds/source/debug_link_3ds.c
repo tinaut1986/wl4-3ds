@@ -4,6 +4,7 @@
 #include "debug_link_3ds.h"
 
 #include "bottom_3ds.h"
+#include "drops_3ds.h"
 
 #include "ftp_server_3ds.h"
 #include "os_3ds.h"
@@ -13,6 +14,7 @@
 #include "port/profile.h"
 #include "port/view.h"
 #include "screenshot_3ds.h"
+#include "video_3ds.h"
 #include "states_3ds.h"
 
 #include <3ds.h>
@@ -55,7 +57,7 @@ static unsigned sPokeLength;
 static int sTouchX, sTouchY;
 static uint32_t sStateId;
 static char sResult[LINK_RESULT_MAX];
-static volatile unsigned sFps, sGameMs, sVideoMs, sWaitMs, sAudioMs;
+static volatile unsigned sFps, sShown, sGameMs, sVideoMs, sWaitMs, sAudioMs;
 // port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
 static uint64_t sProfileTicks[PORT_PROFILE_COUNT];
 static volatile unsigned sProfileMs[PORT_PROFILE_COUNT];
@@ -209,6 +211,65 @@ static void RunOnMainThread(LinkOp op, char *reply, unsigned cap)
     LightLock_Unlock(&sLock);
 }
 
+// SITE CORE1 <limit %> <work ms> [runs]: how long a piece of work takes on core 1 under the
+// app's time limit there, against the same work on core 0 (measured first, at a priority above
+// the game's). Experimental, for planning work on the second core of an Old 3DS.
+static volatile uint32_t sProbeSink;
+
+static void ProbeBusy(void *arg)
+{
+    uint32_t n = (uint32_t)(uintptr_t)arg, x = 1;
+    for (uint32_t i = 0; i < n; i++)
+        x = x * 1664525u + 1013904223u;
+    sProbeSink = x;
+}
+
+static u64 ProbeRun(int core, s32 priority, uint32_t iterations)
+{
+    u64 t0 = svcGetSystemTick();
+    Thread thread = threadCreate(ProbeBusy, (void *)(uintptr_t)iterations, 8 * 1024, priority, core, false);
+    if (thread == NULL)
+        return 0;
+    threadJoin(thread, U64_MAX);
+    threadFree(thread);
+    return svcGetSystemTick() - t0;
+}
+
+static void Core1Probe(const char *args, char *reply, unsigned cap)
+{
+    unsigned limit = 30, ms = 3, runs = 5, n = 0;
+    u32 before = 0;
+    s32 main = 0x30;
+    Result rc;
+    u64 calibrate;
+    uint32_t perMs;
+    int used;
+
+    sscanf(args, "%u %u %u", &limit, &ms, &runs);
+    if (runs > 20)
+        runs = 20;
+    APT_GetAppCpuTimeLimit(&before);
+    rc = APT_SetAppCpuTimeLimit(limit);
+    svcGetThreadPriority(&main, CUR_THREAD_HANDLE);
+    // 2^20 iterations on core 0, above the game, for the iterations a millisecond.
+    calibrate = ProbeRun(0, 0x18, 1u << 20);
+    if (calibrate == 0) {
+        snprintf(reply, cap, "451 No probe thread on core 0.");
+        return;
+    }
+    perMs = (uint32_t)((((u64)1 << 20) * CPU_TICKS_PER_MSEC) / calibrate);
+    used = snprintf(reply, cap, "200 limit %lu->%u rc=%08lX core0 %lu it/ms; core1 %u ms of work took (us):",
+                    (unsigned long)before, limit, (unsigned long)rc, (unsigned long)perMs, ms);
+    for (n = 0; n < runs && used > 0 && (unsigned)used < cap; n++) {
+        u64 t = ProbeRun(1, 0x18, perMs * ms);
+        if (t == 0) {
+            used += snprintf(reply + used, cap - used, " no thread");
+            break;
+        }
+        used += snprintf(reply + used, cap - used, " %lu", (unsigned long)(t * 1000u / CPU_TICKS_PER_MSEC));
+    }
+}
+
 bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned cap)
 {
     if (!args)
@@ -242,10 +303,10 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
         const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
         snprintf(reply, cap,
-                 "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
+                 "200 frame=%u steps=%u fps=%u shown=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
                  " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u logic=%u | ktraps=%lu patched=%lu"
                  " unpatched=%lu skip=%u | worst=%u.%u (game %u.%u) late=%u gpu=%u.%u gpuworst=%u.%u | fault pc+0 %lu -8 %lu -4 %lu",
-                 PortFrameCount(), PortFrameSteps(), sFps, PortViewFullViewOption(), PortViewWidth(),
+                 PortFrameCount(), PortFrameSteps(), sFps, sShown, PortViewFullViewOption(), PortViewWidth(),
                  PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs,
                  sProfileMs[PORT_PROFILE_SOUND_MAIN], sProfileMs[PORT_PROFILE_APU], sProfileMs[PORT_PROFILE_HBLANK],
                  sProfileMs[PORT_PROFILE_VIDEO_BUILD], sProfileMs[PORT_PROFILE_VIDEO_DRAW],
@@ -306,6 +367,8 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
             PortPpuGpu3DSStats gpu;
             PortPpuGpu3DS_GetStats(&gpu);
             if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " commitus=%llu", (unsigned long long)(gpu.flushTicks / CPU_TICKS_PER_USEC));
+            if (n > 0 && (unsigned)n < cap)
                 n += snprintf(reply + n, cap - n, " miss=%lu,%lu,%lu,%lu,%lu,%lu refreshes=%lu patches=%lu rebuilds=%lu,%lu,%lu,%lu,%lu",
                               (unsigned long)gPpuGpu3DSPatchMiss[0], (unsigned long)gPpuGpu3DSPatchMiss[1],
                               (unsigned long)gPpuGpu3DSPatchMiss[2], (unsigned long)gPpuGpu3DSPatchMiss[3],
@@ -319,6 +382,11 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
                 n += snprintf(reply + n, cap - n, " bandsn=%lu verts=%lu batches=%llu",
                               (unsigned long)gpu.lastBands, (unsigned long)gpu.lastVertices,
                               (unsigned long long)gpu.batches);
+            // Ring cells looked at, decoded (of them copied from the memo) and chunks gone stale, since the start.
+            if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " ring rowskips=%lu visits=%lu cells=%lu memo=%lu stale=%lu",
+                              (unsigned long)gPpuGpu3DSRingRowSkips, (unsigned long)gPpuGpu3DSRingVisits, (unsigned long)gPpuGpu3DSRingCells,
+                              (unsigned long)gPpuGpu3DSRingMemoHits, (unsigned long)gPpuGpu3DSRingStale);
             {
                 extern void PortPpuGpu3DS_BatchHistogram(uint32_t out[9]);
                 uint32_t h[9];
@@ -366,6 +434,27 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         }
         sStateId = (uint32_t)id;
         RunOnMainThread(LINK_OP_STATE_LOAD, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "DROPS")) {
+        // The frame drop log, written from this thread (drops_3ds.c keeps it under a lock).
+        int n;
+        mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+        n = Drops3dsWrite(WL4_3DS_DATA_DIR "debug/drops.txt");
+        if (n < 0)
+            snprintf(reply, cap, "550 Could not write debug/drops.txt.");
+        else
+            snprintf(reply, cap, "200 %d seconds in /3ds/Wario Land 4 3DS/debug/drops.txt", n);
+        return true;
+    }
+    if (!strcmp(verb, "CORE1")) {
+        Core1Probe(args, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "SLOW")) {
+        // Extra work for each drawn frame, to try the frame skip on a scene that cannot keep 60.
+        gVideo3dsExtraUs = (unsigned)strtoul(args, NULL, 0);
+        snprintf(reply, cap, "200 Each drawn frame takes %u us more.", gVideo3dsExtraUs);
         return true;
     }
     if (!strcmp(verb, "TOUCH")) {
@@ -435,9 +524,10 @@ void DebugLink_Poll(uint32_t *held, uint32_t *down)
     }
 }
 
-void DebugLink_SetFps(unsigned fps)
+void DebugLink_SetFps(unsigned fps, unsigned shown)
 {
     sFps = fps;
+    sShown = shown;
 }
 
 uint64_t PortProfileTicks(void)

@@ -68,10 +68,15 @@ static uint32_t sDirtyBitmap[PPU_GPU3DS_SLOT_COUNT / 32];
 static PpuGpu3DSVertex* sVertexBuffers[2];
 static C3D_BufInfo sBufferInfo[2];
 static unsigned sBuildBuffer, sDrawnBuffer = 1;
+/* The built frame's BG tint as TEV constants (0x00BBGGRR, 8-bit: the 5-bit offset << 3), what to add and what to
+ * subtract (ResetTev); 0 and 0 without one. sTevTint*: the tint the combiners are set for now. */
+static u32 sBgTintAdd, sBgTintSub, sTevTintAdd = 0xffffffffu, sTevTintSub = 0xffffffffu;
 /* Generation of each background's map slice, and the one each buffer holds (0: none). */
 static uint32_t sSliceGeneration[4], sBufferSliceGeneration[2][4];
 static uint16_t* sAtlasShadow;
 static uint16_t* sRingShadow[PPU_GPU3DS_RING_COUNT];
+/* The shadow is in linear memory: the commit moves it into the texture with the GPU's DMA. */
+static bool sRingShadowLinear[PPU_GPU3DS_RING_COUNT];
 static uint32_t sRingCells[PPU_GPU3DS_RING_CELLS / 32];
 static bool sCommitPending;
 /* The second vertex buffer and the copies could be allocated: without them the build writes
@@ -248,8 +253,10 @@ void PortPpuGpu3DS_Shutdown(void) {
     free(sAtlasShadow);
     sAtlasShadow = NULL;
     for (unsigned ring = 0; ring < PPU_GPU3DS_RING_COUNT; ++ring) {
-        free(sRingShadow[ring]);
+        if (sRingShadowLinear[ring]) linearFree(sRingShadow[ring]);
+        else free(sRingShadow[ring]);
         sRingShadow[ring] = NULL;
+        sRingShadowLinear[ring] = false;
     }
     sCommitPending = false;
     free(sCache);
@@ -506,6 +513,16 @@ bool PortPpuGpu3DS_Init(void) {
         C3D_TexFlush(&sRingTex[ring]);
         C3D_TexSetFilter(&sRingTex[ring], GPU_NEAREST, GPU_NEAREST);
         C3D_TexSetWrap(&sRingTex[ring], GPU_REPEAT, GPU_REPEAT);
+        /* The shadow moves to linear memory while 4 MiB of it stay free for the rest. */
+        if (sCanBuildAhead && !sRingShadowLinear[ring] && linearSpaceFree() > sRingTex[ring].size + (4u << 20)) {
+            uint16_t* const linear = linearMemAlign(sRingTex[ring].size, 0x80);
+            if (linear) {
+                memset(linear, 0, sRingTex[ring].size);
+                free(sRingShadow[ring]);
+                sRingShadow[ring] = linear;
+                sRingShadowLinear[ring] = true;
+            }
+        }
         PpuGpu3DS_RingSetStorage(sCache, ring, sCanBuildAhead ? sRingShadow[ring] : (uint16_t*)sRingTex[ring].data);
     }
 
@@ -664,7 +681,17 @@ bool PortPpuGpu3DS_Preflight(const PpuGpu3DSFrameView* frame) {
     sCommands.batchCount = 0;
     const uint64_t buildStartTick = svcGetSystemTick();
     Platform3DS_SetStage(22);
-    PpuGpu3DS_CacheBeginFrame(sCache, frame->memory.bg_palette,
+    /* Under a uniform BG tint (PpuGpu3DSFrameView::bgTint) the tiles keep the base palette and ResetTev adds the
+     * tint when the BG layers are drawn; the frame drawn next is this one, so the constants are kept until then. */
+    sBgTintAdd = sBgTintSub = 0;
+    if (frame->bgTilePalette) {
+        for (unsigned channel = 0; channel < 3u; ++channel) {
+            const int d = frame->bgTint[channel];
+            if (d > 0) sBgTintAdd |= (u32)(d << 3) << (channel * 8u);
+            else if (d < 0) sBgTintSub |= (u32)(-d << 3) << (channel * 8u);
+        }
+    }
+    PpuGpu3DS_CacheBeginFrame(sCache, frame->bgTilePalette ? frame->bgTilePalette : frame->memory.bg_palette,
                               frame->memory.obj_palette, ++sFrame);
     if (!PpuGpu3DS_BuildCommands(frame, sCache, sCanBuildAhead ? sAtlasShadow : (uint16_t*)sAtlas.data,
                                  &sCommands)) {
@@ -797,6 +824,22 @@ static bool CommitRings(void) {
         size_t offset, bytes;
         if (!sRingTex[ring].data || !PpuGpu3DS_RingTakeDirty(sCache, ring, &offset, &bytes, sRingCells)) continue;
         uint16_t* const texels = (uint16_t*)sRingTex[ring].data;
+        if (sRingShadow[ring] && sRingShadowLinear[ring]) {
+            /* The GPU's DMA copies the span, after the cache has written the shadow back; the GPU
+             * finished the frame before (the commit follows FrameBegin) and runs the copy before
+             * this frame's drawing, in queue order. The shadow holds every cell, so the clean
+             * cells in the span are copied as they are. No CPU copy, and the texture is never in
+             * the CPU's cache. */
+            if (!Platform3DS_CleanDataCache((uint8_t*)sRingShadow[ring] + offset, bytes)) return false;
+            /* One line of the whole span, no gap: a plain copy (line sizes count 16 bytes). */
+            const u32 dim = GX_BUFFER_DIM((u32)(bytes >> 4u), 0u);
+            if (R_FAILED(GX_TextureCopy((u32*)(void*)((uint8_t*)sRingShadow[ring] + offset), dim,
+                                        (u32*)(void*)((uint8_t*)texels + offset), dim, bytes, GX_TRANSFER_RAW_COPY(1))))
+                return false;
+            sStats.atlasFlushBytes += bytes;
+            ++sStats.atlasFlushCalls;
+            continue;
+        }
         if (sRingShadow[ring]) {
             const unsigned firstCell = (unsigned)(offset / (64u * sizeof(uint16_t)));
             const unsigned lastCell = firstCell + (unsigned)(bytes / (64u * sizeof(uint16_t))) - 1u;
@@ -948,10 +991,17 @@ static uint32_t sTintKey;
 static void ResetTev(const PpuGpu3DSBatch* batch) {
     const uint32_t key = TevKey(batch);
     const uint32_t tint = TintOf(batch);
-    if (key == sTevKey && tint == sTintKey) return;
+    /* Only the BG layers' palette is tinted (the game recolours BG and leaves OBJ); the backdrop is a flat colour
+     * from the real palette already. The texture's 5-bit channels come in as (c << 3) | (c >> 2), so adding or
+     * subtracting d << 3 with the combiners' saturation and writing back to 5 bits is exactly clamp(c + d). */
+    const bool bgTinted = tint == 0 && batch->layer <= PPU_GPU3DS_BG3 && (sBgTintAdd | sBgTintSub) != 0;
+    const u32 tintAdd = bgTinted ? sBgTintAdd : 0, tintSub = bgTinted ? sBgTintSub : 0;
+    if (key == sTevKey && tint == sTintKey && tintAdd == sTevTintAdd && tintSub == sTevTintSub) return;
     sTevKey = key;
     sTintKey = tint;
-    for (int stage = 0; stage < 3; ++stage)
+    sTevTintAdd = tintAdd;
+    sTevTintSub = tintSub;
+    for (int stage = 0; stage < 4; ++stage)
         C3D_TexEnvInit(C3D_GetTexEnv(stage));
     C3D_TexEnv* texture = C3D_GetTexEnv(0);
     C3D_TexEnvSrc(texture, C3D_Both, GPU_TEXTURE0, GPU_TEXTURE0,
@@ -964,11 +1014,22 @@ static void ResetTev(const PpuGpu3DSBatch* batch) {
         C3D_TexEnvSrc(texture, C3D_RGB, GPU_CONSTANT, GPU_CONSTANT, GPU_CONSTANT);
         return;
     }
+    int next = 1;
+    for (unsigned op = 0; op < 2u; ++op) {
+        const u32 constant = op == 0 ? tintAdd : tintSub;
+        if (constant == 0) continue;
+        C3D_TexEnv* stage = C3D_GetTexEnv(next++);
+        C3D_TexEnvColor(stage, constant);
+        C3D_TexEnvSrc(stage, C3D_RGB, GPU_PREVIOUS, GPU_CONSTANT, GPU_PREVIOUS);
+        C3D_TexEnvFunc(stage, C3D_RGB, op == 0 ? GPU_ADD : GPU_SUBTRACT);
+        C3D_TexEnvSrc(stage, C3D_Alpha, GPU_PREVIOUS, GPU_PREVIOUS, GPU_PREVIOUS);
+        C3D_TexEnvFunc(stage, C3D_Alpha, GPU_REPLACE);
+    }
     if (batch->effect != PPU_GPU3DS_EFFECT_BRIGHTEN &&
         batch->effect != PPU_GPU3DS_EFFECT_DARKEN)
         return;
 
-    C3D_TexEnv* effect = C3D_GetTexEnv(1);
+    C3D_TexEnv* effect = C3D_GetTexEnv(next);
     const u32 constant =
             (batch->effect == PPU_GPU3DS_EFFECT_BRIGHTEN ? 0x00ffffffu : 0) |
             (Coefficient8(batch->evy) << 24u);
@@ -1252,13 +1313,14 @@ static void CopyLeftOutput(void) {
         quad[corner].v = PpuGpu3DS_PackUV(kY[corner] < 0.0f ? v0 : v1);
     }
     Platform3DS_CleanDataCache(quad, 4u * sizeof(*quad));
-    for (int stage = 0; stage < 3; ++stage)
+    for (int stage = 0; stage < 4; ++stage)
         C3D_TexEnvInit(C3D_GetTexEnv(stage));
     C3D_TexEnv* env = C3D_GetTexEnv(0);
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_TEXTURE0, GPU_TEXTURE0);
     C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
     sTevKey = 0xffffffffu;
     sTintKey = 0xffffffffu;
+    sTevTintAdd = sTevTintSub = 0xffffffffu;
     C3D_TexSetFilter(&sOutputTexture, GPU_NEAREST, GPU_NEAREST);
     C3D_TexBind(0, &sOutputTexture);
     sBoundTexture = UINT8_MAX;
@@ -1448,6 +1510,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
     sTevKey = 0xffffffffu;
     sBlendKey = 0xffffffffu;
     sTintKey = 0xffffffffu;
+    sTevTintAdd = sTevTintSub = 0xffffffffu;
     for (int stage = 0; stage < 6; ++stage)
         C3D_TexEnvInit(C3D_GetTexEnv(stage));
     C3D_TexSetFilter(&sAtlas, GPU_NEAREST, GPU_NEAREST);
@@ -1544,7 +1607,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
     /* The iris (PpuGpu3DSFrameView::irisLines): the backdrop outside the circle,
      * before the fade quad so a fade darkens it as PAL_RAM's backdrop was. */
     if (sIrisIndexCount != 0 && pass != PASS_BASE) {
-        for (int stage = 0; stage < 3; ++stage)
+        for (int stage = 0; stage < 4; ++stage)
             C3D_TexEnvInit(C3D_GetTexEnv(stage));
         C3D_TexEnv* env = C3D_GetTexEnv(0);
         const u32 r = sIrisColor & 31u, g = (sIrisColor >> 5u) & 31u, b = (sIrisColor >> 10u) & 31u;
@@ -1568,7 +1631,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
      * is linear, so it commutes with the alpha blends and the fades the frame
      * already did; the target's 5-bit channels quantise it as PAL_RAM did. */
     if (sFadeWeight != 0 && gPpuGpu3DSFadeQuadDisable == 0 && pass != PASS_BASE) {
-        for (int stage = 0; stage < 3; ++stage)
+        for (int stage = 0; stage < 4; ++stage)
             C3D_TexEnvInit(C3D_GetTexEnv(stage));
         C3D_TexEnv* env = C3D_GetTexEnv(0);
         C3D_TexEnvSrc(env, C3D_Both, GPU_CONSTANT, GPU_CONSTANT, GPU_CONSTANT);
@@ -1587,7 +1650,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
                          sIndices + PPU_GPU3DS_CLEAR_FIRST_INDEX);
     }
 
-    for (int stage = 0; stage < 3; ++stage)
+    for (int stage = 0; stage < 4; ++stage)
         C3D_TexEnvInit(C3D_GetTexEnv(stage));
     C3D_BlendingColor(0);
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO,

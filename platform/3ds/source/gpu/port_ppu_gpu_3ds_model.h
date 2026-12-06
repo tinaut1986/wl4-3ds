@@ -156,6 +156,22 @@ typedef struct PpuGpu3DSRing {
     uint32_t dirtyFirst, dirtyLast;
     uint32_t dirtyCells[PPU_GPU3DS_RING_CELLS / 32];
     bool dirty;
+    /* Per ring row: what its cells were last brought up to date from (the map
+     * entries, their zones, the columns and the palettes). A row seen again
+     * unchanged is skipped without looking at its cells, which was most of
+     * the ring's cost: ~6000 cells a frame looked at for ~6 decoded. */
+    struct PpuGpu3DSRingRowSeen {
+        uint32_t row, firstTileX, cLo, cHi, available, screenBase, generations, epoch;
+        int shadowBase;
+        uint8_t sources;
+        bool valid;
+    } rowSeen[PPU_GPU3DS_RING_ROWS];
+    uint16_t rowEntries[PPU_GPU3DS_RING_ROWS][64];
+    uint8_t rowZones[PPU_GPU3DS_RING_ROWS][64];
+    /* Bumped when every cell loses its key (a new character base or depth):
+     * every row is looked at again. Stale character data clears the rows of
+     * the cells it touches instead. */
+    uint32_t epoch;
 } PpuGpu3DSRing;
 
 enum { PPU_GPU3DS_MEMO_SIZE = 512, PPU_GPU3DS_RING_MEMO_SIZE = 1024 };
@@ -282,6 +298,12 @@ typedef struct PpuGpu3DSFrameView {
      * view's: WL4's Full View, where the game opens WIN1 over the whole GBA screen to keep its
      * blend out of the rest (port/include/port/view.h). */
     bool windowsToViewEdges;
+    /* A uniform tint of the BG palette the renderer applies itself: when the frontend finds that every BG colour is
+     * a base palette's plus one offset per channel (WL4's escape, which recolours all 256 every few frames), the
+     * tiles are decoded from bgTilePalette, which does not change, and the BG layers are drawn with bgTint added
+     * (5-bit units, -31..31; clamped per channel as the game does). NULL: decode from memory.bg_palette, no tint. */
+    const uint16_t* bgTilePalette;
+    int8_t bgTint[3];
     /* OAM Y at or past objYWrap, or flagged in objYNegative, is above the top
      * (y - 256): the frame's logical height, as mode1.c's
      * mode1_obj_y_wrap_threshold, and the port's per-entry metadata. */
@@ -530,7 +552,8 @@ extern uint32_t gPpuGpu3DSLastBands, gPpuGpu3DSLastVertices, gPpuGpu3DSLastBatch
 
 extern uint32_t gPpuGpu3DSRingWhy[4];
 extern volatile uint8_t gPpuGpu3DSBandMergeDisable;
-extern uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits;
+extern uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits, gPpuGpu3DSRingVisits,
+        gPpuGpu3DSRingRowSkips;
 extern volatile uint8_t gPpuGpu3DSRingDisable, gPpuGpu3DSRingMemoDisable;
 extern uint32_t gPpuGpu3DSBankChanges[16];
 /* Layers patched instead of rebuilt, and why a patch was refused (build_bg_map). */

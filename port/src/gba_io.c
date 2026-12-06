@@ -66,6 +66,7 @@
 #define VBLANK_LAST_LINE 226  // DISPSTAT's VBlank flag is clear on the last line
 
 static uint8_t *sIo;
+#define BEFORE_LOW_END 0xE0u  // up to the last DMA control register
 static uint8_t sBefore[PORT_IO_SIZE];  // the registers before the trapped instruction ran
 static unsigned int sLine;
 static int sInHBlank;
@@ -461,7 +462,12 @@ static void BeforeAccess(uintptr_t address, int isWrite, uintptr_t pc)
         // callback, whose IF acknowledgement then clears it before the main loop wakes.
         PortIoAdvance();
     }
-    memcpy(sBefore, sIo, PORT_IO_SIZE);
+    // Only the registers AfterAccess compares (the display status and line, the affine
+    // references, sound, DMA, KEYINPUT, IE/IF): copying the whole kilobyte was ~30% of an
+    // access on the Old 3DS, thousands of times a frame in raster effects.
+    memcpy(sBefore, sIo, BEFORE_LOW_END);
+    memcpy(sBefore + REG_KEYINPUT, sIo + REG_KEYINPUT, 2);
+    memcpy(sBefore + REG_IE, sIo + REG_IE, 4);
 }
 
 // Passes the bytes a store wrote to the sound registers on to the sound hardware, in order.

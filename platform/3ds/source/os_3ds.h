@@ -14,6 +14,22 @@ void Os3dsInstallExceptionHandler(void);
 unsigned long Os3dsTrapCount(void);
 // The code address and lr of the last trapped I/O access.
 void Os3dsLastTrap(uint32_t *pc, uint32_t *lr);
+
+// Where the main thread is in its frame, for the watchdog's report (main_3ds.c's kMainPhases).
+enum {
+    MAIN3DS_INPUT,
+    MAIN3DS_GAME,
+    MAIN3DS_VIDEO_BUILD,
+    MAIN3DS_VIDEO_BEGIN,
+    MAIN3DS_VIDEO_COMMIT,
+    MAIN3DS_VIDEO_DRAW,
+    MAIN3DS_VIDEO_END,
+    MAIN3DS_AUDIO,
+    MAIN3DS_SAVE,
+    MAIN3DS_STATS,
+    MAIN3DS_PHASES
+};
+extern volatile uint8_t gMain3dsPhase;
 // The traps the kernel delivered, and the trapping instructions patched to skip it (os_3ds.c).
 void Os3dsPatchStats(unsigned long *kernelTraps, unsigned long *patched, unsigned long *unpatched);
 unsigned long Os3dsRedirectCount(void);

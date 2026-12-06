@@ -32,8 +32,15 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
     watchdog: last I/O in `PollInput` from `CheckSoftReset`). The New 3DS, the same evening,
     stopped answering with Luma's exception screen; its dump (`crash_dump_00000008`) is a
     prefetch abort in kernel mode (pc 0x10000, last fault 0x088480D4). Neither reproduced.
-    Later that evening the New 3DS twice did not come back after an install's restart; it
-    needs relaunching by hand (it is on .18).
+    Later that evening the New 3DS twice did not come back after an install's restart. Its
+    log-prev shows what that was: not the restart but the start that followed, hung at frame 5
+    (mode 0/3) with the last I/O in `PollInput` from `CheckSoftReset`, as the 2DS's in the
+    morning. Then the Old 2DS hung at step 0 on every start of a PROFILE build with Full View
+    saved on (twice; no watchdog line, no crash.txt, the game's FTP silent); with Full View
+    off the same build started. The New 3DS (no speedup) started that build, and the next one,
+    with Full View saved on, so the cause is not found. The watchdog only reported after the
+    first frame and said nothing of the main thread: it now reports from the start and names
+    the main thread's phase (8b6a058), for the next one.
   - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
     the output sample (no clipping found on the PC); waiting for their ear.
   - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
@@ -46,7 +53,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
-| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | in progress, not pushed; .24 on the Old 2DS, .18 on the New 3DS |
+| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene 59-60 fps with the GPU tint, not merged); PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
 
 ## Decisions log
 
@@ -132,6 +139,96 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D17 (2026-12-06) The escape scene: 26 -> 59-60 fps on the Old 2DS.** After
+  D16 (30 fps), on `perf/old3ds-60fps`, Full View on, frame skip off (owner: "quiero FPS
+  reales", and 3D later): (1) a layer whose consecutive bands differ only in horizontal scroll
+  (the ripple) is drawn from its ring as one group, a quad per band at its own scroll, instead of
+  one pass per band (`bands_differ_in_hofs_only`, `build_text_bg_ring_group`; SITE POKE
+  `gPpuGpu3DSWaveGroupDisable` 1 for an A/B): 30 -> 40. (2) An HBlank alone while the game waits
+  in its main-loop halt runs its handler in `PortFrameRun` instead of resuming the coroutine
+  (two context switches a line), and `PortLookupGbaFunction` remembers its last answers: 40 ->
+  42-44. (3) 4bpp ring cells decode two rows at a time (a 32-bit store per 2x2 block column,
+  texels identical) and the character digest runs four FNV lanes with prefetch: ringdigest 56 ->
+  32 ms/s, 44-46 fps. Left: the game rewrites every BG bank every frame (the tint pulse,
+  `UpdatePaletteInterpolation`), so ~3.8k ring cells are recoloured a frame (~2 ms); with the
+  palette frozen the scene is at 60. The loop is serial (game ~5.7 + build ~8 + draw ~1.8 ms):
+  at ~16 ms a frame a third of the frames miss the VBlank, hence ~44 with ~280 ms/s idle. 60
+  needs the frame under ~14 ms. Options for the owner: the tint as a GPU colour offset (not
+  bit-identical where a channel clamps), recolouring over two frames (a frame of mixed tint), or
+  the game step on the other core while the previous frame is built (a VRAM/palette/OAM snapshot
+  per frame; also what 3D will need). Owner chose the other core. Measured first with `SITE
+  CORE1` in the escape scene on the Old 2DS: at the 30% the CIA allows, 1 ms of work on core 1
+  took 3-17 ms of wall time, 3 ms took 10-31 and 5 ms took 15-28; at 80% (`MaxCpu` raised for
+  the test only; it starved audio and FTP in October) 5 ms took 6.6-7 ms with runs of 14, and
+  3 ms runs of 11. Work with a 16.7 ms deadline cannot rely on core 1 of an Old 3DS, so the game
+  step stays on core 0 there (a New 3DS's core 2 would do, but it already keeps 60).
+  Then general cuts (owner: "Adelante"). Timed per ring on the console: the escape's palette
+  does not change every frame but about one in four, and that frame recolours every visible
+  cell of the four layers (~4500 cells: decode or memo copy into the shadow, then the commit's
+  copy into the texture, over 1 MB of memory traffic); its `ringcells` is ~11 ms of a 24 ms
+  frame, the other three frames take ~11 ms in all. The drops are those frames. A cache miss
+  costs ~60 cycles on the Old 2DS while the game runs (`MEMLAT`, a temporary probe), and a
+  recoloured cell ~2 us, so no rework of the CPU path brings that frame under ~4-5 ms. Kept:
+  ring rows compared with the map in place, word by word (0.75 -> 0.43 ms a frame); going
+  through the cells a column at a time (the ring's memory order) changed nothing and was
+  dropped. Portal 45-48 fps, level 60. Owner chose spreading the recolouring: a per-frame budget,
+  cells only one palette step behind and only for banks whose steps come two frames apart or
+  more. It made the portal slower (36-44): every bank steps ~every 4 drawn frames but not
+  together, the average recolour load alone is ~2.5 ms a frame, and the waiting rows are gone
+  through again each frame. Dropped. Kept instead: the rings' shadows in linear memory and the
+  commit by `GX_TextureCopy` (0.93 -> 0.28 ms a frame), portal 47-48. Found on the way: the
+  ring key's generation overlapped its palette-free bit (after 8192 steps of a bank its cells
+  kept their colours); fixed. The escape's tint stays the one load that keeps that scene under
+  60 on an Old 3DS; what is left is drawing it on the GPU (not exact where a channel clamps).
+  Owner: "Adelante" to the GPU tint. `video_3ds.c` (`FindBgTint`) compares PLTT's BG half with
+  the base palette the game keeps at 0x02020400: per channel the most common offset; accepted
+  when colour 0 is equal and every channel of every colour is base + offset, or (a colour the
+  room offset clamps, which ramps by less) between base and base + offset. The renderer then
+  decodes the BG tiles from the base (`PpuGpu3DSFrameView::bgTilePalette`; it does not change,
+  so nothing is recoloured) and `ResetTev` adds the offset to the BG layers in one or two TEV
+  stages (GPU_ADD of d << 3, GPU_SUBTRACT of -d << 3, before brighten/darken): the texture's
+  channel comes in as (c << 3) | (c >> 2), so with the combiners' saturation and the 5-bit
+  target that is exactly clamp(c + d). Only a clamped colour in the middle of a ramp is ahead of
+  the game's by a few steps. OBJ, the backdrop and the iris keep the real palette. The escape's
+  grayscale (states 15-17) and any other palette fail the test and are drawn as before. SITE
+  POKE `gVideo3dsBgTintOff` 1 turns it off for an A/B. Portal 59-60 fps (slowest frame 16-17 ms,
+  0-1 late a second; it was 47-48), level 60, the grayscale phase 56.
+- **D16 (2026-12-06) Raster effects without the register emulation.** Owner: the escape (portal
+  open, timer running) "va muy mal" on the Old 2DS: 26-28 steps a second. Timed on the console:
+  the HBlank interrupt took ~300 ms a second, 228 lines a frame of the escape ripple
+  (`HBlankCopyBg3HOffsetFromLineOffsets`), each line 3-4 register accesses at ~12 us of patched
+  emulation (`gba_io.c` copied the whole 1 KiB register block per access). On the 3DS the
+  per-line callbacks in `hblank.c` now reach VCOUNT and the scroll registers through
+  `PortIoHost()` (`HBLANK_IO`; neither has an effect in the emulation) and the HBlank
+  acknowledgement writes IF the same way, with the store's semantics; the emulation copies only
+  the registers it compares (~30% of an access). HBlank 300 -> 44 ms/s, game 16 -> 6.4 ms a
+  step. The scene is then held at 30 by the renderer: BG3 in 41 bands, ~455 batches a frame,
+  ~11.5 ms of build (next). The PC keeps its path (it is 64-bit; some callbacks keep the
+  address in a u32).
+- **D15 (2026-12-06) The frame drop log.** Owner: "si hay bajadas de FPS, ¿las estás logrando?".
+  Only the last second was visible (SITE STATE). `drops_3ds.c` keeps, in memory (an SD write in
+  play would make its own drop), the last 256 seconds in which the game ran under 59 steps, a frame
+  was not drawn (in 30 FPS mode, beyond every other) or a pass started more than 25 ms after the one
+  before: where the game was (mode, passage/stage/room, Full View, frame skip) and the slowest
+  pass by part (input, game, video, GPU wait, audio, save), plus the second's totals. `SITE
+  DROPS` and the game's exit write it to `debug/drops.txt`. First reading, Old 2DS: single 33 ms
+  passes in menu transitions, 15 ms of them waiting for the GPU.
+  The owner's first play (Old 2DS, Full View): a late frame nearly every second in a level, with
+  11-17 ms before the game step: LogPath writes a log.txt line at each key change and fflush
+  waited for the SD card on the main thread. Log lines now go to a buffer that a thread above the
+  main one writes (main_3ds.c); 90 key changes in a row then cost 0.0-0.1 ms. Also seen: a room
+  change is one ~38 ms game step (the room load, behind the fade), a save write ~95 ms (the
+  SRAM file, in menus), and seconds in a level with ~16 ms of video building plus ~13 ms of
+  GPU wait (to profile).
+- **D14 (2026-12-06) Frame skip, as MZM's.** Owner, seeing frame drops on the Old 2DS: "un frame
+  skip similar al de mzm". OPTIONS -> FRAME SKIP (`frame_skip` in settings.cfg): AUTO (default)
+  skips the drawing of a step that is more than half a refresh behind a clock of game time, so
+  the game keeps 60 steps a second and the picture judders; 30 FPS draws every other step and
+  sleeps the other to the clock; OFF draws every step. The clock counts a step as 4482000 ticks, a
+  little over the 3DS refresh, so a scene that keeps 60 never skips by rounding. While frames are
+  skipped the drawn one uses an OAM where each slot hidden now keeps what it showed in a skipped
+  step (MZM's merge; attribute 3, the affine parameters, stays current). Old 2DS, Full View level
+  with `SITE SLOW 6000`: OFF 35 fps and a slower game, AUTO 60 steps and 30 shown.
 - **D13 (2026-12-06) Old 3DS performance, first round.** Measured on the New 3DS with
   `no-speedup.flag` and on the owner's Old 2DS (same figures within a few %), level of state 3, ms
   per second: renderer build ~240, game logic ~130-150 (m4a mixer ~20 of it), APU ~122, the
@@ -161,6 +258,10 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   inside the 400-pixel view, one batch each (134 batches a frame instead of ~24, draw ~6.8 ms):
   the frontend marks them hidden (`objHidden`). Old 2DS, Full View level 30 -> 59-60 fps; what is
   left of video there is the ring build (~3 ms a frame for the cells, ~1.3 the digest).
+  Fourth step: the rings looked at ~6000 cells a frame to decode ~6; each ring row now
+  remembers what it was built from and an unchanged row is skipped (ringcells 162 -> 39 ms/s,
+  video 574 -> 437 ms/s, New 3DS without speedup, Full View level). The chunk digest
+  (~78 ms/s) is what is left there.
 - **D12 (2026-12-06) Save states independent of the build.** Owner: "que no dependan de la
   versión que hay instalada". Everything the game keeps is in GBA memory at fixed addresses (the
   3DS block is at constant addresses too), ROM data is read at its ROM address and function

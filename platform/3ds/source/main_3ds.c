@@ -18,6 +18,7 @@
 #include "gba/gba_hw.h"
 #include "os_3ds.h"
 #include "port/audio.h"
+#include "drops_3ds.h"
 #include "port/frame.h"
 #include "port/gba_functions.h"
 #include "port/gba_io.h"
@@ -47,21 +48,114 @@ static FILE *sLog;
 static bool sReplay;  // input.keys is pressed (main)
 static LightLock sLogLock = 1; // LightLock_Init's value
 
-static void LogToFile(const char *format, va_list args)
+// While the game runs, log lines go to a buffer and a thread writes them: a write to the SD card
+// waits ~11 ms for the card, which on the main thread made a frame late at every key change
+// (LogPath). The thread is above the main one, so a main thread stuck in a loop does not hold the
+// lines back; while it waits for the card, the main thread runs. Before the thread starts and
+// after it stops, lines are written at once.
+#define LOG_PENDING 8192
+static char sLogPending[LOG_PENDING];
+static unsigned sLogPendingLength;
+static LightLock sLogFileLock = 1;  // the file and sLog: one writer at a time
+static LightEvent sLogEvent;
+static volatile bool sLogWriterRun;
+static Thread sLogWriter;
+
+static void LogOpen(void)
 {
-    LightLock_Lock(&sLogLock);
     if (sLog == NULL) {
         // The last run's log survives one start, for a run that froze the console.
         remove(WL4_3DS_DATA_DIR "log-prev.txt");
         rename(WL4_3DS_DATA_DIR "log.txt", WL4_3DS_DATA_DIR "log-prev.txt");
         sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
     }
-    if (sLog != NULL) {
-        vfprintf(sLog, format, args);
-        fputc('\n', sLog);
-        fflush(sLog);
+}
+
+// Writes the buffered lines; they are taken from the buffer first, so sLogLock is not held
+// while the card is written.
+static void LogFlushPending(void)
+{
+    static char chunk[LOG_PENDING];
+    unsigned length;
+
+    LightLock_Lock(&sLogFileLock);
+    LightLock_Lock(&sLogLock);
+    length = sLogPendingLength;
+    memcpy(chunk, sLogPending, length);
+    sLogPendingLength = 0;
+    LightLock_Unlock(&sLogLock);
+    if (length > 0) {
+        LogOpen();
+        if (sLog != NULL) {
+            fwrite(chunk, 1, length, sLog);
+            fflush(sLog);
+        }
+    }
+    LightLock_Unlock(&sLogFileLock);
+}
+
+static void LogWriter(void *arg)
+{
+    (void)arg;
+    while (sLogWriterRun) {
+        LightEvent_Wait(&sLogEvent);
+        LogFlushPending();
+    }
+    LogFlushPending();
+}
+
+static void LogWriterStart(void)
+{
+    s32 priority = 0x30;
+
+    LightEvent_Init(&sLogEvent, RESET_ONESHOT);
+    sLogWriterRun = true;
+    svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+    sLogWriter = threadCreate(LogWriter, NULL, 8 * 1024, priority > 0x18 ? priority - 1 : 0x18, 0, false);
+    if (sLogWriter == NULL)
+        sLogWriterRun = false;
+}
+
+static void LogWriterStop(void)
+{
+    if (sLogWriter != NULL) {
+        sLogWriterRun = false;
+        LightEvent_Signal(&sLogEvent);
+        threadJoin(sLogWriter, U64_MAX);
+        threadFree(sLogWriter);
+        sLogWriter = NULL;
+    }
+    LogFlushPending();
+}
+
+static void LogToFile(const char *format, va_list args)
+{
+    char line[256];
+    int n = vsnprintf(line, sizeof(line) - 1, format, args);
+
+    if (n < 0)
+        return;
+    if (n > (int)sizeof(line) - 2)
+        n = sizeof(line) - 2;
+    line[n++] = '\n';
+    LightLock_Lock(&sLogLock);
+    if (sLogWriterRun && sLogPendingLength + n <= LOG_PENDING) {
+        memcpy(sLogPending + sLogPendingLength, line, n);
+        sLogPendingLength += n;
+        LightLock_Unlock(&sLogLock);
+        LightEvent_Signal(&sLogEvent);
+        return;
     }
     LightLock_Unlock(&sLogLock);
+    // No writer, or the buffer is full: the buffered lines, then this one, now.
+    LogFlushPending();
+    LightLock_Lock(&sLogFileLock);
+    LogOpen();
+    if (sLog != NULL) {
+        fwrite(line, 1, n, sLog);
+        fflush(sLog);
+    }
+    LightLock_Unlock(&sLogFileLock);
 }
 
 void Os3dsLogQuiet(const char *format, ...)
@@ -96,7 +190,19 @@ void Os3dsLog(const char *format, ...)
 
 void Os3dsCrashReport(const char *text)
 {
-    FILE *f = fopen(WL4_3DS_DATA_DIR "crash.txt", "w");
+    FILE *f;
+
+    // The buffered log lines, unless the crash came while the log was being written.
+    if (LightLock_TryLock(&sLogFileLock) == 0) {
+        if (LightLock_TryLock(&sLogLock) == 0) {
+            LightLock_Unlock(&sLogLock);
+            LightLock_Unlock(&sLogFileLock);
+            LogFlushPending();
+        } else {
+            LightLock_Unlock(&sLogFileLock);
+        }
+    }
+    f = fopen(WL4_3DS_DATA_DIR "crash.txt", "w");
 
     if (f != NULL) {
         fputs(text, f);
@@ -268,6 +374,11 @@ static void ConsoleStatus(unsigned int frames, unsigned long traps, unsigned lon
 // core) that writes to log.txt where the game was when frames stop for 3 seconds. The HOME
 // menu stops frames too; the line is then harmless.
 static volatile bool sWatchdogRun = true;
+volatile uint8_t gMain3dsPhase;
+static const char *const kMainPhases[MAIN3DS_PHASES] = {
+    "input", "game", "video build", "video begin (GPU frame)", "video commit", "video draw",
+    "video end (bottom, FrameEnd)", "audio", "save", "stats",
+};
 
 static void Watchdog(void *arg)
 {
@@ -286,19 +397,75 @@ static void Watchdog(void *arg)
             reported = false;
             continue;
         }
-        if (++still >= 6 && !reported && frames > 0) {
+        // Also before the first frame: the start-up hangs seen so far stopped at frame 0 or soon after.
+        if (++still >= 6 && !reported) {
             struct BottomGame game;
             uint32_t pc, lr;
 
             BottomGameRead(&game);
             Os3dsLastTrap(&pc, &lr);
             Os3dsLogQuiet("watchdog: no frame for 3 s at frame %u step %u, mode %d/%d room %u; "
-                          "last I/O at exe+%lX (lr exe+%lX)",
+                          "last I/O at exe+%lX (lr exe+%lX); main thread in %s",
                           frames, PortFrameSteps(), game.mainMode, game.subMode, game.room,
-                          (unsigned long)(pc - 0x00100000u), (unsigned long)(lr - 0x00100000u));
+                          (unsigned long)(pc - 0x00100000u), (unsigned long)(lr - 0x00100000u),
+                          gMain3dsPhase < MAIN3DS_PHASES ? kMainPhases[gMain3dsPhase] : "?");
             reported = true;
         }
     }
+}
+
+// Frame skip (settings_3ds.h), as MZM's (port/port_bios.c there). The game steps 60 times a second
+// whatever is drawn; a clock of where game time has got to, one refresh a step, decides:
+//   AUTO: draw while the game is not behind real time; while it is behind, skip the drawing and
+//         go straight to the next step, so the game catches up: the picture judders, the game
+//         does not slow down.
+//   30:   draw every other step; on the skipped one, sleep until real time reaches the clock, so a
+//         pair lasts two refreshes however long the drawing took.
+// After a stall (the HOME menu, a slow SD write) the clock starts again from now instead of
+// chasing it. A step is counted a little longer than the 3DS refresh (4481136 ticks), so a scene
+// that keeps 60 never falls behind the clock by rounding and never skips.
+#define FRAME_SKIP_STEP_TICKS 4482000LL
+
+static u64 sSkipClock;
+static unsigned sSkipParity;
+
+// Decides for the step that just ran; true skips its drawing. *sleptTicks: the pacing sleep.
+static bool FrameSkipThisStep(unsigned mode, u64 *sleptTicks)
+{
+    u64 now = svcGetSystemTick();
+    s64 drift;
+
+    *sleptTicks = 0;
+    if (mode == SETTINGS3DS_SKIP_OFF) {
+        sSkipClock = 0;
+        return false;
+    }
+    if (sSkipClock == 0)
+        sSkipClock = now;
+    sSkipClock += FRAME_SKIP_STEP_TICKS;
+    drift = (s64)(sSkipClock - now);  // > 0: the game is ahead of real time
+    if (drift < -4 * FRAME_SKIP_STEP_TICKS || drift > 4 * FRAME_SKIP_STEP_TICKS) {
+        sSkipClock = now;
+        sSkipParity = 0;
+        return false;
+    }
+    if (mode == SETTINGS3DS_SKIP_30) {
+        sSkipParity ^= 1;
+        if (sSkipParity == 0)
+            return false;
+        if (drift > 0) {
+            svcSleepThread(drift * 1000000000LL / SYSCLOCK_ARM11);
+            *sleptTicks = (u64)drift;
+        }
+        return true;
+    }
+    // AUTO: drawing waits for the screen, so the game is never ahead for long; a lead is dropped,
+    // and only a step more than half a refresh late is skipped.
+    if (drift > 0) {
+        sSkipClock = now;
+        return false;
+    }
+    return drift < -FRAME_SKIP_STEP_TICKS / 2;
 }
 
 #ifdef WL4_3DS_FTP
@@ -310,6 +477,7 @@ static bool CrashRestart(void)
     Os3dsLog("Restarting after the crash");
     FtpServer_Stop();
     aptSetChainloaderToSelf();
+    LogWriterStop();
     if (sLog != NULL)
         fclose(sLog);
     Audio3dsExit();
@@ -321,7 +489,7 @@ int main(void)
 {
     char romPath[256];
     u64 started, last, gameTicks, videoTicks, audioTicks;
-    unsigned int lastFrames = 0;
+    unsigned int lastFrames = 0, shownFrames = 0;
     unsigned long lastTraps = 0;
     int running = 1;
     int relaunch = 0;
@@ -440,15 +608,18 @@ int main(void)
         svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
         watchdog = threadCreate(Watchdog, NULL, 16 * 1024, priority > 0x18 ? priority - 1 : 0x18, 0, false);
     }
+    LogWriterStart();
 
     started = last = osGetTime();
     gameTicks = videoTicks = audioTicks = 0;
     while (running && aptMainLoop()) {
-        u64 now, t0, t1, t2, t3;
+        u64 now, tIn, t0, t1, t2, t3, tSave;
         static u64 lastT0, worstWork, worstGame;
         static unsigned lateFrames;
         u32 held, down;
 
+        tIn = svcGetSystemTick();
+        gMain3dsPhase = MAIN3DS_INPUT;
         hidScanInput();
         held = hidKeysHeld();
         down = hidKeysDown();
@@ -477,6 +648,7 @@ int main(void)
             PortIoWrite16(REG_KEYINPUT, (uint16_t)(~keys & KEYS_ALL));
         }
         t0 = svcGetSystemTick();
+        gMain3dsPhase = MAIN3DS_GAME;
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
@@ -494,13 +666,29 @@ int main(void)
             }
         }
         t1 = svcGetSystemTick();
-        Video3dsRenderFrame();
+        {
+            unsigned skipMode = Settings3dsGet()->frameSkip;
+            u64 slept;
+
+            if (skipMode != SETTINGS3DS_SKIP_OFF)
+                Video3dsOamTick();
+            if (FrameSkipThisStep(skipMode, &slept)) {
+                Video3dsSkipFrame(slept);
+            } else {
+                Video3dsRenderFrame();
+                shownFrames++;
+            }
+        }
         t2 = svcGetSystemTick();
 #if defined(WL4_3DS_FTP) && defined(PPU_GPU3DS_PROFILE)
         DebugLink_FramePhases(t2 - t1 - Video3dsFrameWaitTicks());
 #endif
+        gMain3dsPhase = MAIN3DS_AUDIO;
         Audio3dsFrame();
+        tSave = svcGetSystemTick();
+        gMain3dsPhase = MAIN3DS_SAVE;
         PortSaveFrame();
+        gMain3dsPhase = MAIN3DS_STATS;
         t3 = svcGetSystemTick();
         gameTicks += t1 - t0;
         videoTicks += t2 - t1;
@@ -515,6 +703,18 @@ int main(void)
             }
             if (lastT0 != 0 && t0 - lastT0 > CPU_TICKS_PER_MSEC * 25)
                 lateFrames++;
+            {
+                struct Drops3dsFrame frame;
+                u64 wait = Video3dsFrameWaitTicks();
+                frame.input = t0 - tIn;
+                frame.game = t1 - t0;
+                frame.video = t2 - t1 - wait;
+                frame.wait = wait;
+                frame.audio = tSave - t2;
+                frame.save = t3 - tSave;
+                frame.gap = lastT0 != 0 ? t0 - lastT0 : 0;
+                Drops3dsFrame(&frame);
+            }
             lastT0 = t0;
         }
 
@@ -523,7 +723,7 @@ int main(void)
             unsigned int frames = PortFrameCount() - lastFrames;
             unsigned long traps = Os3dsTrapCount() - lastTraps;
 #ifdef WL4_3DS_FTP
-            DebugLink_SetFps(frames);
+            DebugLink_SetFps(frames, shownFrames);
             // Where each second went, in ms: game logic, video, audio and saves.
             {
                 u64 wait = Video3dsTakeWaitTicks();
@@ -550,11 +750,13 @@ int main(void)
             }
 #endif
             if (Bottom3dsActive())
-                Bottom3dsSetRates(frames, frames ? traps / frames : 0);
+                Bottom3dsSetRates(frames, shownFrames, frames ? traps / frames : 0);
             else
                 ConsoleStatus(frames, traps, (unsigned long long)((now - started) / 1000));
+            Drops3dsSecond(frames, shownFrames);
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
+            shownFrames = 0;
             // The first untranslated accesses (a GBA address the game used as it is), in the log
             // with the step: each is a pointer that missed its translation.
             {
@@ -570,6 +772,7 @@ int main(void)
         }
     }
 
+    LogWriterStop();
     sWatchdogRun = false;
     if (watchdog) {
         threadJoin(watchdog, U64_MAX);
@@ -577,6 +780,9 @@ int main(void)
     }
     if (PortSaveClose())
         Os3dsLog("The last save could not be written");
+    mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+    if (Drops3dsWrite(WL4_3DS_DATA_DIR "debug/drops.txt") < 0)
+        Os3dsLogQuiet("drops: cannot write debug/drops.txt");
 #ifdef WL4_3DS_FTP
     FtpServer_Stop();
     if (relaunch) {

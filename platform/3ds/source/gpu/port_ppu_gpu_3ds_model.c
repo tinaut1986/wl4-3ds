@@ -18,7 +18,7 @@
 uint32_t gPpuGpu3DSRingWhy[4];
 /* Debug: poke 1 to keep every ring band its own draw (merge_band_runs). */
 volatile uint8_t gPpuGpu3DSBandMergeDisable;
-uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits;
+uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits, gPpuGpu3DSRingVisits, gPpuGpu3DSRingRowSkips;
 uint32_t gPpuGpu3DSBankChanges[16]; /* frames each BG palette bank changed in */
 
 /* Phase timing (PPU_GPU3DS_PROFILE): the host benchmark and the console build
@@ -2291,7 +2291,13 @@ volatile uint8_t gPpuGpu3DSRingDisable;
 /* Debug: poke 1 to decode every ring cell instead of copying repeats, to tell a
  * memo fault from a ring one (tmc-link.py poke gPpuGpu3DSRingMemoDisable 01). */
 volatile uint8_t gPpuGpu3DSRingMemoDisable;
+/* Row skipping on (1) or off (0): SITE POKE for an A/B. */
+volatile uint8_t gPpuGpu3DSRingRowSkip = 1;
 static uint8_t sRingMorton[4][64];
+/* Where each 2x2 pixel block of a 4bpp tile goes, as the index of its first
+ * 32-bit word: [flips][row pair][byte column]. The layout is transposed, so a
+ * block is four consecutive texels: one source column (two rows) per word. */
+static uint8_t sRingBlock[4][4][4];
 static bool sRingMortonReady;
 
 static void ring_init_tables(void) {
@@ -2304,6 +2310,13 @@ static void ring_init_tables(void) {
                 /* Texture x runs along the map's rows, texture y along its
                  * columns. */
                 sRingMorton[flips][y * 8u + x] = PpuGpu3DS_MortonIndex(dy, dx);
+            }
+        }
+        for (unsigned pair = 0; pair < 4u; ++pair) {
+            for (unsigned column = 0; column < 4u; ++column) {
+                const unsigned dy = (flips & 2u) ? 6u - pair * 2u : pair * 2u;
+                const unsigned dx = (flips & 1u) ? 6u - column * 2u : column * 2u;
+                sRingBlock[flips][pair][column] = (uint8_t)(PpuGpu3DS_MortonIndex(dy, dx) / 2u);
             }
         }
     }
@@ -2331,13 +2344,23 @@ bool PpuGpu3DS_RingTakeDirty(PpuGpu3DSCache* cache, unsigned index, size_t* offs
 
 static uint32_t ring_chunk_digest(PpuGpu3DSCache* cache, const uint8_t* vram, unsigned chunk) {
     if (cache->chunkDigestStamp[chunk] == cache->ringStamp) return cache->chunkDigest[chunk];
-    const uint8_t* bytes = vram + (size_t)chunk * PPU_GPU3DS_RING_CHUNK;
-    uint32_t hash = 2166136261u;
-    for (unsigned offset = 0; offset < PPU_GPU3DS_RING_CHUNK; offset += 4u) {
-        uint32_t word;
-        memcpy(&word, bytes + offset, sizeof(word));
-        hash = (hash ^ word) * 16777619u;
+    /* Four FNV-1a lanes, one word in four each: the multiplies do not wait on
+     * each other, and the next lines are fetched while these are hashed (the
+     * character data is cold by the time it is looked at). */
+    const uint32_t* words = (const uint32_t*)(vram + (size_t)chunk * PPU_GPU3DS_RING_CHUNK);
+    uint32_t a = 2166136261u, b = 2166136261u ^ 1u, c = 2166136261u ^ 2u, d = 2166136261u ^ 3u;
+    for (unsigned i = 0; i < PPU_GPU3DS_RING_CHUNK / 4u; i += 8u) {
+        __builtin_prefetch(words + i + 16u);
+        a = (a ^ words[i]) * 16777619u;
+        b = (b ^ words[i + 1u]) * 16777619u;
+        c = (c ^ words[i + 2u]) * 16777619u;
+        d = (d ^ words[i + 3u]) * 16777619u;
+        a = (a ^ words[i + 4u]) * 16777619u;
+        b = (b ^ words[i + 5u]) * 16777619u;
+        c = (c ^ words[i + 6u]) * 16777619u;
+        d = (d ^ words[i + 7u]) * 16777619u;
     }
+    const uint32_t hash = ((a * 31u + b) * 31u + c) * 31u + d;
     cache->chunkDigest[chunk] = hash;
     cache->chunkDigestStamp[chunk] = cache->ringStamp;
     return hash;
@@ -2356,7 +2379,7 @@ static void ring_mark_dirty(PpuGpu3DSRing* ring, unsigned cell) {
 
 /* Decoded cells of this frame, in ordinary cached memory: the memo copies from
  * here, not from the ring's texture memory. Indexed like cache->ringMemo. */
-static uint16_t sRingMemoPixels[PPU_GPU3DS_RING_MEMO_SIZE][64];
+static uint16_t sRingMemoPixels[PPU_GPU3DS_RING_MEMO_SIZE][64] __attribute__((aligned(8)));
 
 static void ring_copy_cell(uint16_t* dest, const uint16_t* src) {
     uint32_t* d = (uint32_t*)dest;
@@ -2398,10 +2421,29 @@ static void ring_decode_cell(PpuGpu3DSCache* cache, PpuGpu3DSRing* ring, const u
             cache->bankLutGeneration[0][bankIndex] = generation;
             cache->bankLutValid[0][bankIndex] = true;
         }
-        for (unsigned pixel = 0; pixel < 64u; pixel += 2u) {
-            const uint8_t pair = source[pixel >> 1u];
-            dest[order[pixel]] = lut[pair & 0x0fu];
-            dest[order[pixel + 1u]] = lut[pair >> 4u];
+        /* Two rows at a time, a 2x2 block per byte column: each source column
+         * of the block is two adjacent texels, one 32-bit store. A vertical
+         * flip swaps the rows, a horizontal one the block's two words. Same
+         * texels as the per-pixel scatter, a third of the stores. */
+        const unsigned flips = (entry >> 10u) & 3u;
+        const unsigned swapWords = flips & 1u;
+        uint32_t* const words = (uint32_t*)dest;
+        const uint32_t* const rows = (const uint32_t*)source;
+        for (unsigned pair = 0; pair < 4u; ++pair) {
+            uint32_t top = rows[pair * 2u], bottom = rows[pair * 2u + 1u];
+            if (flips & 2u) {
+                const uint32_t swap = top;
+                top = bottom;
+                bottom = swap;
+            }
+            const uint8_t* const blocks = sRingBlock[flips][pair];
+            for (unsigned column = 0; column < 4u; ++column, top >>= 8u, bottom >>= 8u) {
+                const uint32_t left = lut[top & 0x0fu] | ((uint32_t)lut[bottom & 0x0fu] << 16u);
+                const uint32_t right = lut[(top >> 4u) & 0x0fu] | ((uint32_t)lut[(bottom >> 4u) & 0x0fu] << 16u);
+                uint32_t* const block = words + blocks[column];
+                block[swapWords] = left;
+                block[swapWords ^ 1u] = right;
+            }
         }
     } else {
         for (unsigned pixel = 0; pixel < 64u; ++pixel) {
@@ -2411,6 +2453,21 @@ static void ring_decode_cell(PpuGpu3DSCache* cache, PpuGpu3DSRing* ring, const u
     }
     ring_mark_dirty(ring, cell);
 }
+
+/* A map row (32 entries, 64 with the 512-wide map's second block) against the entries a ring
+ * row was last brought up to date from: word by word, both word-aligned. */
+static bool ring_row_matches(const uint16_t* held, const uint8_t* vramRow, bool wideMap) {
+    const uint32_t* const a = (const uint32_t*)(const void*)held;
+    const uint32_t* const b = (const uint32_t*)(const void*)vramRow;
+    uint32_t diff = 0;
+    for (unsigned i = 0; i < 16u; ++i) diff |= a[i] ^ b[i];
+    if (wideMap && diff == 0) {
+        const uint32_t* const c = (const uint32_t*)(const void*)(vramRow + 0x800u);
+        for (unsigned i = 0; i < 16u; ++i) diff |= a[16u + i] ^ c[i];
+    }
+    return diff == 0;
+}
+_Static_assert(offsetof(PpuGpu3DSRing, rowEntries) % 4u == 0, "ring rows are compared by words");
 
 /* Brings one ring up to date for the columns [cLo, cHi] (counted from the
  * view's left tile) of the rows [rowLo, rowHi]. `shadowSource` takes the
@@ -2432,6 +2489,7 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
     PROFILE_BEGIN(PPU_GPU3DS_PHASE_RINGDIGEST);
     if (!ring->contextValid || ring->charBase != charBase || ring->bpp8 != bpp8) {
         memset(ring->key, 0, sizeof(ring->key));
+        ++ring->epoch;
         ring->charBase = charBase;
         ring->bpp8 = bpp8;
         ring->chunkEnd = chunkFirst;
@@ -2453,8 +2511,11 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                 if (ring->key[cell] == 0 || (ring->key[cell] & 0x40000000u) != 0) continue;
                 const unsigned chunk =
                         (charBase + (uint32_t)(ring->key[cell] & 0x03ffu) * tileBytes) / PPU_GPU3DS_RING_CHUNK;
-                if (chunk < PPU_GPU3DS_RING_CHUNKS && (stale[chunk / 32u] & (1u << (chunk % 32u))) != 0)
+                if (chunk < PPU_GPU3DS_RING_CHUNKS && (stale[chunk / 32u] & (1u << (chunk % 32u))) != 0) {
                     ring->key[cell] = 0;
+                    /* Cells are column-major: the low bits are the ring row, which is looked at again. */
+                    ring->rowSeen[cell & (PPU_GPU3DS_RING_ROWS - 1u)].valid = false;
+                }
             }
         }
     }
@@ -2463,6 +2524,11 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
     PROFILE_BEGIN(PPU_GPU3DS_PHASE_RINGCELLS);
     const unsigned shadowCols = (unsigned)(frame->wsCols > 0 ? frame->wsCols : 0);
     const int shadowBase = frame->wsShadowBaseTile[bg];
+    /* The palettes' generations only go up, so their sum changes whenever one does. */
+    uint32_t generations = cache->bg256Generation + (frame->zones ? frame->zones->generation : 0u);
+    for (unsigned bank = 0; bank < 16u; ++bank) generations += cache->bgBankGeneration[bank];
+    const uint8_t sources = (uint8_t)((shadowSource ? 1u : 0u) | (viewRelative ? 2u : 0u) | (wideMap ? 4u : 0u) |
+                                      (bpp8 ? 8u : 0u));
     for (unsigned R = rowLo; R <= rowHi; ++R) {
         const unsigned ringRow = R & (PPU_GPU3DS_RING_ROWS - 1u);
         const uint16_t* shadowRow = NULL;
@@ -2481,6 +2547,35 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                 shadowRow && frame->wsShadowZone && frame->zones && !bpp8
                         ? frame->wsShadowZone + (((size_t)bg * 32u + ringRow) * shadowCols)
                         : NULL;
+        /* The row as its cells will read it: up to 64 entries (and zones). Affine maps are not
+         * remembered. */
+        struct PpuGpu3DSRingRowSeen* const seen = &ring->rowSeen[ringRow];
+        uint16_t rowNow[64];
+        unsigned rowCount = 0;
+        bool remember = affineTiles == 0 && gPpuGpu3DSRingRowSkip != 0;
+        if (remember) {
+            if (shadowSource) {
+                if (available > 64u) remember = false;
+                else if (shadowRow) memcpy(rowNow, shadowRow, (size_t)available * sizeof(uint16_t)), rowCount = available;
+            } else {
+                /* Compared and kept straight from the map (it does not change while a frame is
+                 * built): copying the row first and comparing it bytewise took ~4 us a row on the
+                 * Old 2DS, most rows of most frames. */
+                rowCount = wideMap ? 64u : 32u;
+            }
+        }
+        if (remember && seen->valid && seen->row == R && seen->firstTileX == firstTileX && seen->cLo == cLo &&
+            seen->cHi == cHi && seen->available == available && seen->screenBase == screenBase &&
+            seen->generations == generations && seen->epoch == ring->epoch && seen->shadowBase == shadowBase &&
+            seen->sources == sources &&
+            (shadowSource ? memcmp(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t)) == 0
+                          : ring_row_matches(ring->rowEntries[ringRow], vramRow, wideMap)) &&
+            (!zoneRow || memcmp(ring->rowZones[ringRow], zoneRow, rowCount) == 0)) {
+            ++gPpuGpu3DSRingRowSkips;
+            continue;
+        }
+        seen->valid = false;
+        gPpuGpu3DSRingVisits += cHi - cLo + 1u;
         for (unsigned c = cLo; c <= cHi; ++c) {
             const unsigned A = firstTileX + c;
             uint16_t entry = 0;
@@ -2523,8 +2618,10 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                     bankColors ? frame->zones->generation
                     : bpp8     ? cache->bg256Generation
                                : cache->bgBankGeneration[(entry >> 12u) & 15u];
+            /* Bits: 31 decoded, 30 blank, 29 no opaque pixel (palette-free), 16-28 the
+             * generation, 0-15 the entry. */
             const uint32_t key = blank ? 0x40000000u
-                                       : (entry | ((generation & 0x3fffu) << 16u) | 0x80000000u);
+                                       : (entry | ((generation & 0x1fffu) << 16u) | 0x80000000u);
             const uint32_t held = ring->key[cell];
             const bool sameVariant = ring->variant[cell] == variant;
             if (held == key && sameVariant) continue;
@@ -2587,6 +2684,20 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
             }
             ring_decode_cell(cache, ring, source, entry, bpp8, cell, generation, NULL, bankColors);
             ring->key[cell] = storedKey;
+        }
+        if (remember) {
+            *seen = (struct PpuGpu3DSRingRowSeen){
+                .row = R, .firstTileX = firstTileX, .cLo = cLo, .cHi = cHi, .available = available,
+                .screenBase = screenBase, .generations = generations, .epoch = ring->epoch,
+                .shadowBase = shadowBase, .sources = sources, .valid = true,
+            };
+            if (shadowSource) {
+                memcpy(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t));
+            } else {
+                memcpy(ring->rowEntries[ringRow], vramRow, 64u);
+                if (wideMap) memcpy(ring->rowEntries[ringRow] + 32u, vramRow + 0x800u, 64u);
+            }
+            if (zoneRow) memcpy(ring->rowZones[ringRow], zoneRow, rowCount);
         }
     }
     PROFILE_END(PPU_GPU3DS_PHASE_RINGCELLS);
@@ -4907,6 +5018,78 @@ static bool build_bg_native_bounds(const PpuGpu3DSFrameView* frame, PpuGpu3DSCac
  * edge) then share one depth, and so do the entries of one entity (objGroup), which are one object. An entity's shadow
  * (its group with SPRITE_SUPPORT_3DS_SHADOW) takes the surface under it, never more than its entity
  * (SpriteSupport3DS_Resolve). The HUD's sprites (priority 0) and what no entity wrote (DrawDirect) take none. */
+/* Bands of one ring-drawn text BG that differ only in its horizontal scroll (a raster wave: the escape's
+ * ripple in Wario Land 4 writes BG3HOFS on every line from an HBlank interrupt; ~40 bands a frame). Everything
+ * else about them is the same -- the state all layers share, the windows, this BG's control and vertical
+ * scroll -- so they are one band for the regions and the batches: one ring strip per band at its own scroll,
+ * all in the same batch, as MZM draws its heat haze. Without this each band built its regions and batches
+ * again (Old 3DS: ~11 ms of the frame). */
+static bool bands_differ_in_hofs_only(const PpuGpu3DSFrameView* frame, unsigned bg, const PpuGpu3DSBand* left,
+                                      const PpuGpu3DSBand* right) {
+    static const unsigned sharedRegisters[] = { MODE1_IO_MOSAIC, MODE1_IO_BLDCNT, MODE1_IO_BLDALPHA, MODE1_IO_BLDY };
+    const uint8_t* a = frame->ioPerLine + (size_t)left->ioRow * MODE1_IO_MEM_SIZE;
+    const uint8_t* b = frame->ioPerLine + (size_t)right->ioRow * MODE1_IO_MEM_SIZE;
+    if (left->firstLine + left->lineCount != right->firstLine ||
+        frame->dispcntPerLine[left->firstLine] != frame->dispcntPerLine[right->firstLine] ||
+        read16(a, MODE1_IO_BG0CNT + bg * 2u) != read16(b, MODE1_IO_BG0CNT + bg * 2u) ||
+        read16(a, MODE1_IO_BG0VOFS + bg * 4u) != read16(b, MODE1_IO_BG0VOFS + bg * 4u))
+        return false;
+    for (unsigned i = 0; i < sizeof(sharedRegisters) / sizeof(*sharedRegisters); ++i)
+        if (read16(a, sharedRegisters[i]) != read16(b, sharedRegisters[i])) return false;
+    return bands_share_regions(frame, left, right);
+}
+
+/* bands[0..count) (consecutive, bands_differ_in_hofs_only) of a BG drawn from its ring, as build_text_bg's ring
+ * path draws one band, with each band's quads at its own scroll. */
+static bool build_text_bg_ring_group(const PpuGpu3DSFrameView* frame, PpuGpu3DSCommandBuffer* cmd,
+                                     const PpuGpu3DSBand* bands, size_t count, unsigned bg, const PpuGpu3DSBgMap* map,
+                                     const PpuGpu3DSRegion* regions, size_t regionCount, bool emit,
+                                     size_t* vertexCursor, size_t* indexCursor, size_t* batchCursor) {
+    if (!layer_has_region(regions, regionCount, (uint8_t)(PPU_GPU3DS_BG0 + bg), 0, (uint16_t)frame->width))
+        return true;
+    const PpuGpu3DSBand* first = &bands[0];
+    const uint8_t* io = frame->ioPerLine + (size_t)first->ioRow * MODE1_IO_MEM_SIZE;
+    const uint16_t bgcnt = read16(io, MODE1_IO_BG0CNT + bg * 2u);
+    const unsigned priority = bgcnt & 3u;
+    const uint16_t bldcnt = read16(io, MODE1_IO_BLDCNT);
+    const bool noComplement = !bg_complement_needed(frame, first, io, bg, priority, bldcnt);
+    const unsigned scrollY = read16(io, MODE1_IO_BG0VOFS + bg * 4u) & 0x1ffu;
+    const PpuGpu3DSBand* last = &bands[count - 1];
+    const uint16_t lineCount = (uint16_t)(last->firstLine + last->lineCount - first->firstLine);
+    for (unsigned variant = 0; variant < 2u; ++variant) {
+        const size_t groupFirst = *indexCursor;
+        for (size_t index = 0; index < count; ++index) {
+            const PpuGpu3DSBand* band = &bands[index];
+            const uint8_t* bandIo = frame->ioPerLine + (size_t)band->ioRow * MODE1_IO_MEM_SIZE;
+            const unsigned scrollX = read16(bandIo, MODE1_IO_BG0HOFS + bg * 4u) & 0x1ffu;
+            for (unsigned piece = 0; piece < map->ringPieces; ++piece) {
+                const typeof(map->ringPiece[0])* pc = &map->ringPiece[piece];
+                if (pc->variant != variant) continue;
+                emit_ring_quad(frame, cmd, band, scrollX, scrollY, pc->left, pc->right, pc->shift, vertexCursor,
+                               indexCursor);
+            }
+        }
+        if (*indexCursor == groupFirst) continue;
+        const PpuGpu3DSBatch ringBase = {
+            .firstIndex = (uint32_t)groupFirst,
+            .indexCount = (uint32_t)(*indexCursor - groupFirst),
+            .firstLine = first->firstLine,
+            .lineCount = lineCount,
+            .scissorRight = (uint16_t)frame->width,
+            .layer = (uint8_t)(PPU_GPU3DS_BG0 + bg),
+            .priority = (uint8_t)priority,
+            .effect = PPU_GPU3DS_EFFECT_NONE,
+            .target2 = (uint8_t)((bldcnt >> (PPU_GPU3DS_BG0 + bg + 8u)) & 1u),
+            .objectIndex = UINT8_MAX,
+            .texture = (uint8_t)(1u + bg * 2u + variant),
+            .noComplement = noComplement,
+        };
+        append_layer_batches(cmd, &ringBase, regions, regionCount, bldcnt, read16(io, MODE1_IO_BLDALPHA),
+                             read16(io, MODE1_IO_BLDY), emit, batchCursor);
+    }
+    return true;
+}
+
 static void compute_obj_support(const PpuGpu3DSFrameView* frame, const PpuGpu3DSOamSet* oam, const PpuGpu3DSBand* bands,
                                 size_t bandCount, uint8_t out[MODE1_GBA_OAM_COUNT]) {
     memset(out, 0, MODE1_GBA_OAM_COUNT);
@@ -4939,6 +5122,10 @@ static void compute_obj_support(const PpuGpu3DSFrameView* frame, const PpuGpu3DS
     }
     SpriteSupport3DS_Resolve(frame->objGroup, own, eligible, MODE1_GBA_OAM_COUNT, out);
 }
+
+/* SITE POKE switch: 1 draws each band of a raster wave on its own, as before. */
+volatile uint8_t gPpuGpu3DSWaveGroupDisable;
+unsigned gPpuGpu3DSWaveGroups;
 
 static bool build_scene(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
                         uint16_t* atlas, PpuGpu3DSCommandBuffer* cmd,
@@ -5081,6 +5268,29 @@ static bool build_scene(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
                                               regionCount, emit, vertexCursor, indexCursor, batchCursor))
                             return false;
                     }
+                    continue;
+                }
+                /* A raster wave in a ring-drawn BG: its bands that differ only in scroll go as one. */
+                if (maps[bg].ring && maps[bg].ringMsgPieces == 0 && !(frame->affine && bg == 2) &&
+                    !(((frame->pictureMask | frame->scrollPictureMask | frame->rowPictureMask) >> bg) & 1u) &&
+                    !gPpuGpu3DSWaveGroupDisable && bandIndex + 1 < count &&
+                    bands_differ_in_hofs_only(frame, (unsigned)bg, band, &bgBands[bandIndex + 1])) {
+                    size_t end = bandIndex + 1;
+                    while (end + 1 < count && bands_differ_in_hofs_only(frame, (unsigned)bg, &bgBands[end], &bgBands[end + 1]))
+                        ++end;
+                    PpuGpu3DSBand whole = *band;
+                    whole.lineCount = (uint16_t)(bgBands[end].firstLine + bgBands[end].lineCount - band->firstLine);
+                    PROFILE_BEGIN(PPU_GPU3DS_PHASE_REGIONS);
+                    const size_t groupRegions = build_regions(frame, oam, &whole, regions);
+                    PROFILE_END(PPU_GPU3DS_PHASE_REGIONS);
+                    PROFILE_BEGIN(PPU_GPU3DS_PHASE_BG);
+                    const bool grouped = build_text_bg_ring_group(frame, cmd, band, end - bandIndex + 1, (unsigned)bg,
+                                                                  &maps[bg], regions, groupRegions, emit, vertexCursor,
+                                                                  indexCursor, batchCursor);
+                    PROFILE_END(PPU_GPU3DS_PHASE_BG);
+                    if (!grouped) return false;
+                    gPpuGpu3DSWaveGroups++;
+                    bandIndex = end;
                     continue;
                 }
                 PROFILE_BEGIN(PPU_GPU3DS_PHASE_REGIONS);

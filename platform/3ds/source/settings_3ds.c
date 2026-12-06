@@ -14,6 +14,7 @@
 static struct Settings3ds sSettings = {
     .fullView = false,
     .pixelPerfect = false,
+    .frameSkip = SETTINGS3DS_SKIP_AUTO,
 };
 
 static void Apply(void)
@@ -33,6 +34,7 @@ static void Save(void)
     }
     fprintf(f, "full_view=%d\n", sSettings.fullView ? 1 : 0);
     fprintf(f, "pixel_perfect=%d\n", sSettings.pixelPerfect ? 1 : 0);
+    fprintf(f, "frame_skip=%d\n", sSettings.frameSkip);
     if (fclose(f) != 0) {
         Os3dsLogQuiet("settings: the write failed");
         return;
@@ -54,6 +56,8 @@ void Settings3dsLoad(void)
                 sSettings.fullView = value != 0;
             else if (sscanf(line, "pixel_perfect=%d", &value) == 1)
                 sSettings.pixelPerfect = value != 0;
+            else if (sscanf(line, "frame_skip=%d", &value) == 1 && value >= 0 && value < SETTINGS3DS_SKIP_MODES)
+                sSettings.frameSkip = (unsigned char)value;
         }
         fclose(f);
     }
@@ -76,5 +80,13 @@ void Settings3dsSetPixelPerfect(bool on)
 {
     sSettings.pixelPerfect = on;
     Apply();
+    Save();
+}
+
+void Settings3dsSetFrameSkip(unsigned mode)
+{
+    if (mode >= SETTINGS3DS_SKIP_MODES)
+        return;
+    sSettings.frameSkip = (unsigned char)mode;
     Save();
 }

@@ -413,6 +413,17 @@ void ResetHBlankStateAndCopyLineValues(void)
     } while (count <= 0xE3);
 }
 
+// The per-line callbacks below run at every HBlank of a raster effect, 228 times a frame. On the
+// 3DS an access through the register page costs ~10 us of emulation (port/src/gba_io.c); these
+// read VCOUNT and write scroll registers, which the emulation gives no effect, so they go to
+// the port's registers directly. Elsewhere HBLANK_IO is GBA_HW.
+#ifdef WL4_3DS
+#include "port/gba_io.h"
+#define HBLANK_IO(address) ((uintptr_t)(PortIoHost() + ((address) - 0x04000000)))
+#else
+#define HBLANK_IO(address) GBA_HW(address)
+#endif
+
 void HBlankCopyBg3HOffsetFromLineOffsets(void)
 {
     u32 var_r0;
@@ -421,8 +432,8 @@ void HBlankCopyBg3HOffsetFromLineOffsets(void)
     struct BackgroundScroll* var_r2;
     volatile u16* var_r3;
 
-    var_r0 = *((volatile u16*)GBA_HW(0x04000006));
-    var_r3 = (volatile u16*)GBA_HW(0x0400001C);
+    var_r0 = *((volatile u16*)HBLANK_IO(0x04000006));
+    var_r3 = (volatile u16*)HBLANK_IO(0x0400001C);
     var_r2 = &gBackgroundScroll;
     var_r1 = gHBlankLineOffsets;
     var_r0 = var_r1[var_r0];
@@ -438,8 +449,8 @@ void HBlankCopyBg3HOffsetFromLineValues(void)
     register u32 var_r2 PIN("r2");
     volatile u16* var_r3;
 
-    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
-    var_r3 = (volatile u16*)GBA_HW(0x0400001C);
+    var_r0 = *(volatile u16*)HBLANK_IO(0x04000006);
+    var_r3 = (volatile u16*)HBLANK_IO(0x0400001C);
     var_r2 = (u32)&gBackgroundScroll;
     var_r1 = gHBlankLineValues;
     var_r0 = var_r1[var_r0];
@@ -455,8 +466,8 @@ void HBlankCopyBg0HOffsetFromLineValues(void)
     register u32 var_r2 PIN("r2");
     volatile u16* var_r3;
 
-    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
-    var_r3 = (volatile u16*)GBA_HW(0x04000010);
+    var_r0 = *(volatile u16*)HBLANK_IO(0x04000006);
+    var_r3 = (volatile u16*)HBLANK_IO(0x04000010);
     var_r2 = (u32)&gBackgroundScroll;
     var_r1 = gHBlankLineValues;
     var_r0 = var_r1[var_r0];
@@ -472,7 +483,7 @@ void HBlankApplyLineOffsetToAllBgX(void)
     register s32 var_r2 PIN("r2");
     register volatile s16* var_r3 PIN("r3");
 
-    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
+    var_r0 = *(volatile u16*)HBLANK_IO(0x04000006);
     var_r1 = (s32)gHBlankLineOffsets;
 
     var_r0 <<= 1;
@@ -481,7 +492,7 @@ void HBlankApplyLineOffsetToAllBgX(void)
     var_r1 = 0;
     var_r2 = *(s16*)(var_r0 + var_r1);
 
-    var_r3 = (volatile s16*)GBA_HW(0x0400001C);
+    var_r3 = (volatile s16*)HBLANK_IO(0x0400001C);
     var_r1 = (s32)&gBackgroundScroll;
 
     var_r0 = ((struct BackgroundScroll*)var_r1)->bg3Horizontal;
@@ -497,7 +508,7 @@ void HBlankApplyLineOffsetToAllBgX(void)
     var_r0 = ((struct BackgroundScroll*)var_r1)->bg1Horizontal;
     var_r2 += var_r0;
 
-    var_r0 = GBA_HW(0x04000014);
+    var_r0 = HBLANK_IO(0x04000014);
     *(volatile s16*)var_r0 = var_r2;
 
     var_r0 += 4;
@@ -511,7 +522,7 @@ void HBlankApplyLineOffsetToAllBgXAlt(void)
     register volatile s16* var_r2 PIN("r2");
     register s32 var_r3 PIN("r3");
 
-    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
+    var_r0 = *(volatile u16*)HBLANK_IO(0x04000006);
     var_r1 = (s32)gHBlankLineOffsets;
 
     var_r0 <<= 1;
@@ -520,7 +531,7 @@ void HBlankApplyLineOffsetToAllBgXAlt(void)
     var_r1 = 0;
     var_r3 = *(s16*)(var_r0 + var_r1);
 
-    var_r2 = (volatile s16*)GBA_HW(0x04000010);
+    var_r2 = (volatile s16*)HBLANK_IO(0x04000010);
     var_r1 = (s32)&gBackgroundScroll;
 
     var_r0 = ((struct BackgroundScroll*)var_r1)->bg0Horizontal;
@@ -554,10 +565,10 @@ void HBlankApplyDualBgHorizontalOffsets(void)
     register u32 var_r3 PIN("r3");
     register u32 var_r4 PIN("r4");
 
-    var_r0 = GBA_HW(0x04000006);
+    var_r0 = HBLANK_IO(0x04000006);
     var_r1 = *(volatile u16*)var_r0;
 
-    var_r2 = (volatile u16*)GBA_HW(0x0400001C);
+    var_r2 = (volatile u16*)HBLANK_IO(0x0400001C);
     var_r3 = (u32)&gBackgroundScroll;
     var_r0 = (u32)gHBlankLineOffsets;
 
@@ -590,10 +601,10 @@ void HBlankApplyBg3XYLineValues(void)
     register struct BackgroundScroll* var_r3 PIN("r3");
     register u32 var_r4 PIN("r4");
 
-    var_r0 = GBA_HW(0x04000006);
+    var_r0 = HBLANK_IO(0x04000006);
     var_r1 = *(u16*)var_r0;
 
-    var_r2 = GBA_HW(0x0400001C);
+    var_r2 = HBLANK_IO(0x0400001C);
     var_r3 = &gBackgroundScroll;
     var_r0 = (u32)gHBlankLineOffsets;
 
@@ -628,7 +639,7 @@ void HBlankApplyLineOffsetToBg0AndBg3XY(void)
     register u32 var_r2 PIN("r2");
     register s32 var_r3 PIN("r3");
 
-    var_r0 = GBA_HW(0x04000006);
+    var_r0 = HBLANK_IO(0x04000006);
     var_r0 = *(volatile u16*)var_r0;
     var_r1 = (struct BackgroundScroll*)gHBlankLineOffsets;
     var_r0 <<= 1;
@@ -636,7 +647,7 @@ void HBlankApplyLineOffsetToBg0AndBg3XY(void)
 
     var_r1 = (struct BackgroundScroll*)0;
     var_r3 = *(s16*)(var_r0 + (u32)var_r1);
-    var_r2 = GBA_HW(0x0400001C);
+    var_r2 = HBLANK_IO(0x0400001C);
     var_r1 = &gBackgroundScroll;
 
     var_r0 = var_r1->bg3Horizontal;
@@ -668,26 +679,26 @@ void HBlankApplyBg1ScrollFromBg3Tables(void)
     struct BackgroundScroll* new_var;
     u16 new_var2;
 
-    line = *((u16*)GBA_HW(0x04000006));
-    dst = (u16*)GBA_HW(0x04000014);
+    line = *((u16*)HBLANK_IO(0x04000006));
+    dst = (u16*)HBLANK_IO(0x04000014);
     scroll = &gBackgroundScroll;
     new_var2 = scroll->bg3Horizontal;
     dst[0] = gHBlankLineOffsets[line] + new_var2;
     new_var = &(*scroll);
     new_var3 = (*new_var).bg3Vertical;
-    ((u16*)GBA_HW(0x04000014))[1] = gHBlankLineValues[line] + new_var3;
+    ((u16*)HBLANK_IO(0x04000014))[1] = gHBlankLineValues[line] + new_var3;
 }
 
 void HBlankApplyPaletteLineValue(void)
 {
-    *(u16*)GBA_HW(0x05000000) = gHBlankLineValues[*(u16*)GBA_HW(0x04000006)];
+    *(u16*)GBA_HW(0x05000000) = gHBlankLineValues[*(u16*)HBLANK_IO(0x04000006)];
 }
 
 void HBlankApplyBg3VerticalLineOffset()
 {
     u16 value;
-    value = *(u16*)GBA_HW(0x04000006);
-    *(s16*)GBA_HW(0x0400001E) = gBackgroundScroll.bg3Vertical + gHBlankLineOffsets[value];
+    value = *(u16*)HBLANK_IO(0x04000006);
+    *(s16*)HBLANK_IO(0x0400001E) = gBackgroundScroll.bg3Vertical + gHBlankLineOffsets[value];
 }
 
 void UpdateHBlankEffect(void)
