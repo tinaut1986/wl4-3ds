@@ -185,13 +185,6 @@ typedef struct PpuGpu3DSCache {
     /* Packed 4bpp banks. Tiles decoded back to back almost always share a
      * bank, so the sixteen packs that begin a decode are done once per bank
      * per change instead of once per tile. Indexed [domain][bank]. */
-    /* Ranges verified against VRAM already this frame. Retained layers share
-     * character data heavily -- one layer's range is routinely a subset of
-     * another's -- so the same bytes were compared two and three times over. */
-    uint32_t verifiedFirst[MODE1_GBA_BG_COUNT];
-    uint32_t verifiedLast[MODE1_GBA_BG_COUNT];
-    uint32_t verifiedFrame;
-    unsigned verifiedCount;
     /* Parallel to entries[]: see PpuGpu3DSCacheEntry. */
     uint8_t sources[PPU_GPU3DS_SLOT_COUNT][64];
     uint16_t bankLut[2][16][16];
