@@ -70,6 +70,7 @@ SRCS_RUNTIME := \
 	$(ROOT)/port/src/gba_functions.c \
 	$(ROOT)/port/src/gba_io.c \
 	$(ROOT)/port/src/gba_runtime.c \
+	$(ROOT)/port/src/input_script.c \
 	$(ROOT)/port/src/md5.c \
 	$(ROOT)/port/src/rom.c \
 	$(ROOT)/port/src/rom_validate.c \

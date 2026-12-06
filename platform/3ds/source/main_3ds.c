@@ -35,6 +35,7 @@
 #include "settings_3ds.h"
 #include "debug_link_3ds.h"
 #include "ftp_server_3ds.h"
+#include "port/input_script.h"
 
 #define REG_KEYINPUT 0x130
 #define KEYS_ALL 0x3FF
@@ -42,6 +43,7 @@
 static PrintConsole sConsole;
 static int sConsoleReady;
 static FILE *sLog;
+static bool sReplay;  // input.keys is pressed (main)
 static LightLock sLogLock = 1; // LightLock_Init's value
 
 static void LogToFile(const char *format, va_list args)
@@ -400,6 +402,21 @@ int main(void)
     }
 #endif
 
+    // input.keys in the data folder: the PC build's --input script (log.txt's key lines are one),
+    // pressed on top of the buttons, to replay a run on the console.
+    {
+        FILE *script = fopen(WL4_3DS_DATA_DIR "input.keys", "r");
+        if (script) {
+            fclose(script);
+            if (PortInputScriptLoad(WL4_3DS_DATA_DIR "input.keys"))
+                Os3dsLog("input.keys cannot be read");
+            else {
+                Os3dsLog("Replaying input.keys");
+                sReplay = true;
+            }
+        }
+    }
+
     // iwram-trace.flag in the data folder: IWRAM after each of the first frames, to compare with
     // the PC build's --dump (debug/iwram.bin: frame and step, then the 32 KiB, per frame).
     trace = fopen(WL4_3DS_DATA_DIR "iwram-trace.flag", "r");
@@ -441,8 +458,13 @@ int main(void)
             Os3dsLog("Full View %s", Settings3dsGet()->fullView ? "on" : "off");
         }
         Bottom3dsInput(down, &held);
-        LogPath(ReadKeys(held));
-        PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys(held) & KEYS_ALL));
+        {
+            uint16_t keys = ReadKeys(held);
+            if (sReplay)
+                keys |= PortInputScriptKeys(PortFrameSteps() + 1);
+            LogPath(keys);
+            PortIoWrite16(REG_KEYINPUT, (uint16_t)(~keys & KEYS_ALL));
+        }
         t0 = svcGetSystemTick();
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
