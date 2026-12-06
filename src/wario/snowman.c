@@ -17,7 +17,7 @@ extern const struct AnimationFrameU16 sUnk_82E04C4[];
 
 u8 UpdateSnowmanWario(void)
 {
-    return sSnowmanWarioPoseTable[gWarioData.pose]();
+    return GF(sSnowmanWarioPoseTable[gWarioData.pose])();
 }
 
 u8 SnowmanWarioTransforming(void)
@@ -39,8 +39,8 @@ u8 SnowmanWarioFallingWithSnow(void)
 u8 SnowmanWarioWalking(void)
 {
     struct WarioData* wario;
-    register u32 held asm("r3");
-    register u32 direction asm("r2");
+    register u32 held PIN("r3");
+    register u32 direction PIN("r2");
     u32 common;
 
     wario = &gWarioData;
@@ -85,8 +85,8 @@ u8 SnowmanWarioWalking(void)
     }
 
     {
-        register struct WarioData* animationWario asm("r2");
-        register const struct WarioAnimationFrame* animation asm("r3");
+        register struct WarioData* animationWario PIN("r2");
+        register const struct WarioAnimationFrame* animation PIN("r3");
 
         animationWario = wario;
         animation = sSnowmanWarioWalkingAnimation;
@@ -133,9 +133,9 @@ u8 SnowmanWarioFalling(void)
 {
     const u16* heldPointer;
     struct WarioData* wario;
-    register u16 held asm("r2");
-    register u16 direction asm("r1");
-    register u16 common asm("r3");
+    register u16 held PIN("r2");
+    register u16 direction PIN("r1");
+    register u16 common PIN("r3");
 
     heldPointer = &gButtonsHeld;
     wario = &gWarioData;
@@ -388,7 +388,7 @@ void UpdateSnowmanWarioMovement(void)
     {
         struct WarioCollisionData* collision;
         const u8* properties;
-        register const u8* property asm("r1");
+        register const u8* property PIN("r1");
         u32 offset;
 
         collision = &gWarioCollisionData;
@@ -436,7 +436,7 @@ void UpdateSnowmanWarioMovement(void)
     xMovement = (s32)xMovement >> 19;
     movement = (u16)xMovement;
     /* Keep the completed movement in r2 before loading the position pointer. */
-    asm("" : "+r"(movement));
+    ASM_BARRIER(: "+r"(movement));
 
     {
         struct WarioData* positionWario;
@@ -454,7 +454,7 @@ void ProcessSnowmanWarioCollision(void)
         struct WarioCollisionData* collision;
         const u8* properties;
         struct WarioData* wario;
-        register const u8* property asm("r1");
+        register const u8* property PIN("r1");
         u32 offset;
 
         collision = &gWarioCollisionData;
@@ -549,16 +549,16 @@ void UpdateSnowmanWarioGraphics(u8 variant)
     const u8* data;
 
     UpdateWarioPositionHistory();
-    frames = sSnowmanWarioAnimationTable[gWarioData.pose][variant];
+    frames = GP(sSnowmanWarioAnimationTable[gWarioData.pose][variant]);
     frame = &frames[gWarioData.unk_1F];
-    data = frame->objData;
+    data = GP(frame->objData);
     gWarioData.objData1Size = *data << 5;
     data++;
     gWarioData.objData2Size = *data << 5;
     data++;
-    gWarioData.pObjData1 = (u8*)data;
-    gWarioData.pObjData2 = (u8*)(data + gWarioData.objData1Size);
-    gWarioData.pOamData = frame->oamData;
+    GP_SET(gWarioData.pObjData1, (u8*)data);
+    GP_SET(gWarioData.pObjData2, (u8*)(data + gWarioData.objData1Size));
+    GP_SET(gWarioData.pOamData, GP(frame->oamData));
     gWarioPaletteSize = 0x60;
     CopyWarioPalette(sWarioDefaultObjPalette, 0, 16);
     CopyWarioPalette(sSnowmanWarioPalette, 16, 32);
@@ -572,9 +572,9 @@ void ApplySnowmanWarioMusicEffect(void)
     if (gWarioMusicState == 10)
         return;
 
-    player0 = gMPlayTable[0].info;
+    player0 = GP(gMPlayTable[0].info);
     m4aMPlayTempoControl(player0, 180);
-    player1 = gMPlayTable[1].info;
+    player1 = GP(gMPlayTable[1].info);
     m4aMPlayTempoControl(player1, 180);
     m4aMPlayPitchControl(player0, 0xFFFF, -500);
     m4aMPlayPitchControl(player1, 0xFFFF, -500);

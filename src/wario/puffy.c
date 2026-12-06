@@ -20,7 +20,7 @@ void CopyWarioPalette(const void* source, u32 destination, u32 size);
 
 u8 UpdatePuffyWario(void)
 {
-    return sPuffyWarioPoseTable[gWarioData.pose]();
+    return GF(sPuffyWarioPoseTable[gWarioData.pose])();
 }
 
 u8 PuffyWarioTransforming(void)
@@ -43,10 +43,10 @@ u8 PuffyWarioTransforming(void)
 u8 PuffyWarioFloating(void)
 {
     struct WarioData* wario;
-    register int held asm("r2");
+    register int held PIN("r2");
     int direction;
-    register int temp asm("r0");
-    register struct WarioData* animationWario asm("r2");
+    register int temp PIN("r0");
+    register struct WarioData* animationWario PIN("r2");
     const struct PuffyAnimationFrame* animation;
     u16* heldPtr;
     if (gButtonsPressed & 2) {
@@ -186,8 +186,8 @@ end:
 
 void UpdatePuffyWarioPosition(void)
 {
-    register u8* hitbox asm("r3");
-    register const u8* data asm("r2");
+    register u8* hitbox PIN("r3");
+    register const u8* data PIN("r2");
     struct WarioData* wario;
     const u8* ptr;
     u32 index;
@@ -220,7 +220,7 @@ void UpdatePuffyWarioPosition(void)
 void UpdatePuffyWarioCollision(void)
 {
     u8* hitbox;
-    register const u8* data asm("r2");
+    register const u8* data PIN("r2");
     struct WarioData* wario;
     const u8* ptr;
     u32 index;
@@ -252,7 +252,7 @@ void UpdatePuffyWarioCollision(void)
 void LoadPuffyWarioGraphics(int index)
 {
     u32 value;
-    const struct PuffyGraphicsFrame** table;
+    GBA_TYPEOF(const struct PuffyGraphicsFrame**, &(sPuffyGraphicsTable)[0]) table;
     struct WarioData* wario;
     const struct PuffyGraphicsFrame* frame;
     const u8* data;
@@ -263,16 +263,16 @@ void LoadPuffyWarioGraphics(int index)
     wario = &gWarioData;
     value += wario->pose << 3;
     value += (u32)table;
-    frame = *(const struct PuffyGraphicsFrame**)value;
+    frame = GP(*(GBA_PTR(const struct PuffyGraphicsFrame*) *)value);
     frame += wario->unk_1F;
-    data = frame->data;
+    data = GP(frame->data);
     wario->objData1Size = data[0] << 5;
     data++;
     wario->objData2Size = data[0] << 5;
     data++;
-    wario->pObjData1 = (u8*)data;
-    wario->pObjData2 = (u8*)data + wario->objData1Size;
-    wario->pOamData = frame->oam;
+    GP_SET(wario->pObjData1, (u8*)data);
+    GP_SET(wario->pObjData2, (u8*)data + wario->objData1Size);
+    GP_SET(wario->pOamData, GP(frame->oam));
     gWarioPaletteSize = 0x20;
     CopyWarioPalette(sPuffyPalette, 0, 16);
 }
@@ -286,9 +286,9 @@ void ApplyPuffyWarioMusicEffect(void)
 
     state = &gWarioMusicState;
     if (*state != 12) {
-        player0 = gMPlayTable[0].info;
+        player0 = GP(gMPlayTable[0].info);
         m4aMPlayTempoControl(player0, 200);
-        player1 = gMPlayTable[1].info;
+        player1 = GP(gMPlayTable[1].info);
         m4aMPlayTempoControl(player1, 200);
         tracks = 0xFFFF;
         m4aMPlayPitchControl(player0, tracks, 200);

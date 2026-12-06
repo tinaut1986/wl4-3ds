@@ -10,28 +10,36 @@
 #include "sound.h"
 #include "wario.h"
 
-struct GrayscaleWeights {
+struct AGB_ALIGN GrayscaleWeights {
     s32 red;
     s32 green;
     s32 blue;
 };
 
-struct PaletteFadeLoopState {
+struct AGB_ALIGN PaletteFadeLoopState {
     s32 nextBank;
     s32 count;
 };
 
-struct PaletteBufferPair {
-    u16* dst;
-    u16* srcB;
+struct AGB_ALIGN PaletteBufferPair {
+    GBA_PTR(u16*) dst;
+    GBA_PTR(u16*) srcB;
 };
 
 typedef u16 (*ColorBlendFunction)(u32, u32, u32, u32);
 
+#ifdef PORTABLE
+#include <string.h>
+#else
 void* memcpy(void* destination, const void* source, unsigned long size);
+#endif
 
 extern const struct GrayscaleWeights sGrayscaleWeights;
 extern ColorBlendFunction sColorBlendFunctionTable[];
+#ifdef PORTABLE
+// On the GBA this follows sColorBlendFunctionTable directly (src/data/color_fading_pointers.c).
+extern ColorBlendFunction sColorBlendFunctionTableTail[];
+#endif
 extern const s8 sRoomPaletteColorOffsets[];
 extern const u8 sPaletteFadeAmounts[];
 extern const u8 sPaletteFadeStepLimits[];
@@ -49,14 +57,14 @@ void BackupPalettesToSecondaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x05000000;
-    dma[1] = 0x02020400;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x05000000);
+    dma[1] = GBA_HW(0x02020400);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x05000200;
-    dma[1] = 0x02020600;
+    dma[0] = GBA_HW(0x05000200);
+    dma[1] = GBA_HW(0x02020600);
     dma[2] = control;
     dma[2];
 }
@@ -66,14 +74,14 @@ void BackupPalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x05000000;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x05000000);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x05000200;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x05000200);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -83,14 +91,14 @@ void CopySecondaryPalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x02020400;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x02020400);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x02020600;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x02020600);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -100,14 +108,14 @@ void CopyAlternatePalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x02020800;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x02020800);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x02020A00;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x02020A00);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -117,14 +125,14 @@ void CopyAlternateBgAndSecondaryObjPalettesToPrimaryBuffers(void)
     vu32* dma;
     u32 control;
 
-    dma = (vu32*)0x040000D4;
-    dma[0] = 0x02020800;
-    dma[1] = 0x02020000;
+    dma = (vu32*)GBA_HW(0x040000D4);
+    dma[0] = GBA_HW(0x02020800);
+    dma[1] = GBA_HW(0x02020000);
     control = 0x80000100;
     dma[2] = control;
     WaitForDma3Transfer(dma[2]);
-    dma[0] = 0x02020600;
-    dma[1] = 0x02020200;
+    dma[0] = GBA_HW(0x02020600);
+    dma[1] = GBA_HW(0x02020200);
     dma[2] = control;
     dma[2];
 }
@@ -140,8 +148,8 @@ void BuildGrayscaleBgPaletteBuffer(void)
     s32 remaining;
 
     weights = sGrayscaleWeights;
-    destination = (u16*)0x02020800;
-    source = (const u16*)0x02020400;
+    destination = (u16*)GBA_HW(0x02020800);
+    source = (const u16*)GBA_HW(0x02020400);
     redWeight = weights.red;
     greenWeight = weights.green;
     blueWeight = weights.blue;
@@ -149,9 +157,9 @@ void BuildGrayscaleBgPaletteBuffer(void)
     do {
         u32 color;
         s32 red;
-        register s32 green asm("r2");
-        register s32 blue asm("r4");
-        register s32 value asm("r0");
+        register s32 green PIN("r2");
+        register s32 blue PIN("r4");
+        register s32 value PIN("r0");
 
         color = *source;
         red = 31;
@@ -160,7 +168,7 @@ void BuildGrayscaleBgPaletteBuffer(void)
         blue <<= 2;
         COMPILER_BARRIER(blue);
         value = blue;
-        asm volatile("" : "+r"(value));
+        ASM_BARRIER_VOLATILE(: "+r"(value));
         green = color;
         green &= value;
         green >>= 5;
@@ -168,7 +176,7 @@ void BuildGrayscaleBgPaletteBuffer(void)
         blue <<= 7;
         COMPILER_BARRIER(blue);
         value = blue;
-        asm volatile("" : "+r"(value));
+        ASM_BARRIER_VOLATILE(: "+r"(value));
         color &= value;
         blue = color >> 10;
 
@@ -193,7 +201,7 @@ void BuildGrayscaleBgPaletteBuffer(void)
         value = blue << 5;
         value |= blue;
         {
-            register s32 shifted asm("r1");
+            register s32 shifted PIN("r1");
 
             shifted = blue << 10;
             value |= shifted;
@@ -210,16 +218,16 @@ void UploadColorFadePalettes(void)
     struct ColorFading* fade;
     u32 flags;
     vu32* dma;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     fade = &gColorFading;
     flags = fade->uploadFlags;
     if (flags != 0) {
         value = flags & 1;
         if (value != 0) {
-            dma = (vu32*)0x040000D4;
-            dma[0] = 0x02020000;
-            dma[1] = 0x05000000;
+            dma = (vu32*)GBA_HW(0x040000D4);
+            dma[0] = GBA_HW(0x02020000);
+            dma[1] = GBA_HW(0x05000000);
             dma[2] = 0x80000100;
             dma[2];
             value = flags & 0xFE;
@@ -228,9 +236,9 @@ void UploadColorFadePalettes(void)
         flags = fade->uploadFlags;
         value = flags & 2;
         if (value != 0) {
-            dma = (vu32*)0x040000D4;
-            dma[0] = 0x02020200;
-            dma[1] = 0x05000200;
+            dma = (vu32*)GBA_HW(0x040000D4);
+            dma[0] = GBA_HW(0x02020200);
+            dma[1] = GBA_HW(0x05000200);
             dma[2] = 0x80000100;
             dma[2];
             value = flags & 0xFD;
@@ -244,15 +252,15 @@ void ColorFadingProcess(void)
     u8* fade;
     u32 flags;
     vu32* dmaSmall;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     fade = (u8*)&gColorFading;
     flags = fade[4];
     if (flags != 0) {
         value = flags & 1;
         if (value != 0) {
-            dmaSmall = (vu32*)0x040000D4;
-            dmaSmall[0] = 0x02020000;
+            dmaSmall = (vu32*)GBA_HW(0x040000D4);
+            dmaSmall[0] = GBA_HW(0x02020000);
             value = 160;
             value <<= 19;
             dmaSmall[1] = value;
@@ -265,9 +273,9 @@ void ColorFadingProcess(void)
         flags = fade[4];
         value = flags & 2;
         if (value != 0) {
-            dmaSmall = (vu32*)0x040000D4;
-            dmaSmall[0] = 0x02020200;
-            dmaSmall[1] = 0x05000200;
+            dmaSmall = (vu32*)GBA_HW(0x040000D4);
+            dmaSmall[0] = GBA_HW(0x02020200);
+            dmaSmall[1] = GBA_HW(0x05000200);
             dmaSmall[2] = 0x80000100;
             dmaSmall[2];
             value = flags & 0xFD;
@@ -275,9 +283,9 @@ void ColorFadingProcess(void)
         }
     } else {
         u8* timer;
-        register u32 timerFlags asm("r3");
-        register vu32* dma asm("r2");
-        register u32 timerValue asm("r0");
+        register u32 timerFlags PIN("r3");
+        register vu32* dma PIN("r2");
+        register u32 timerValue PIN("r0");
         u32 base;
 
         timer = gBossDefeatTimer;
@@ -285,12 +293,12 @@ void ColorFadingProcess(void)
         if (timerFlags != 0) {
             timerValue = timerFlags & 2;
             if (timerValue != 0) {
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 timerValue = timer[1] << 5;
-                base = 0x02020E00;
+                base = GBA_HW(0x02020E00);
                 dma[0] = timerValue + base;
                 timerValue = timer[1] << 5;
-                base = 0x05000200;
+                base = GBA_HW(0x05000200);
                 dma[1] = timerValue + base;
                 timerValue = timer[2] << 4;
                 base = 0x80000000;
@@ -306,9 +314,9 @@ void ColorFadingProcess(void)
             if (timerFlags != 0) {
                 timerValue = timerFlags & 1;
                 if (timerValue != 0) {
-                    dma = (vu32*)0x040000D4;
+                    dma = (vu32*)GBA_HW(0x040000D4);
                     timerValue = timer[1] << 5;
-                    base = 0x02020C00;
+                    base = GBA_HW(0x02020C00);
                     dma[0] = timerValue + base;
                     timerValue = timer[1] << 5;
                     base = 160;
@@ -333,8 +341,8 @@ void UploadBossColorFadePalettes(void)
 {
     u8* timer;
     u32 flags;
-    register vu32* dma asm("r2");
-    register u32 value asm("r0");
+    register vu32* dma PIN("r2");
+    register u32 value PIN("r0");
     u32 base;
 
     timer = gBossDefeatTimer;
@@ -342,12 +350,12 @@ void UploadBossColorFadePalettes(void)
     if (flags != 0) {
         value = flags & 2;
         if (value != 0) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             value = timer[1] << 5;
-            base = 0x02020E00;
+            base = GBA_HW(0x02020E00);
             dma[0] = value + base;
             value = timer[1] << 5;
-            base = 0x05000200;
+            base = GBA_HW(0x05000200);
             dma[1] = value + base;
             value = timer[2] << 4;
             base = 0x80000000;
@@ -363,12 +371,12 @@ void UploadBossColorFadePalettes(void)
         if (flags != 0) {
             value = flags & 1;
             if (value != 0) {
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 value = timer[1] << 5;
-                base = 0x02020C00;
+                base = GBA_HW(0x02020C00);
                 dma[0] = value + base;
                 value = timer[1] << 5;
-                base = 0x05000000;
+                base = GBA_HW(0x05000000);
                 dma[1] = value + base;
                 value = timer[2] << 4;
                 base = 0x80000000;
@@ -384,12 +392,12 @@ void UploadBossColorFadePalettes(void)
 
 void ApplyPaletteFade(u32 arg0, u32 arg1)
 {
-    register u32 mode asm("r9");
-    register u32 amount asm("r4");
+    register u32 mode PIN("r9");
+    register u32 amount PIN("r4");
     u32 bank;
-    register struct ColorFading* fade asm("sl");
-    register u16* destination asm("r8");
-    register u16* source asm("r6");
+    register struct ColorFading* fade PIN("sl");
+    register u16* destination PIN("r8");
+    register u16* source PIN("r6");
     volatile struct PaletteFadeLoopState state;
 
     mode = (u8)arg0;
@@ -399,15 +407,15 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
 
     do {
         if (bank == 0) {
-            register struct ColorFading* fadeLow asm("r3");
+            register struct ColorFading* fadeLow PIN("r3");
             u32 flags;
             u32 test;
             u16* sourceInit;
 
             {
-                register u16* destinationInit asm("r1");
+                register u16* destinationInit PIN("r1");
 
-                destinationInit = (u16*)0x02020000;
+                destinationInit = (u16*)GBA_HW(0x02020000);
                 COMPILER_BARRIER(destinationInit);
                 destination = destinationInit;
             }
@@ -415,29 +423,29 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
             flags = fadeLow->sourceFlags;
             test = 1;
             test &= flags;
-            sourceInit = (u16*)0x02020400;
+            sourceInit = (u16*)GBA_HW(0x02020400);
             source = sourceInit;
             if (test != 0) {
-                sourceInit = (u16*)0x02020800;
+                sourceInit = (u16*)GBA_HW(0x02020800);
                 source = sourceInit;
             }
         } else {
-            register u16* destinationInit asm("r7");
+            register u16* destinationInit PIN("r7");
             struct ColorFading* fadeLow;
             u32 flags;
             u32 test;
             u16* sourceInit;
 
-            destinationInit = (u16*)0x02020200;
+            destinationInit = (u16*)GBA_HW(0x02020200);
             destination = destinationInit;
             fadeLow = fade;
             flags = fadeLow->sourceFlags;
             test = 2;
             test &= flags;
-            sourceInit = (u16*)0x02020600;
+            sourceInit = (u16*)GBA_HW(0x02020600);
             source = sourceInit;
             if (test != 0) {
-                sourceInit = (u16*)0x02020A00;
+                sourceInit = (u16*)GBA_HW(0x02020A00);
                 source = sourceInit;
             }
         }
@@ -446,10 +454,10 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
         state.nextBank = bank;
 
         {
-            register s32 whiteInit asm("r1");
-            register s32 white asm("ip");
-            register s32 maximum asm("r5");
-            register s32 countInit asm("r2");
+            register s32 whiteInit PIN("r1");
+            register s32 white PIN("ip");
+            register s32 maximum PIN("r5");
+            register s32 countInit PIN("r2");
             register struct ColorFading* fadeInner;
 
             whiteInit = 31;
@@ -460,12 +468,12 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
             state.count = countInit;
 
             do {
-                register u32 color asm("r1");
-                register u32 red asm("r2");
-                register u32 green asm("r3");
-                register s32 temporary asm("r0");
+                register u32 color PIN("r1");
+                register u32 red PIN("r2");
+                register u32 green PIN("r3");
+                register s32 temporary PIN("r0");
                 u32 bits;
-                register u32 type asm("r0");
+                register u32 type PIN("r0");
 
                 color = *source;
                 red = maximum;
@@ -489,7 +497,7 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
                     if (modeLow == 0) {
                         s32 whiteRed;
                         s32 whiteGreen;
-                        register s32 whiteBlue asm("r7");
+                        register s32 whiteBlue PIN("r7");
 
                         temporary = maximum - red;
                         temporary *= amount;
@@ -574,14 +582,14 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
                 red |= temporary;
 
                 {
-                    register u16* destinationLow asm("r1");
+                    register u16* destinationLow PIN("r1");
 
                     destinationLow = destination;
                     *destinationLow = red;
                 }
 
                 {
-                    register s32 count asm("r2");
+                    register s32 count PIN("r2");
                     s32 increment;
 
                     count = state.count;
@@ -598,8 +606,8 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
         }
 
         {
-            register s32 nextBankLow asm("r7");
-            register u32 narrowed asm("r0");
+            register s32 nextBankLow PIN("r7");
+            register u32 narrowed PIN("r0");
 
             nextBankLow = state.nextBank;
             narrowed = nextBankLow;
@@ -609,7 +617,7 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
 
     {
         u32 value;
-        register struct ColorFading* fadeLow asm("r1");
+        register struct ColorFading* fadeLow PIN("r1");
 
         value = 3;
         fadeLow = &gColorFading;
@@ -620,9 +628,9 @@ void ApplyPaletteFade(u32 arg0, u32 arg1)
 u32 UpdatePaletteInterpolation(u32 arg0, u32 arg1)
 {
     u32 paletteSet;
-    register struct ColorFading* fade asm("r9");
-    register s32 step asm("ip");
-    register s32 interval asm("r8");
+    register struct ColorFading* fade PIN("r9");
+    register s32 step PIN("ip");
+    register s32 interval PIN("r8");
     volatile struct PaletteBufferPair pointers;
 
     paletteSet = (u8)arg0;
@@ -638,7 +646,7 @@ u32 UpdatePaletteInterpolation(u32 arg0, u32 arg1)
         fade = fadeAddress;
         if (pending != 0) {
             u32 zero;
-            register struct ColorFading* fadeLow asm("r1");
+            register struct ColorFading* fadeLow PIN("r1");
 
             zero = 0;
             fadeLow = fade;
@@ -649,7 +657,7 @@ u32 UpdatePaletteInterpolation(u32 arg0, u32 arg1)
         }
 
         {
-            register struct ColorFading* fadeLow asm("r1");
+            register struct ColorFading* fadeLow PIN("r1");
 
             fadeLow = fade;
             if (fadeLow->progress == 32) {
@@ -670,7 +678,7 @@ u32 UpdatePaletteInterpolation(u32 arg0, u32 arg1)
 
     {
         s32 inverted;
-        register s32 stepCopy asm("r2");
+        register s32 stepCopy PIN("r2");
 
         inverted = 255;
         stepCopy = step;
@@ -690,7 +698,7 @@ u32 UpdatePaletteInterpolation(u32 arg0, u32 arg1)
 nonnegative_speed:
     interval = step;
     {
-        register s32 one asm("r1");
+        register s32 one PIN("r1");
 
         one = 1;
         COMPILER_BARRIER(one);
@@ -698,7 +706,7 @@ nonnegative_speed:
     }
 
 speed_ready: {
-    register struct ColorFading* fadeLow asm("r2");
+    register struct ColorFading* fadeLow PIN("r2");
     u32 timer;
 
     fadeLow = fade;
@@ -712,7 +720,7 @@ speed_ready: {
 }
 
     {
-        register u32 zero asm("r0");
+        register u32 zero PIN("r0");
         struct ColorFading* fadeLow;
         u32 level;
 
@@ -729,31 +737,31 @@ speed_ready: {
     }
 
     {
-        register struct ColorFading* fadeLow asm("r2");
+        register struct ColorFading* fadeLow PIN("r2");
         u32 factor;
-        register u16* srcA asm("sl");
+        register u16* srcA PIN("sl");
         s32 count;
 
         fadeLow = fade;
         factor = fadeLow->progress;
-        pointers.dst = (u16*)0x02020000;
+        GP_SET(pointers.dst, (u16*)GBA_HW(0x02020000));
 
         if (paletteSet == 0) {
-            register u16* srcAInit asm("r1");
-            register u16* srcBInit asm("r2");
+            register u16* srcAInit PIN("r1");
+            register u16* srcBInit PIN("r2");
 
-            srcAInit = (u16*)0x02020400;
+            srcAInit = (u16*)GBA_HW(0x02020400);
             COMPILER_BARRIER(srcAInit);
             srcA = srcAInit;
-            srcBInit = (u16*)0x02020800;
-            pointers.srcB = srcBInit;
+            srcBInit = (u16*)GBA_HW(0x02020800);
+            GP_SET(pointers.srcB, srcBInit);
         } else {
             u16* srcBInit;
             u16* srcAInit;
 
-            srcBInit = (u16*)0x02020400;
-            pointers.srcB = srcBInit;
-            srcAInit = (u16*)0x02020800;
+            srcBInit = (u16*)GBA_HW(0x02020400);
+            GP_SET(pointers.srcB, srcBInit);
+            srcAInit = (u16*)GBA_HW(0x02020800);
             srcA = srcAInit;
         }
 
@@ -771,14 +779,14 @@ speed_ready: {
                 u32 greenA;
                 u32 blueA;
                 u32 redB;
-                register u32 greenB asm("r4");
+                register u32 greenB PIN("r4");
                 u32 blueB;
-                register s32 temp asm("r0");
-                register u32 bits asm("r0");
+                register s32 temp PIN("r0");
+                register u32 bits PIN("r0");
                 u32 redOut;
                 u32 greenOut;
-                register u32 blueOut asm("r2");
-                register u16* srcB asm("r2");
+                register u32 blueOut PIN("r2");
+                register u16* srcB PIN("r2");
 
                 color = *srcA;
                 redA = 31;
@@ -792,7 +800,7 @@ speed_ready: {
                 bits &= color;
                 blueA = bits >> 10;
 
-                srcB = pointers.srcB;
+                srcB = GP(pointers.srcB);
                 color = *srcB;
                 redB = 31;
                 redB &= color;
@@ -873,17 +881,17 @@ speed_ready: {
                 redOut |= temp;
                 temp = blueOut << 10;
                 redOut |= temp;
-                temp = (s32)pointers.dst;
+                temp = (s32)GP(pointers.dst);
                 *(u16*)temp = redOut;
 
                 redOut = 1;
                 redOut = -redOut;
                 count += redOut;
                 temp += 2;
-                pointers.dst = (u16*)temp;
+                GP_SET(pointers.dst, (u16*)temp);
                 blueOut = 2;
                 srcA = (u16*)((u8*)srcA + blueOut);
-                pointers.srcB++;
+                GP_POSTINC(pointers.srcB);
                 redOut = count;
                 COMPILER_BARRIER(redOut);
                 if ((s32)redOut < 0) {
@@ -895,7 +903,7 @@ speed_ready: {
 
     {
         u32 one;
-        register struct ColorFading* fadeLow asm("r2");
+        register struct ColorFading* fadeLow PIN("r2");
 
         one = 1;
         fadeLow = fade;
@@ -908,27 +916,27 @@ static const u16 sPaletteInterpolationAlignment __attribute__((section(".text"))
 
 void ConvertObjPaletteBankToGrayscale(u8 arg0)
 {
-    register u32 paletteIndex asm("r6");
-    register u16* palette asm("r4");
-    register s32 colorIndex asm("r5");
+    register u32 paletteIndex PIN("r6");
+    register u16* palette PIN("r4");
+    register s32 colorIndex PIN("r5");
     register u32 r7Value;
 
     paletteIndex = arg0;
     {
-        register u32 offset asm("r0");
+        register u32 offset PIN("r0");
         u32 base;
 
         offset = paletteIndex << 5;
-        base = 0x05000200;
+        base = GBA_HW(0x05000200);
         palette = (u16*)(offset + base);
     }
     colorIndex = paletteIndex << 4;
     if (colorIndex <= 0xFF) {
         do {
             u32 color;
-            register s32 red asm("r0");
-            register s32 green asm("r3");
-            register u32 bits asm("r1");
+            register s32 red PIN("r0");
+            register s32 green PIN("r3");
+            register u32 bits PIN("r1");
             s32 gray;
 
             color = *palette;
@@ -937,15 +945,15 @@ void ConvertObjPaletteBankToGrayscale(u8 arg0)
             green = 0xF8;
             green <<= 2;
             bits = green;
-            asm("" : : "r"(bits), "r"(green));
+            ASM_BARRIER(: : "r"(bits), "r"(green));
             green = color;
             green &= bits;
             green >>= 5;
-            asm volatile("" : "+r"(r7Value));
+            ASM_BARRIER_VOLATILE(: "+r"(r7Value));
             r7Value = 0xF8;
             r7Value <<= 7;
             bits = r7Value;
-            asm("" : : "r"(bits), "r"(r7Value));
+            ASM_BARRIER(: : "r"(bits), "r"(r7Value));
             color &= bits;
             color >>= 10;
             red += green;
@@ -966,17 +974,17 @@ void ConvertObjPaletteBankToGrayscale(u8 arg0)
 
     {
         vu32* dma;
-        register u32 offset asm("r1");
+        register u32 offset PIN("r1");
         u32 base;
-        register u32 value asm("r0");
+        register u32 value PIN("r0");
 
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         offset = paletteIndex << 5;
-        base = 0x05000200;
+        base = GBA_HW(0x05000200);
         value = offset + base;
         dma[0] = value;
-        r7Value = 0x02020600;
-        asm volatile("" : "+r"(r7Value));
+        r7Value = GBA_HW(0x02020600);
+        ASM_BARRIER_VOLATILE(: "+r"(r7Value));
         value = offset + r7Value;
         dma[1] = value;
         value = 0x200;
@@ -991,15 +999,15 @@ void ConvertObjPaletteBankToGrayscale(u8 arg0)
 
 void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
 {
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u8* state;
-    register u32 paletteOffset asm("r2");
+    register u32 paletteOffset PIN("r2");
     u32 type;
     s32 mode;
     u32 palette;
     u32 count;
     u32 copyBack;
-    register vu32* dma asm("r1");
+    register vu32* dma PIN("r1");
     u16* dst;
 
     type = (u8)arg0;
@@ -1028,12 +1036,12 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
 
     copyBack = 0;
     if (gSubGameMode == 2 || gSubGameMode == 6) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         paletteOffset = palette << 5;
-        type = 0x05000200;
+        type = GBA_HW(0x05000200);
         value = paletteOffset + type;
         dma[0] = value;
-        type = 0x02021200;
+        type = GBA_HW(0x02021200);
         value = paletteOffset + type;
         dma[1] = value;
         type = count << 4;
@@ -1042,12 +1050,12 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
         dma[2] = value;
         value = dma[2];
     } else {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         paletteOffset = palette << 5;
-        type = 0x02020600;
+        type = GBA_HW(0x02020600);
         value = paletteOffset + type;
         dma[0] = value;
-        type = 0x02021200;
+        type = GBA_HW(0x02021200);
         value = paletteOffset + type;
         dma[1] = value;
         type = count << 4;
@@ -1059,7 +1067,7 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
     }
 
     if (mode == 1) {
-        mode = 0x05000200;
+        mode = GBA_HW(0x05000200);
         dst = (u16*)(paletteOffset + mode);
         if (type != 0) {
             value = 0x7FFF;
@@ -1078,7 +1086,7 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
         return;
     }
     if (mode == 3) {
-        mode = 0x05000200;
+        mode = GBA_HW(0x05000200);
         COMPILER_BARRIER(mode);
         dst = (u16*)(paletteOffset + mode);
         if (type != 0) {
@@ -1099,11 +1107,11 @@ void LoadBossSpriteGraphics(u32 arg0, u32 arg1, u32 arg2)
 copy_palette:
 
     if (copyBack != 0) {
-        dma = (vu32*)0x040000D4;
-        mode = 0x05000200;
+        dma = (vu32*)GBA_HW(0x040000D4);
+        mode = GBA_HW(0x05000200);
         value = paletteOffset + mode;
         dma[0] = value;
-        mode = 0x02020600;
+        mode = GBA_HW(0x02020600);
         value = paletteOffset + mode;
         dma[1] = value;
         value = 0x80000000;
@@ -1120,11 +1128,11 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
     u32 type;
     u32 paletteIndex;
     u32 tileCount;
-    register s32 mode asm("r4");
+    register s32 mode PIN("r4");
     u32 uploadAgain;
     vu32* reg;
     u32 offset;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u8* timer;
 
     value = arg0;
@@ -1169,13 +1177,13 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
     if (gSubGameMode == 2 || gSubGameMode == 6) {
         value = timer[0];
         if (value == 2 || value == 4 || value == 6 || value == 8) {
-            reg = (vu32*)0x040000D4;
+            reg = (vu32*)GBA_HW(0x040000D4);
             offset = paletteIndex << 5;
-            value = 0x05000000;
+            value = GBA_HW(0x05000000);
             COMPILER_BARRIER(value);
             value = offset + value;
             reg[0] = value;
-            value = 0x02021000;
+            value = GBA_HW(0x02021000);
             offset += value;
             reg[1] = offset;
             value = tileCount << 4;
@@ -1185,12 +1193,12 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
             reg[2];
         }
     } else {
-        reg = (vu32*)0x040000D4;
+        reg = (vu32*)GBA_HW(0x040000D4);
         value = paletteIndex << 5;
-        offset = 0x02020400;
+        offset = GBA_HW(0x02020400);
         offset += value;
         reg[0] = offset;
-        offset = 0x02021000;
+        offset = GBA_HW(0x02021000);
         value += offset;
         reg[1] = value;
         value = tileCount << 4;
@@ -1204,9 +1212,9 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
     if (mode == 1) {
         u32 base;
         u16* ptr;
-        register u32 fill asm("r2");
+        register u32 fill PIN("r2");
 
-        base = 0x05000000;
+        base = GBA_HW(0x05000000);
         COMPILER_BARRIER(base);
         value = paletteIndex << 5;
         base = (value) - (-(base));
@@ -1229,7 +1237,7 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
         u16* ptr;
         u32 fill;
 
-        base = 0x05000000;
+        base = GBA_HW(0x05000000);
         COMPILER_BARRIER(base);
         value = paletteIndex << 5;
         base = (value) - (-(base));
@@ -1248,13 +1256,13 @@ void StartGoldenDivaPaletteFade(u32 arg0, u32 arg1, u32 arg2)
     }
 
     if (uploadAgain != 0) {
-        reg = (vu32*)0x040000D4;
+        reg = (vu32*)GBA_HW(0x040000D4);
         offset = paletteIndex << 5;
-        value = 0x05000000;
+        value = GBA_HW(0x05000000);
         COMPILER_BARRIER(value);
         value = offset + value;
         reg[0] = value;
-        value = 0x02020400;
+        value = GBA_HW(0x02020400);
         COMPILER_BARRIER(value);
         offset += value;
         reg[1] = offset;
@@ -1283,7 +1291,7 @@ void UpdateBossDefeatPaletteFade(void)
             temp_r0 = (u8)temp_r0;
             if ((u32)temp_r0 <= 0x20U) {
                 temp_r1 = gBossDefeatTimer[1] << 5;
-                ApplyTimedPaletteFade((s16*)(temp_r1 + 0x02020E00), (u16*)(temp_r1 + 0x02021200), gBossDefeatTimer);
+                ApplyTimedPaletteFade((s16*)(temp_r1 + GBA_HW(0x02020E00)), (u16*)(temp_r1 + GBA_HW(0x02021200)), gBossDefeatTimer);
                 gBossDefeatTimer[4] = 2U;
                 return;
             }
@@ -1312,7 +1320,7 @@ void UpdateGoldenDivaPaletteFade(void)
             temp_r0 = (u8)temp_r0;
             if ((u32)temp_r0 <= 0x20U) {
                 temp_r1 = gGoldenDivaRoomTimer[1] << 5;
-                ApplyTimedPaletteFade((s16*)(temp_r1 + 0x02020C00), (u16*)(temp_r1 + 0x02021000), gGoldenDivaRoomTimer);
+                ApplyTimedPaletteFade((s16*)(temp_r1 + GBA_HW(0x02020C00)), (u16*)(temp_r1 + GBA_HW(0x02021000)), gGoldenDivaRoomTimer);
                 gGoldenDivaRoomTimer[4] = 1U;
                 return;
             }
@@ -1328,9 +1336,9 @@ void ApplyTimedPaletteFade(s16* arg0, u16* arg1, u8* arg2)
     s16* dst;
     u16* src;
     u8* timer;
-    register s32 i asm("r6");
+    register s32 i PIN("r6");
     ColorBlendFunction* table;
-    register u16 color asm("r2");
+    register u16 color PIN("r2");
     u32 red;
     u32 green;
     u32 blue;
@@ -1353,10 +1361,17 @@ void ApplyTimedPaletteFade(s16* arg0, u16* arg1, u8* arg2)
             blue = (color & 0x7C00) >> 10;
             index = timer[0];
             index--;
+#ifdef PORTABLE
+            // The GBA indexes both arrays as one through a byte address; the native arrays
+            // are separate and their addresses do not fit a u32.
+            amount = timer[3];
+            func = index == 0 ? table[0] : sColorBlendFunctionTableTail[index - 1];
+#else
             index <<= 2;
             index += (u32)table;
             amount = timer[3];
             func = *(ColorBlendFunction*)index;
+#endif
             *dst = func(red, green, blue, amount);
             i++;
             amount = 2;
@@ -1369,9 +1384,9 @@ void ApplyTimedPaletteFade(s16* arg0, u16* arg1, u8* arg2)
 s32 BlendColorFromWhite(u8 arg0, u8 arg1, u8 arg2, u8 arg3)
 {
     s32 max1;
-    register s32 max2 asm("r5");
+    register s32 max2 PIN("r5");
     s32 greenValue;
-    register s32 temp asm("r1");
+    register s32 temp PIN("r1");
     s32 red;
 
     max1 = 0x1F;
@@ -1412,8 +1427,8 @@ s32 BlendColorToWhite(u32 arg0, u32 arg1, u32 arg2, u32 arg3)
     s32 blue;
     s32 amount;
     s32 maximum;
-    register s32 delta asm("r4");
-    register s32 mask asm("r6");
+    register s32 delta PIN("r4");
+    register s32 mask PIN("r6");
 
     red = (u8)arg0;
     green = (u8)arg1;
@@ -1449,8 +1464,8 @@ s32 BlendColorFromBlack(u32 arg0, u32 arg1, u32 arg2, u32 arg3)
     s32 green;
     s32 blue;
     s32 amount;
-    register s32 temporary asm("r4");
-    register s32 mask asm("r5");
+    register s32 temporary PIN("r4");
+    register s32 mask PIN("r5");
 
     red = (u8)arg0;
     green = (u8)arg1;
@@ -1483,7 +1498,7 @@ s32 BlendColorToBlack(u32 arg0, u32 arg1, u32 arg2, u32 arg3)
     s32 blue;
     s32 amount;
     s32 temporary;
-    register s32 mask asm("r5");
+    register s32 mask PIN("r5");
 
     red = (u8)arg0;
     green = (u8)arg1;
@@ -1648,7 +1663,7 @@ void BuildRoomTintPalette(u32 arg0)
     u16* source;
     s32 index;
     s8* channelBase;
-    register const s8* offsetTable asm("sl");
+    register const s8* offsetTable PIN("sl");
     u8* roomIndex;
     u32 direction;
     u16* nextDestination;
@@ -1657,8 +1672,8 @@ void BuildRoomTintPalette(u32 arg0)
     s32 channelIndex;
 
     direction = (u8)arg0;
-    destination = (u16*)0x02020800;
-    source = (u16*)0x02020400;
+    destination = (u16*)GBA_HW(0x02020800);
+    source = (u16*)GBA_HW(0x02020400);
     *destination = 0;
     *source = 0;
     destination++;
@@ -1733,12 +1748,12 @@ s32 UpdatePaletteFadeStep(u32 arg0, u32 arg1)
     } else if (gColorFading.progress == sPaletteFadeStepLimits[tableIndex]) {
         if (mode != 0) {
             if (gColorFading.type == 1) {
-                *(vu16*)0x04000050 = 0x00BF;
+                *(vu16*)GBA_HW(0x04000050) = 0x00BF;
             } else {
-                *(vu16*)0x04000050 = 0x00FF;
+                *(vu16*)GBA_HW(0x04000050) = 0x00FF;
             }
             gBldy = 16;
-            *(vu16*)0x04000054 = 16;
+            *(vu16*)GBA_HW(0x04000054) = 16;
         } else {
             if ((gColorFading.sourceFlags & 1) != 0) {
                 CopyAlternateBgAndSecondaryObjPalettesToPrimaryBuffers();
@@ -1778,11 +1793,11 @@ void InitializeColorFadeEffect(void)
             BackupPalettesToSecondaryBuffers();
             if (HandleSwitchColorFade() != 0) {
                 vu32* dma;
-                register u32 value asm("r0");
-                dma = (vu32*)0x040000D4;
-                value = 0x02020800;
+                register u32 value PIN("r0");
+                dma = (vu32*)GBA_HW(0x040000D4);
+                value = GBA_HW(0x02020800);
                 dma[0] = value;
-                value = 0x05000000;
+                value = GBA_HW(0x05000000);
                 dma[1] = value;
                 value = 0x80000100;
                 dma[2] = value;
@@ -1822,10 +1837,10 @@ void FillColorFadePalettes(void)
     if (fade[0] == 1) {
         color = 0x7FFF;
     }
-    dst0 = (u16*)0x02020000;
-    dst1 = (u16*)0x02020200;
-    dst2 = (u16*)0x05000000;
-    dst3 = (u16*)0x05000200;
+    dst0 = (u16*)GBA_HW(0x02020000);
+    dst1 = (u16*)GBA_HW(0x02020200);
+    dst2 = (u16*)GBA_HW(0x05000000);
+    dst3 = (u16*)GBA_HW(0x05000200);
     count = 255;
     do {
         *dst0 = color;
@@ -1869,9 +1884,9 @@ s32 ExpandColorFadeWindow(void)
     struct Window* window;
     struct Window* rest;
     s32 step;
-    register s32 current asm("r2");
+    register s32 current PIN("r2");
     s32 completed;
-    register s32 value asm("r0");
+    register s32 value PIN("r0");
 
     window = &gWindow;
     step = window->content;
@@ -1957,7 +1972,7 @@ s32 CollapseColorFadeWindowAroundWario(void)
     {
         struct Window* first;
 
-        register s32 content asm("r0");
+        register s32 content PIN("r0");
 
         first = &gWindow;
         content = first->content;
@@ -2029,7 +2044,7 @@ s32 CollapseColorFadeWindowAroundWario(void)
 
     {
         s32 selected;
-        register s32 i asm("r4");
+        register s32 i PIN("r4");
         s32* scan;
 
         selected = 0;
@@ -2045,11 +2060,11 @@ s32 CollapseColorFadeWindowAroundWario(void)
 
         {
             s32 amount;
-            register s32 zero asm("r2");
-            register s32* current asm("r1");
-            register s32 count asm("r3");
+            register s32 zero PIN("r2");
+            register s32* current PIN("r1");
+            register s32 count PIN("r3");
             s32 value;
-            register s32 reduced asm("r1");
+            register s32 reduced PIN("r1");
 
             value = selected;
             value <<= 2;
@@ -2075,7 +2090,7 @@ s32 CollapseColorFadeWindowAroundWario(void)
     }
 
     {
-        register s32 step asm("r3");
+        register s32 step PIN("r3");
         s32 current;
         s32 limit;
 
@@ -2129,7 +2144,7 @@ s32 CollapseColorFadeWindowAroundWario(void)
     }
 
     {
-        register s32 completed asm("r4");
+        register s32 completed PIN("r4");
 
         completed = 0;
         if (window->left == targetX && window->right == targetX && window->top == targetY &&
@@ -2152,7 +2167,7 @@ s32 CollapseColorFadeWindowVertically(void)
     struct Window* first;
     struct Window* window;
     s32 value;
-    register s32 content asm("r1");
+    register s32 content PIN("r1");
     s32 step;
     s32 center;
     s32 result;

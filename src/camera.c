@@ -2,13 +2,37 @@
 #include "background_registers.h"
 #include "global_data.h"
 #include "wario.h"
+#include "view.h"
 
-struct CameraTargetPosition {
+/* The view in quarter pixels, and where Wario sits in it: 112 pixels from the top of the GBA's
+   160 lines, 48 below the centre, which a taller view keeps (include/view.h). The GBA build
+   keeps the original literals. */
+#ifdef PORTABLE
+#define CAMERA_HALF_WIDTH VIEW_HALF_WIDTH_Q
+#define CAMERA_HALF_WIDTH_LESS_1 (VIEW_HALF_WIDTH_Q - 1)
+#define CAMERA_WIDTH VIEW_WIDTH_Q
+#define CAMERA_HEIGHT VIEW_HEIGHT_Q
+#define CAMERA_WARIO_Y (VIEW_HALF_HEIGHT_Q + 128)
+#define CAMERA_WARIO_Y_LESS_1 (VIEW_HALF_HEIGHT_Q + 127)
+#define CAMERA_BELOW_WARIO (VIEW_HALF_HEIGHT_Q - 128)
+void PortClampWideCamera(void);
+int PortWideSpecialCameraY(int y);
+#else
+#define CAMERA_HALF_WIDTH 480
+#define CAMERA_HALF_WIDTH_LESS_1 479
+#define CAMERA_WIDTH 960
+#define CAMERA_HEIGHT 640
+#define CAMERA_WARIO_Y 448
+#define CAMERA_WARIO_Y_LESS_1 447
+#define CAMERA_BELOW_WARIO 192
+#endif
+
+struct AGB_ALIGN CameraTargetPosition {
     u16 x;
     u16 y;
 };
 
-extern const u8* const* const sRoomCameraControlDataTable[];
+extern GBA_PTR(GBA_PTR(const u8*) const*) const sRoomCameraControlDataTable[];
 
 void MoveCameraTowardTarget(s32 x, s32 y);
 s32 GetCameraXForControlArea(const struct CameraControlArea* area, const struct CameraTargetPosition* position);
@@ -50,7 +74,7 @@ void MoveCameraTowardTarget(s32 x, s32 y)
     u32 targetX;
     u16* positionY;
     u16* positionX;
-    register u16* pointer asm("r0");
+    register u16* pointer PIN("r0");
     s32 targetY;
     s32 delta;
     s32 movement;
@@ -63,7 +87,7 @@ void MoveCameraTowardTarget(s32 x, s32 y)
     if (gSubGameMode != 0) {
         pointer = &gBg1YPosition;
         /* Preserve the original pointer register lifetime across this smoothing path. */
-        asm volatile("" : "+r"(pointer));
+        ASM_BARRIER_VOLATILE(: "+r"(pointer));
         positionY = pointer;
         if (targetY != *positionY) {
             movement = gWarioData.yPosition - gPreviousYPosition;
@@ -99,7 +123,7 @@ void MoveCameraTowardTarget(s32 x, s32 y)
 
         pointer = &gBg1XPosition;
         /* Preserve the original pointer register lifetime across this smoothing path. */
-        asm volatile("" : "+r"(pointer));
+        ASM_BARRIER_VOLATILE(: "+r"(pointer));
         positionX = pointer;
         if (targetX != *positionX) {
             movement = gWarioData.xPosition - gPreviousXPosition;
@@ -141,12 +165,12 @@ s32 GetCameraXForControlArea(const struct CameraControlArea* area, const struct 
     s32 result;
 
     x = position->x;
-    if (x < area->minX + 480) {
+    if (x < area->minX + CAMERA_HALF_WIDTH) {
         result = area->minX;
-    } else if (x > area->maxX - 480) {
-        result = area->maxX - 960;
+    } else if (x > area->maxX - CAMERA_HALF_WIDTH) {
+        result = area->maxX - CAMERA_WIDTH;
     } else {
-        result = x - 480;
+        result = x - CAMERA_HALF_WIDTH;
     }
     return result;
 }
@@ -158,48 +182,48 @@ s32 GetCameraYForControlArea(const struct CameraControlArea* area, const struct 
 
     if (area->mode == 2) {
         y = position->y;
-        if (y < area->minY + 448) {
+        if (y < area->minY + CAMERA_WARIO_Y) {
             return area->minY;
         }
-        if (y > area->maxY - 192) {
-            result = area->maxY - 640;
+        if (y > area->maxY - CAMERA_BELOW_WARIO) {
+            result = area->maxY - CAMERA_HEIGHT;
             if (result >= area->minY) {
                 return result;
             }
             return area->minY;
         }
-        return y - 448;
+        return y - CAMERA_WARIO_Y;
     }
-    return area->maxY - 640;
+    return area->maxY - CAMERA_HEIGHT;
 }
 
 void LoadCurrentRoomCameraControlData(void)
 {
-    const u8* const* list;
+    GBA_TYPEOF(const u8* const*, GP(sRoomCameraControlDataTable[0])) list;
     const u8* entry;
-    const u8** output;
-    register u8* roomPtr asm("r4");
+    GBA_TYPEOF(const u8**, &gCurrentRoomCameraControlData) output;
+    register u8* roomPtr PIN("r4");
     u8 room;
     s32 roomId;
 
-    list = sRoomCameraControlDataTable[gStageRoomTableIndex];
+    list = GP(sRoomCameraControlDataTable[gStageRoomTableIndex]);
     roomPtr = &gCurrentRoom;
     output = &gCurrentRoomCameraControlData;
-    while ((roomId = (entry = *list)[0]) != (room = *roomPtr) && roomId != 0xFF) {
+    while ((roomId = (entry = GP(*list))[0]) != (room = *roomPtr) && roomId != 0xFF) {
         list++;
     }
-    *output = entry;
+    GP_SET(*output, entry);
 }
 
 void BuildCurrentRoomCameraControlAreas(void)
 {
-    register u32 value asm("r0");
-    register u32 countOrBoundary asm("r1");
-    register u32 baseAddress asm("r2");
+    register u32 value PIN("r0");
+    register u32 countOrBoundary PIN("r1");
+    register u32 baseAddress PIN("r2");
     s32 offsetOrLimit;
     u32 recordAddress;
     u32 areaAddress;
-    register u32 backgroundInfoAddress asm("r6");
+    register u32 backgroundInfoAddress PIN("r6");
     struct CameraControlArea* areas;
     u32 xTile;
     u32 remaining;
@@ -466,7 +490,7 @@ updateOtherCameraModes:
 
 dispatchClamp:
     /* Taking this label as a zero-output operand preserves agbcc's original block split. */
-    asm volatile("" : : "g"(&&dispatchClamp));
+    ASM_BARRIER_VOLATILE(: : "g"(&&dispatchClamp));
     goto clampCamera;
 
 clampCamera:
@@ -481,6 +505,9 @@ loadCameraControl:
     UpdateCameraFromControlAreas(&position);
 
 cameraUpdated:
+#ifdef PORTABLE
+    PortClampWideCamera();
+#endif
     if ((gCurrentRoomHeader.bg0Param & 0xF) == 0) {
         goto copyPrimaryPosition;
     }
@@ -512,8 +539,8 @@ void UpdateStandardCamera(const struct CameraTargetPosition* position)
     s32 value;
     s32 limit;
     s32 positionValue;
-    register s32 cameraTarget asm("r3");
-    register s32 positionAddress asm("r4");
+    register s32 cameraTarget PIN("r3");
+    register s32 positionAddress PIN("r4");
     s32 boundsAddress;
     s32 cameraStateAddress;
     s16* subGameModePtr;
@@ -522,7 +549,7 @@ void UpdateStandardCamera(const struct CameraTargetPosition* position)
     positionValue = *(u16*)(positionAddress + 0);
     value = (u32)gRoomCameraBounds;
     cameraTarget = *(u16*)(value + 2);
-    boundsAddress = 480;
+    boundsAddress = CAMERA_HALF_WIDTH;
     limit = cameraTarget + boundsAddress;
     boundsAddress = value;
     if (positionValue < limit) {
@@ -531,18 +558,18 @@ void UpdateStandardCamera(const struct CameraTargetPosition* position)
     value = (u32)&gBackgroundInfo;
     value = *(u16*)(value + 12);
     value <<= 6;
-    limit = -480;
+    limit = -CAMERA_HALF_WIDTH;
     value += limit;
     limit = *(u16*)(boundsAddress + 0);
     value -= limit;
     if (positionValue <= value) {
         goto horizontalInside;
     }
-    positionValue = -480;
+    positionValue = -CAMERA_HALF_WIDTH;
     cameraTarget = value + positionValue;
     goto horizontalReady;
 horizontalInside:
-    value = -480;
+    value = -CAMERA_HALF_WIDTH;
     cameraTarget = positionValue + value;
 horizontalReady:
     positionValue = (u32)&gCameraPositionState;
@@ -579,7 +606,7 @@ horizontalClamped:
 
     positionValue = *(u16*)(positionAddress + 2);
     limit = *(u16*)(boundsAddress + 4);
-    cameraTarget = 448;
+    cameraTarget = CAMERA_WARIO_Y;
     value = limit + cameraTarget;
     if (positionValue >= value) {
         goto verticalPastStart;
@@ -590,10 +617,10 @@ verticalPastStart:
     value = (u32)&gBackgroundInfo;
     value = *(u16*)(value + 14);
     value <<= 6;
-    value -= 192;
+    value -= CAMERA_BELOW_WARIO;
     limit = *(u16*)(boundsAddress + 6);
     value -= limit;
-    boundsAddress = -448;
+    boundsAddress = -CAMERA_WARIO_Y;
     cameraTarget = positionValue + boundsAddress;
     if (positionValue <= value) {
         goto verticalReady;
@@ -652,7 +679,11 @@ specialTargetLoop:
         goto specialTargetLoop;
     }
 specialTargetReady:
+#ifdef PORTABLE
+    *(u16*)(cameraStateAddress + 2) = PortWideSpecialCameraY(cameraTarget);
+#else
     *(u16*)(cameraStateAddress + 2) = cameraTarget;
+#endif
     value = 0;
     positionAddress = *(s16*)((u32)subGameModePtr + value);
     if (positionAddress != 0) {
@@ -667,6 +698,9 @@ specialTargetReady:
     }
     boundsAddress = -576;
     value = cameraTarget + boundsAddress;
+#ifdef PORTABLE
+    value = PortWideSpecialCameraY(value);
+#endif
     *(u16*)(cameraStateAddress + 2) = value;
     goto done;
 activeSpecial:
@@ -677,6 +711,9 @@ activeSpecial:
     if (limit > value) {
         goto done;
     }
+#ifdef PORTABLE
+    cameraTarget = PortWideSpecialCameraY(cameraTarget);
+#endif
     value = (u32)&gBg1YPosition;
     positionValue = *(u16*)(value + 0);
     limit = value;
@@ -816,31 +853,31 @@ void SetCameraPositionClampedToRoom(const struct CameraTargetPosition* position)
 {
     s32 roomSize;
 
-    if (position->x <= 479) {
+    if (position->x <= CAMERA_HALF_WIDTH_LESS_1) {
         gBg1XPosition = 0;
     } else {
         u16 x;
 
         x = position->x;
         roomSize = gBackgroundInfo.bg1Width << 6;
-        if (x > roomSize - 480) {
-            gBg1XPosition = roomSize - 960;
+        if (x > roomSize - CAMERA_HALF_WIDTH) {
+            gBg1XPosition = roomSize - CAMERA_WIDTH;
         } else {
-            gBg1XPosition = x - 480;
+            gBg1XPosition = x - CAMERA_HALF_WIDTH;
         }
     }
 
-    if (position->y <= 447) {
+    if (position->y <= CAMERA_WARIO_Y_LESS_1) {
         gBg1YPosition = 0;
     } else {
         u16 y;
 
         y = position->y;
         roomSize = gBackgroundInfo.bg1Height << 6;
-        if (y > roomSize - 192) {
-            gBg1YPosition = roomSize - 640;
+        if (y > roomSize - CAMERA_BELOW_WARIO) {
+            gBg1YPosition = roomSize - CAMERA_HEIGHT;
         } else {
-            gBg1YPosition = y - 448;
+            gBg1YPosition = y - CAMERA_WARIO_Y;
         }
     }
 }

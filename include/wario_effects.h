@@ -3,10 +3,10 @@
 
 #include "types.h"
 
-struct WarioEffectGfx {
-    void* pGfx1;
+struct AGB_ALIGN WarioEffectGfx {
+    GBA_PTR(void*) pGfx1;
     u32 gfx1Size;
-    void* pGfx2;
+    GBA_PTR(void*) pGfx2;
     u32 gfx2Size;
 };
 

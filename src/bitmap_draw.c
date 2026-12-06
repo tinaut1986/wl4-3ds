@@ -22,17 +22,17 @@ void SetBgTileColor(s32 x, s32 y, s32 color)
     offset = (y * 0x1E0);
     y = x * 2;
     offset += y;
-    dst = (u16*)(offset + 0x06000000);
+    dst = (u16*)(offset + GBA_HW(0x06000000));
     *dst = color;
     return;
 
 mode4:
     if (gVideoPage == 0) {
         offset = (y * 0xF0) + x;
-        dst = (u16*)(offset + 0x06000000);
+        dst = (u16*)(offset + GBA_HW(0x06000000));
     } else {
         offset = (y * 0xF0) + x;
-        dst = (u16*)(offset + 0x0600A000);
+        dst = (u16*)(offset + GBA_HW(0x0600A000));
     }
     *dst = (*dst & 0xFF00) | color;
     return;
@@ -42,10 +42,10 @@ modeDefault:
         offset = y * 0x140;
         y = x * 2;
         offset += y;
-        dst = (u16*)(offset + 0x06000000);
+        dst = (u16*)(offset + GBA_HW(0x06000000));
     } else {
         offset = (y * 0x140) + x;
-        dst = (u16*)(offset + 0x0600A000);
+        dst = (u16*)(offset + GBA_HW(0x0600A000));
     }
     *dst = color;
 }
@@ -57,14 +57,14 @@ void DrawBgLine(s32 x0, s32 y0, s32 x1, s32 y1, s32 color)
     volatile s32 endMajorCoord;
     s32 r0;
     s32 r1;
-    register s32 startMajorCoord asm("r4");
+    register s32 startMajorCoord PIN("r4");
     s32 deltaMajor;
     s32 currentStep;
     s32 startMinorCoord;
-    register s32 maxStep asm("r8");
-    register s32 endMinorCoord asm("r9");
+    register s32 maxStep PIN("r8");
+    register s32 endMinorCoord PIN("r9");
     register s32 temp;
-    register s32 startCoord asm("sl");
+    register s32 startCoord PIN("sl");
 
     startMajorCoord = x0;
     currentStep = y0;

@@ -17,7 +17,7 @@ void InitToyBlockRound(void)
     u8* temp;
     u16 oldStatus;
     u32 status;
-    register u8 zero asm("r2");
+    register u8 zero PIN("r2");
     u16 zero16;
     const struct AnimationFrame* oam;
 
@@ -46,7 +46,7 @@ void InitToyBlockRound(void)
     *ptr = 36;
     oam = sToyBlockRoundOam;
     ptr = (u8*)sprite;
-    ((struct PrimarySpriteData*)ptr)->pOamData = oam;
+    GP_SET(((struct PrimarySpriteData*)ptr)->pOamData, oam);
     ptr[22] = zero;
     *(u16*)(ptr + 20) = zero16;
     ((struct PrimarySpriteData*)ptr)->warioCollision = 26;
@@ -85,11 +85,11 @@ void StartToyBlockRoundFalling(void)
 
 void ToyBlockRoundFalling(void)
 {
-    register int previousIndex asm("r1");
+    register int previousIndex PIN("r1");
     struct PrimarySpriteData* sprite;
     u32 newY;
     u8 index;
-    const u16 previousMovement;
+    u16 previousMovement;
     s16 movement;
 
     sprite = &gCurrentSprite;
@@ -100,7 +100,7 @@ void ToyBlockRoundFalling(void)
     }
 
     if (gSpriteCollisionResult != 0) {
-        register u8 zero asm("r2");
+        register u8 zero PIN("r2");
         u8* workPtr;
         u8* workPtr2;
 

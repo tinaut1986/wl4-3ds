@@ -9,6 +9,9 @@
 #include "sound.h"
 #include "sprite.h"
 #include "wario.h"
+#ifdef PORTABLE
+#include "port/rumble_snapshot.h"
+#endif
 
 void SpawnTileDebris(struct TileInteractionContext* ctx);
 void SpawnTileDebrisSprite(struct TileInteractionContext* ctx);
@@ -27,6 +30,7 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x);
 void SetBg1TileAndGraphics(u32 tile, u32 y, u32 x);
 void SetBg2TileAndGraphics(u16 tile, u16 y, u16 x);
 
+#ifndef PORTABLE
 const u16 sSingleTileBreakSoundIds[] = {
     0xFC,  0x104, 0xFE,  0x106, 0x100, 0x108, 0x102, 0x10A, 0x10C, 0x10D, 0x10C,
     0x10D, 0x10C, 0x10D, 0x10C, 0x10D, 0xFC,  0x104, 0xFC,  0x104, 0xFC,  0x104,
@@ -44,6 +48,12 @@ const u8 sTileEffectPositions[] = {
 };
 
 const u16 sTileInteractionSoundIds[] = {0x140, 0x152, 0x141, 0x153, 0x142, 0x154};
+#else
+extern const u16 sSingleTileBreakSoundIds[];
+extern const u16 sAdjacentTileBreakSoundIds[];
+extern const u8 sTileEffectPositions[];
+extern const u16 sTileInteractionSoundIds[];
+#endif
 
 s32 ProcessTileInteractionAttribute(struct TileInteractionContext* ctx);
 s32 ProcessFragileTileAttribute(struct TileInteractionContext* ctx);
@@ -82,12 +92,12 @@ u32 ProcessHorizontalTileInteraction(u32 y, u32 x)
         }
         COMPILER_BARRIER(xTile);
         address += xTile;
-        xTile = (u32)background->pBg1Data;
+        xTile = (u32)GP(background->pBg1Data);
         address <<= 1;
         address += xTile;
         address = *(u16*)address;
         state = &ctx;
-        attributes = gBackgroundTileTables.attributes;
+        attributes = GP(gBackgroundTileTables.attributes);
         address <<= 1;
         address += (u32)attributes;
         state->attribute = *(u16*)address;
@@ -156,7 +166,7 @@ u32 ProcessPointTileInteraction(u32 y, u32 x)
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
     struct TileInteractionContext ctx;
     u32 zero;
-    register s32 result asm("r3");
+    register s32 result PIN("r3");
 
     y = (u16)y;
     x = (u16)x;
@@ -172,7 +182,7 @@ u32 ProcessPointTileInteraction(u32 y, u32 x)
     {
         struct BackgroundInfo* background;
         u32 width;
-        register u32 address asm("r0");
+        register u32 address PIN("r0");
         u32 xTile;
 
         background = &gBackgroundInfo;
@@ -185,11 +195,11 @@ u32 ProcessPointTileInteraction(u32 y, u32 x)
             xTile = state->xTile;
         }
         address += xTile;
-        xTile = (u32)background->pBg1Data;
+        xTile = (u32)GP(background->pBg1Data);
         address <<= 1;
         address += xTile;
         {
-            register u32 tile asm("r3");
+            register u32 tile PIN("r3");
             struct TileInteractionContext* state;
             struct BackgroundTileTables* tables;
             const u16* attributes;
@@ -197,7 +207,7 @@ u32 ProcessPointTileInteraction(u32 y, u32 x)
             tile = *(u16*)address;
             state = &ctx;
             tables = &gBackgroundTileTables;
-            attributes = tables->attributes;
+            attributes = GP(tables->attributes);
             address = tile << 1;
             address += (u32)attributes;
             state->attribute = *(u16*)address;
@@ -208,6 +218,12 @@ u32 ProcessPointTileInteraction(u32 y, u32 x)
     ctx.soundIndex = zero;
     ctx.collisionMode = gWarioCollisionData.unk_0D;
     ctx.direction = 4;
+#ifdef PORTABLE
+    if (gWarioData.reaction == REACTION_NORMAL && gWarioData.yVelocity > 0 &&
+        ((ctx.attribute >= 11 && ctx.attribute <= 42) || ctx.attribute == 52 || ctx.attribute == 53 ||
+         (ctx.attribute >= 89 && ctx.attribute <= 93)))
+        PortRumbleImpact(PORT_RUMBLE_HEAD);
+#endif
     result = ProcessTileInteractionAttribute(&ctx);
     if (result == 1) {
         return 1;
@@ -226,7 +242,7 @@ u32 ProcessSideTileInteraction(u32 y, u32 x)
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
     struct TileInteractionContext ctx;
     u32 zero;
-    register s32 result asm("r3");
+    register s32 result PIN("r3");
 
     y = (u16)y;
     x = (u16)x;
@@ -242,7 +258,7 @@ u32 ProcessSideTileInteraction(u32 y, u32 x)
     {
         struct BackgroundInfo* background;
         u32 width;
-        register u32 address asm("r0");
+        register u32 address PIN("r0");
         u32 xTile;
 
         background = &gBackgroundInfo;
@@ -255,11 +271,11 @@ u32 ProcessSideTileInteraction(u32 y, u32 x)
             xTile = state->xTile;
         }
         address += xTile;
-        xTile = (u32)background->pBg1Data;
+        xTile = (u32)GP(background->pBg1Data);
         address <<= 1;
         address += xTile;
         {
-            register u32 tile asm("r3");
+            register u32 tile PIN("r3");
             struct TileInteractionContext* state;
             struct BackgroundTileTables* tables;
             const u16* attributes;
@@ -267,7 +283,7 @@ u32 ProcessSideTileInteraction(u32 y, u32 x)
             tile = *(u16*)address;
             state = &ctx;
             tables = &gBackgroundTileTables;
-            attributes = tables->attributes;
+            attributes = GP(tables->attributes);
             address = tile << 1;
             address += (u32)attributes;
             state->attribute = *(u16*)address;
@@ -299,7 +315,7 @@ s32 ProcessTileInteractionAttribute(struct TileInteractionContext* ctx)
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
     struct TileInteractionContext* state;
     u8 result;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 argument;
     u32 collisionMode;
 
@@ -439,7 +455,7 @@ s32 ProcessFragileTileAttribute(struct TileInteractionContext* ctx)
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
     struct TileInteractionContext* state;
     u32 value;
-    register u32 zero asm("r1");
+    register u32 zero PIN("r1");
 
     state = ctx;
     zero = 0;
@@ -475,7 +491,7 @@ s32 ProcessDirectionalTileAttribute(struct TileInteractionContext* ctx)
     s32 result;
     u32 collisionMode;
     u32 attribute;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 type;
 
     state = ctx;
@@ -583,7 +599,7 @@ void BreakSingleTile(struct TileInteractionContext* ctx)
     }
     {
         const u16* sounds;
-        register u32 soundOffset asm("r0");
+        register u32 soundOffset PIN("r0");
         u32 reaction;
 
         sounds = sSingleTileBreakSoundIds;
@@ -623,7 +639,7 @@ void BreakAdjacentTiles(struct TileInteractionContext* ctx)
     }
     {
         const u16* sounds;
-        register u32 soundOffset asm("r0");
+        register u32 soundOffset PIN("r0");
         u32 reaction;
 
         sounds = sAdjacentTileBreakSoundIds;
@@ -641,15 +657,15 @@ void BreakAdjacentTiles(struct TileInteractionContext* ctx)
 void BreakTrackedAdjacentTiles(struct TileInteractionContext* ctx)
 {
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
-    register struct TileInteractionContext* state asm("r5");
+    register struct TileInteractionContext* state PIN("r5");
     u32 replacement;
 
     state = ctx;
     {
         struct BackgroundInfo* background;
         u32 width;
-        register u32 value asm("r0");
-        register u32 product asm("r2");
+        register u32 value PIN("r0");
+        register u32 product PIN("r2");
         u32 xTile;
         u8* count;
         u32 base;
@@ -669,16 +685,16 @@ void BreakTrackedAdjacentTiles(struct TileInteractionContext* ctx)
         count = &gRoomTransitionTileDataCount;
         value = *count;
         value <<= 1;
-        base = 0x02039F80;
+        base = GBA_HW(0x02039F80);
         value += base;
         *(u16*)value = replacement;
-        base = (u32)background->pBg1Data;
+        base = (u32)GP(background->pBg1Data);
         value = replacement << 1;
         value += base;
         replacement = *(u16*)value;
         value = *count;
         value <<= 1;
-        base = 0x02039F82;
+        base = GBA_HW(0x02039F82);
         value += base;
         *(u16*)value = replacement;
         value = *count;
@@ -751,7 +767,7 @@ void BreakTrackedAdjacentTiles(struct TileInteractionContext* ctx)
     }
     {
         const u16* sounds;
-        register u32 soundOffset asm("r0");
+        register u32 soundOffset PIN("r0");
         u32 reaction;
 
         sounds = sAdjacentTileBreakSoundIds;
@@ -768,6 +784,9 @@ void BreakTrackedAdjacentTiles(struct TileInteractionContext* ctx)
 
 void SpawnTileDebris(struct TileInteractionContext* ctx)
 {
+#ifdef PORTABLE
+    PortRumbleTileBroken();
+#endif
     u16 yTile;
     u16 y;
     u16 xTile;
@@ -824,10 +843,10 @@ s32 FindTwoStepTileReplacement(struct TileInteractionContext* ctx)
     u32 targetA;
     u32 targetB;
     u32 temp;
-    register u32 second asm("r1");
+    register u32 second PIN("r1");
     s32 i;
     struct BackgroundTileTables* tables;
-    register struct BackgroundInfo* background asm("r4");
+    register struct BackgroundInfo* background PIN("r4");
 
     state = ctx;
     second = state->attribute;
@@ -853,18 +872,18 @@ loop:
 decrementX:
     state->xTile--;
 sample: {
-    register u32 width asm("r1");
+    register u32 width PIN("r1");
     u32 address;
     width = background->bg1Width;
     address = state->yTile;
     address *= width;
     width = state->xTile;
     address += width;
-    width = (u32)background->pBg1Data;
+    width = (u32)GP(background->pBg1Data);
     address <<= 1;
     address += width;
     address = *(u16*)address;
-    width = (u32)tables->attributes;
+    width = (u32)GP(tables->attributes);
     address <<= 1;
     address += width;
     address = *(u16*)address;
@@ -905,7 +924,7 @@ s32 FindTileReplacement(struct TileInteractionContext* ctx)
     u32 temp;
     s32 i;
     struct BackgroundTileTables* tables;
-    register struct BackgroundInfo* background asm("r4");
+    register struct BackgroundInfo* background PIN("r4");
 
     state = ctx;
     temp = state->attribute;
@@ -929,18 +948,18 @@ loop:
 decrementX:
     state->xTile--;
 sample: {
-    register u32 width asm("r1");
+    register u32 width PIN("r1");
     u32 address;
     width = background->bg1Width;
     address = state->yTile;
     address *= width;
     width = state->xTile;
     address += width;
-    width = (u32)background->pBg1Data;
+    width = (u32)GP(background->pBg1Data);
     address <<= 1;
     address += width;
     address = *(u16*)address;
-    width = (u32)tables->attributes;
+    width = (u32)GP(tables->attributes);
     address <<= 1;
     address += width;
     address = *(u16*)address;
@@ -969,10 +988,10 @@ s32 ActivateSwitchTile(struct TileInteractionContext* ctx, u8 mode)
 {
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
     u32 normalizedMode;
-    register s32 result asm("r4");
+    register s32 result PIN("r4");
     u32 switchId;
     u32 attribute;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     normalizedMode = mode;
     result = 0;
@@ -1015,6 +1034,9 @@ processSwitch: {
     value = 2;
     value |= state;
     *switchState = value;
+#ifdef PORTABLE
+    PortRumbleImpact(PORT_RUMBLE_SWITCH);
+#endif
     state = 1;
     value &= state;
     state = 215;
@@ -1045,8 +1067,8 @@ directReturn:
 s32 ProcessSpecialBossTile(struct TileInteractionContext* ctx)
 {
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
-    register struct TileInteractionContext* state asm("r4");
-    register u32 value asm("r0");
+    register struct TileInteractionContext* state PIN("r4");
+    register u32 value PIN("r0");
     u32 result;
 
     state = ctx;
@@ -1061,8 +1083,8 @@ s32 ProcessSpecialBossTile(struct TileInteractionContext* ctx)
         goto done;
     }
     {
-        register struct BackgroundInfo* background asm("r2");
-        register u32 product asm("r3");
+        register struct BackgroundInfo* background PIN("r2");
+        register u32 product PIN("r3");
 
         background = &gBackgroundInfo;
         result = background->bg1Width;
@@ -1076,7 +1098,7 @@ s32 ProcessSpecialBossTile(struct TileInteractionContext* ctx)
         result = state->xTile;
         value += result;
         value <<= 16;
-        result = (u32)background->pBg1Data;
+        result = (u32)GP(background->pBg1Data);
         value >>= 15;
         value += result;
         value = *(u16*)value;
@@ -1084,7 +1106,7 @@ s32 ProcessSpecialBossTile(struct TileInteractionContext* ctx)
         value = (u16)value;
         {
             u32 yArg;
-            register u32 xArg asm("r2");
+            register u32 xArg PIN("r2");
 
             yArg = state->yTile;
             xArg = state->xTile;
@@ -1131,7 +1153,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
         struct TileInteractionContext* state;
         const u16* attributes;
         state = &ctx;
-        attributes = gBackgroundTileTables.attributes;
+        attributes = GP(gBackgroundTileTables.attributes);
         tileInput <<= 1;
         tileInput += (u32)attributes;
         state->attribute = *(const u16*)tileInput;
@@ -1156,7 +1178,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
             ActivateSwitchTile(&ctx, 0);
             break;
         case 2:
-            entry = (u16*)0x02039F00;
+            entry = (u16*)GBA_HW(0x02039F00);
             i = 0;
             {
                 u32 stored;
@@ -1187,7 +1209,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
                 COMPILER_BARRIER2(stored, packed);
                 packed |= yReg;
                 if (stored == packed) {
-                    register u32 zero asm("r0");
+                    register u32 zero PIN("r0");
                     zero = 0;
                     *entry = zero;
                     result = 1;
@@ -1201,7 +1223,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
             result = 1;
             break;
         case 3:
-            entry = (u16*)0x02039F00;
+            entry = (u16*)GBA_HW(0x02039F00);
             i = 0;
             {
                 u32 stored;
@@ -1218,7 +1240,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
                 } else {
                     do {
                         u32 nextStored;
-                        register u32 nextPacked asm("r0");
+                        register u32 nextPacked PIN("r0");
 
                         entry++;
                         i++;
@@ -1236,7 +1258,7 @@ s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile)
                 }
             }
             if (result == 0) {
-                entry = (u16*)0x02039F00;
+                entry = (u16*)GBA_HW(0x02039F00);
                 i = 0;
                 {
                     struct TileInteractionContext* state;
@@ -1274,7 +1296,7 @@ void StartTileEffect(u32 type)
     struct TileEffectState* effect;
     u32 zero;
     u32 stored;
-    register u32 gameMode asm("r0");
+    register u32 gameMode PIN("r0");
 
     normalized = (u8)type;
     compare = normalized;
@@ -1359,9 +1381,9 @@ void ReplaceTileEffectPair(u8 index)
     u32 leftX;
     s32 i;
     u32 product;
-    register u32 work asm("r2");
-    register u16 yArg asm("r1");
-    register u32 scratch asm("r3");
+    register u32 work PIN("r2");
+    register u16 yArg PIN("r1");
+    register u32 scratch PIN("r3");
     const u16* map;
 
     tableIndex = gBossTreasureType;
@@ -1380,7 +1402,7 @@ void ReplaceTileEffectPair(u8 index)
         product = background->bg2Width;
         product *= y;
         work = product + x;
-        map = (const u16*)background->pBg2Data;
+        map = (const u16*)GP(background->pBg2Data);
         product = work << 1;
         product += (u32)map;
         work = *(const u16*)product;
@@ -1393,7 +1415,7 @@ void ReplaceTileEffectPair(u8 index)
         product *= y;
         product += x;
         work = product - 1;
-        map = (const u16*)background->pBg2Data;
+        map = (const u16*)GP(background->pBg2Data);
         product = work << 1;
         product += (u32)map;
         work = *(const u16*)product;
@@ -1471,7 +1493,7 @@ void UpdateWarioTileInteractions(void)
     s32 right;
     s32 bottom;
     s32 dx;
-    register s32 edge asm("r4");
+    register s32 edge PIN("r4");
     s32 x;
     s32 y;
     struct WarioData* wario;
@@ -1482,7 +1504,7 @@ void UpdateWarioTileInteractions(void)
     }
     {
         u32 work;
-        register u32 timer asm("r1");
+        register u32 timer PIN("r1");
         work = (u32)&gMainTimer;
         timer = *(u8*)work;
         work = 1;
@@ -1494,7 +1516,7 @@ void UpdateWarioTileInteractions(void)
     }
 
     {
-        register u32 zero asm("r2");
+        register u32 zero PIN("r2");
         u32 ptr;
         u32 reaction;
         zero = 0;
@@ -1508,12 +1530,12 @@ void UpdateWarioTileInteractions(void)
         }
     }
 repeat: {
-    register s32 mode asm("r6");
+    register s32 mode PIN("r6");
     mode = stack[3];
     if (mode == 1) {
         s32 zero;
-        register s32 three asm("r1");
-        register s32 negThree asm("r2");
+        register s32 three PIN("r1");
+        register s32 negThree PIN("r2");
         zero = 0;
         stack[0] = zero;
         three = 3;
@@ -1535,23 +1557,23 @@ repeat: {
     {
         s32 xPosition;
         s32 yPosition;
-        register s32 work asm("r0");
+        register s32 work PIN("r0");
         register s32 index;
-        register struct BackgroundInfo* background asm("r5");
-        register s32 extra asm("r6");
+        register struct BackgroundInfo* background PIN("r5");
+        register s32 extra PIN("r6");
 
         xPosition = wario->xPosition;
         {
-            register u32 hitboxIndex asm("r1");
+            register u32 hitboxIndex PIN("r1");
 
             hitboxIndex = 54;
             {
-                register u32 r4Live asm("r4");
+                register u32 r4Live PIN("r4");
 
                 /* Keep r4 live across the C read to preserve the target index register. */
-                asm("" : "=r"(r4Live));
+                ASM_BARRIER(: "=r"(r4Live));
                 work = *(const s16*)((const u8*)wario + hitboxIndex);
-                asm("" : : "r"(r4Live));
+                ASM_BARRIER(: : "r"(r4Live));
             }
         }
         work = xPosition + work;
@@ -1622,13 +1644,18 @@ repeat: {
             }
         }
         if (y <= bottom) {
-            register TileCoordinateHandler* table asm("r1");
-            register u32 mode asm("r2");
-            register u32 offset asm("r0");
+            register TileCoordinateHandler* table PIN("r1");
+            register u32 mode PIN("r2");
+            register u32 offset PIN("r0");
             table = gTileCoordinateHandlers;
             mode = stack[3];
             offset = mode << 2;
+#ifdef PORTABLE
+            // The port builds this table natively, of 8-byte pointers in the executable.
+            entry = &table[mode];
+#else
             entry = (TileCoordinateHandler*)(offset + (u32)table);
+#endif
             x <<= 16;
             do {
                 u32 arg0;
@@ -1665,15 +1692,20 @@ repeat: {
             s32 nextEdge;
             nextEdge = edge + 1;
             if (x <= right) {
-                register TileCoordinateHandler* table asm("r1");
-                register u32 mode asm("r2");
-                register u32 offset asm("r0");
+                register TileCoordinateHandler* table PIN("r1");
+                register u32 mode PIN("r2");
+                register u32 offset PIN("r0");
                 table = gTileCoordinateHandlers;
                 mode = stack[3];
                 offset = mode << 2;
+#ifdef PORTABLE
+                // The port builds this table natively, of 8-byte pointers in the executable.
+                entry = &table[mode];
+#else
                 entry = (TileCoordinateHandler*)(offset + (u32)table);
+#endif
                 {
-                    register u32 yShift asm("r4");
+                    register u32 yShift PIN("r4");
                     yShift = y;
                     yShift <<= 16;
                     do {
@@ -1710,11 +1742,11 @@ void ProcessTileAtPosition(u32 y, u32 x)
     u32 xReg;
     struct BackgroundInfo* background;
     struct BackgroundInfo* initialBackground;
-    register struct BackgroundTileTables* tables asm("r3");
+    register struct BackgroundTileTables* tables PIN("r3");
     u32 attribute;
     u32 savedAttribute;
     u8* switches;
-    struct {
+    struct AGB_ALIGN {
         volatile u32 bg0;
         volatile u32 attribute;
         volatile u32 bg2;
@@ -1729,9 +1761,9 @@ void ProcessTileAtPosition(u32 y, u32 x)
     work = initialBackground->bg1Width;
     work *= yReg;
     work += xReg;
-    tile = initialBackground->pBg1Data[work];
+    tile = GP(initialBackground->pBg1Data)[work];
     tables = &gBackgroundTileTables;
-    attribute = tables->attributes[tile];
+    attribute = GP(tables->attributes)[tile];
     slots.attribute = attribute;
     background = initialBackground;
 
@@ -1794,7 +1826,7 @@ void ProcessTileAtPosition(u32 y, u32 x)
         {
             const u16* soundTable;
             u32 soundIndex;
-            register u32 warioState asm("r1");
+            register u32 warioState PIN("r1");
 
             soundTable = sTileInteractionSoundIds;
             soundIndex = slots.attribute;
@@ -1827,12 +1859,12 @@ void ProcessTileAtPosition(u32 y, u32 x)
         work += xReg;
         {
             u16* map;
-            register u32 mapTile asm("r4");
-            register const u16* attributes asm("r1");
-            register u32 address asm("r0");
-            map = background->pBg0Data;
+            register u32 mapTile PIN("r4");
+            register const u16* attributes PIN("r1");
+            register u32 address PIN("r0");
+            map = GP(background->pBg0Data);
             mapTile = map[work];
-            attributes = tables->attributes;
+            attributes = GP(tables->attributes);
             address = mapTile << 1;
             address += (u32)attributes;
             work = *(u16*)address;
@@ -1847,12 +1879,12 @@ void ProcessTileAtPosition(u32 y, u32 x)
     work += xReg;
     {
         u16* map;
-        register u32 mapTile asm("r4");
-        register const u16* attributes asm("r1");
-        register u32 address asm("r0");
-        map = background->pBg2Data;
+        register u32 mapTile PIN("r4");
+        register const u16* attributes PIN("r1");
+        register u32 address PIN("r0");
+        map = GP(background->pBg2Data);
         mapTile = map[work];
-        attributes = tables->attributes;
+        attributes = GP(tables->attributes);
         address = mapTile << 1;
         address += (u32)attributes;
         work = *(u16*)address;
@@ -1869,7 +1901,7 @@ void ProcessTileAtPosition(u32 y, u32 x)
             }
             if (slots.attribute == 0x69) {
                 gWarioData.reaction = 2;
-                sWarioPoseRequestFuncTable[2](0);
+                GF(sWarioPoseRequestFuncTable[2])(0);
             }
             break;
         case 1:
@@ -1891,7 +1923,7 @@ s32 ProcessWarioReactionTile(s32 attribute, s32 pose)
     s32 attributeReg;
     s32 poseReg;
     s32 hit;
-    register s32 offset0 asm("r0");
+    register s32 offset0 PIN("r0");
 
     attributeReg = attribute;
     poseReg = pose;
@@ -1903,7 +1935,7 @@ s32 ProcessWarioReactionTile(s32 attribute, s32 pose)
         if ((u32)offset0 <= 7) {
             s32 expected;
             s32 offset;
-            register u32 value asm("r0");
+            register u32 value PIN("r0");
             u32 switchValue;
 
             expected = 1;
@@ -1963,7 +1995,7 @@ s32 ProcessWarioReactionTile(s32 attribute, s32 pose)
                 }
             } else if (gUnk_300001B == 3 && attributeReg == 0x9C && !(gSwitchStates[2] & 1)) {
                 struct WarioData* wario;
-                register u32 position asm("r1");
+                register u32 position PIN("r1");
 
                 wario = &gWarioData;
                 position = (u16)wario->hitboxOffsetBottom;
@@ -1980,7 +2012,7 @@ s32 ProcessWarioReactionTile(s32 attribute, s32 pose)
         if (gWarioData.reaction == 8) {
             gWarioData.reaction = 0;
         }
-        sWarioPoseRequestFuncTable[gWarioData.reaction]((u8)poseReg);
+        GF(sWarioPoseRequestFuncTable[gWarioData.reaction])((u8)poseReg);
         ChangeStageScoreAndDropCoins(-10);
     }
     return hit;
@@ -1999,8 +2031,8 @@ void ProcessAlternateTileAtPosition(u32 y, u32 x)
 
     yTile = (u16)y;
     xTile = (u16)x;
-    attribute = ((u16*)gBackgroundInfo.pBg1Data)[yTile * gBackgroundInfo.bg1Width + xTile];
-    attributes = gBackgroundTileTables.attributes;
+    attribute = ((u16*)GP(gBackgroundInfo.pBg1Data))[yTile * gBackgroundInfo.bg1Width + xTile];
+    attributes = GP(gBackgroundTileTables.attributes);
     attribute = attributes[attribute];
     if (gWarioData.reaction == 2 && (u8)(gWarioData.pose - 7) <= 1) {
         struct TileInteractionContext* state;
@@ -2055,7 +2087,7 @@ void ClearTileAndSpawnAlternateEffect(u32 y, u32 x)
 void UpdateWarioEnvironmentalTiles(void)
 {
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
-    struct Frame {
+    struct AGB_ALIGN Frame {
         u32 bg0Attributes[2];
         u32 bg1Attributes[2];
         u32 bg2Attributes[2];
@@ -2064,12 +2096,12 @@ void UpdateWarioEnvironmentalTiles(void)
         u32 bg1Map;
         u32 bg2Row;
         u32 bg2Map;
-        u32* bg2AttributesPtr;
+        GBA_PTR(u32*) bg2AttributesPtr;
         u32 stackPadding;
     } frame;
     s32 yTile;
     s32 i;
-    register s32* xTiles asm("r10");
+    register s32* xTiles PIN("r10");
     struct BackgroundInfo* background;
     u32* bg1Attributes;
     const u16* attributes;
@@ -2090,38 +2122,38 @@ void UpdateWarioEnvironmentalTiles(void)
     background = &gBackgroundInfo;
     bg1Attributes = frame.bg1Attributes;
     {
-        register u32* bg2Ptr asm("r1");
+        register u32* bg2Ptr PIN("r1");
         bg2Ptr = (u32*)&frame;
-        asm volatile("" : "+r"(bg2Ptr) : : "memory");
+        ASM_BARRIER_VOLATILE(: "+r"(bg2Ptr) : : "memory");
         bg2Ptr += 4;
-        frame.bg2AttributesPtr = bg2Ptr;
+        GP_SET(frame.bg2AttributesPtr, bg2Ptr);
     }
     {
-        register u32 row asm("r2");
+        register u32 row PIN("r2");
         row = yTile;
         row *= background->bg1Width;
         frame.bg1Row = row;
     }
-    attributes = gBackgroundTileTables.attributes;
+    attributes = GP(gBackgroundTileTables.attributes);
     {
-        register u32 row asm("r1");
+        register u32 row PIN("r1");
         row = yTile;
         row *= background->bg2Width;
         frame.bg2Row = row;
     }
     {
-        register u32 map asm("r2");
-        map = (u32)background->pBg2Data;
+        register u32 map PIN("r2");
+        map = (u32)GP(background->pBg2Data);
         frame.bg2Map = map;
     }
     outputCursor = frame.bg0Attributes;
-    frame.bg1Map = (u32)background->pBg1Data;
+    frame.bg1Map = (u32)GP(background->pBg1Data);
     roomParam = gCurrentRoomHeader.bg0Param;
 
     do {
         u32 offset;
         s32* xEntry;
-        register u32 value asm("r0");
+        register u32 value PIN("r0");
 
         offset = i << 2;
         xEntry = (s32*)(offset + (u32)xTiles);
@@ -2135,9 +2167,9 @@ void UpdateWarioEnvironmentalTiles(void)
 
         value = *(volatile u16*)value;
         {
-            register u32 bgDest asm("r1");
+            register u32 bgDest PIN("r1");
             bgDest = (u32)bg1Attributes;
-            asm volatile("" : "+r"(value), "+r"(bgDest) : "r"(offset), "r"(attributes) : "memory");
+            ASM_BARRIER_VOLATILE(: "+r"(value), "+r"(bgDest) : "r"(offset), "r"(attributes) : "memory");
             bgDest += offset;
             value <<= 1;
             value += (u32)attributes;
@@ -2154,8 +2186,8 @@ void UpdateWarioEnvironmentalTiles(void)
         }
         value = *(volatile u16*)value;
         {
-            register u32* out asm("r2");
-            register u32* base asm("r1") = frame.bg2AttributesPtr;
+            register u32* out PIN("r2");
+            register u32* base PIN("r1") = GP(frame.bg2AttributesPtr);
             out = base + i;
             value <<= 1;
             value += (u32)attributes;
@@ -2166,20 +2198,30 @@ void UpdateWarioEnvironmentalTiles(void)
             value = yTile * background->bg0Width;
             value += *xEntry;
             COMPILER_BARRIER_MEMORY(value);
-            value = background->pBg0Data[value];
+#ifdef PORTABLE
+            // Transition-edge coordinates can yield a negative tile index. The GBA
+            // wraps the byte address at 32 bits; native pointer indexing does not.
+            {
+                u32 mapAddress = (u32)GP(background->pBg0Data);
+                mapAddress += value << 1;
+                value = *(u16*)mapAddress;
+            }
+#else
+            value = GP(background->pBg0Data)[value];
+#endif
             value = attributes[value];
         } else {
             value = 0;
         }
         *(volatile u32*)outputCursor = value;
-        asm volatile("" : "+r"(outputCursor) : "r"(value) : "memory");
+        ASM_BARRIER_VOLATILE(: "+r"(outputCursor) : "r"(value) : "memory");
         outputCursor++;
         i++;
     } while (i <= 1);
 
     i = 0;
     {
-        register u32 yShift asm("r7");
+        register u32 yShift PIN("r7");
         s32* xEntry;
         u32* attributeEntry;
         yShift = (u32)yTile << 16;
@@ -2214,10 +2256,10 @@ void UpdateWarioEnvironmentalTiles(void)
                 {
                     const struct MusicPlayer* table;
                     table = gMPlayTable;
-                    MPlayStop(table[3].info);
-                    m4aMPlayFadeOut(table[0].info, 2);
-                    m4aMPlayFadeOut(table[1].info, 2);
-                    m4aMPlayFadeOut(table[2].info, 2);
+                    MPlayStop(GP(table[3].info));
+                    m4aMPlayFadeOut(GP(table[0].info), 2);
+                    m4aMPlayFadeOut(GP(table[1].info), 2);
+                    m4aMPlayFadeOut(GP(table[2].info), 2);
                 }
                 return;
             }
@@ -2230,7 +2272,7 @@ void UpdateWarioEnvironmentalTiles(void)
     switch (gWarioData.reaction) {
         case 10:
             if (gWarioData.pose != 6 && (frame.bg1Attributes[0] == 0x7D || frame.bg1Attributes[1] == 0x7D)) {
-                sWarioPoseRequestFuncTable[10](6);
+                GF(sWarioPoseRequestFuncTable[10])(6);
             }
             break;
         case 5:
@@ -2261,7 +2303,7 @@ s32 RequestWarioPoseForTileAttributes(const u32* attributes, u32 pose)
     }
     for (i = 0; i <= 5; i++, attributes++) {
         if (*attributes == 124) {
-            sWarioPoseRequestFuncTable[wario->reaction]((u8)pose);
+            GF(sWarioPoseRequestFuncTable[wario->reaction])((u8)pose);
             return 1;
         }
     }
@@ -2283,9 +2325,9 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x)
     {
         struct BackgroundInfo* background;
         u32 width;
-        register u32 product asm("r2");
-        register u32 index asm("r0");
-        register u16* mapEntry asm("r1");
+        register u32 product PIN("r2");
+        register u32 index PIN("r0");
+        register u16* mapEntry PIN("r1");
 
         background = &gBackgroundInfo;
         width = background->bg1Width;
@@ -2296,19 +2338,19 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x)
         COMPILER_BARRIER(index);
         index = xReg + index;
         index <<= 16;
-        mapEntry = background->pBg1Data;
+        mapEntry = GP(background->pBg1Data);
         index >>= 15;
         mapEntry = (u16*)(index + (u32)mapEntry);
         *mapEntry = tileReg;
         if (tileReg == 0) {
             u16* count;
-            register u32 offset asm("r0");
+            register u32 offset PIN("r0");
             u16* list;
 
             count = &gClearedRoomTileCount;
             offset = *count;
             offset <<= 1;
-            list = (u16*)0x0203A000;
+            list = (u16*)GBA_HW(0x0203A000);
             offset += (u32)list;
             mapEntry = (u16*)((s32)mapEntry >> 1);
             *(u16*)offset = (u32)mapEntry;
@@ -2319,7 +2361,7 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x)
     }
 
     {
-        register u32 cameraTileY asm("r4");
+        register u32 cameraTileY PIN("r4");
         u32 value;
 
         value = gBg1YPosition;
@@ -2335,18 +2377,18 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x)
             value += 17;
             if ((s32)yReg <= (s32)value) {
                 volatile u16* dst;
-                register u32 mask asm("r1");
-                register u32 work asm("r0");
-                register u32 columnOffset asm("r4");
+                register u32 mask PIN("r1");
+                register u32 work PIN("r0");
+                register u32 columnOffset PIN("r4");
                 u32 tileIndex;
                 u32 nextIndex;
                 const u16* tiles;
 
-                dst = (volatile u16*)0x06001000;
+                dst = (volatile u16*)GBA_HW(0x06001000);
                 work = 16;
                 work &= xReg;
                 if (work != 0) {
-                    dst = (volatile u16*)0x06001800;
+                    dst = (volatile u16*)GBA_HW(0x06001800);
                 }
                 mask = 15;
                 work = xReg;
@@ -2372,7 +2414,7 @@ s32 SetBg1Tile(u32 tile, u32 y, u32 x)
                     work = 1;
                     tileIndex |= work;
                     nextIndex = tileIndex;
-                    tiles = tables->top;
+                    tiles = GP(tables->top);
 
                     mask <<= 1;
                     mask += (u32)tiles;
@@ -2414,8 +2456,8 @@ void SetBg1TileAndGraphics(u32 tile, u32 y, u32 x)
 {
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
     u32 tileReg;
-    register u32 yReg asm("r3");
-    register u32 xReg asm("r2");
+    register u32 yReg PIN("r3");
+    register u32 xReg PIN("r2");
     u32 product;
     u32 xLong;
     u32 yLong;
@@ -2430,7 +2472,7 @@ void SetBg1TileAndGraphics(u32 tile, u32 y, u32 x)
     {
         struct BackgroundInfo* backgroundReg;
         u32 width;
-        register u32 mapWork asm("r0");
+        register u32 mapWork PIN("r0");
 
         backgroundReg = &gBackgroundInfo;
         width = backgroundReg->bg1Width;
@@ -2441,7 +2483,7 @@ void SetBg1TileAndGraphics(u32 tile, u32 y, u32 x)
         mapWork = xReg + mapWork;
         mapWork <<= 16;
         backgroundReg = (struct BackgroundInfo*)backgroundReg;
-        backgroundReg = (struct BackgroundInfo*)backgroundReg->pBg1Data;
+        backgroundReg = (struct BackgroundInfo*)GP(backgroundReg->pBg1Data);
         mapWork >>= 15;
         mapWork += (u32)backgroundReg;
         *(u16*)mapWork = tileReg;
@@ -2454,14 +2496,14 @@ void SetBg1TileAndGraphics(u32 tile, u32 y, u32 x)
         work += 17;
         if ((s32)yReg <= (s32)work) {
             volatile u16* dst;
-            register u32 tileIndex asm("r4");
+            register u32 tileIndex PIN("r4");
             u32 originalIndex;
             u32 nextIndex;
-            register u32 tableReg asm("r3");
+            register u32 tableReg PIN("r3");
 
-            dst = (volatile u16*)0x06001000;
+            dst = (volatile u16*)GBA_HW(0x06001000);
             if (xReg & 16) {
-                dst = (volatile u16*)0x06001800;
+                dst = (volatile u16*)GBA_HW(0x06001800);
             }
 
             work = 15;
@@ -2522,11 +2564,11 @@ void SetBg1TileAndGraphics(u32 tile, u32 y, u32 x)
 void SetBg2TileAndGraphics(u16 tile, u16 y, u16 x)
 {
     /* Required for byte-exact agbcc allocation or scheduling; direct C alternatives were tested. */
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 arg1;
     u32 arg2;
-    register u32 arg3 asm("r3");
-    register u32 work asm("r4");
+    register u32 arg3 PIN("r3");
+    register u32 work PIN("r4");
     u32 dst;
     u32 tileValue;
 
@@ -2558,9 +2600,9 @@ void SetBg2TileAndGraphics(u16 tile, u16 y, u16 x)
     value += arg1;
     *(u16*)value = tileValue;
 
-    dst = 0x06002000;
+    dst = GBA_HW(0x06002000);
     if (arg2 & 16) {
-        dst = 0x06002800;
+        dst = GBA_HW(0x06002800);
     }
 
     value = 15;

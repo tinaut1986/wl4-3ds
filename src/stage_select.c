@@ -38,11 +38,11 @@ u32 StageSelectSubroutine(void)
 
     switch (gSubGameMode) {
         case 0:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             StartMapScreenFromStageSelect();
             gSubGameMode = 1;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 1:
@@ -73,35 +73,35 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 4:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             StartMapScreenAfterStageExit();
             gSubGameMode = 1;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 5:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             StartMapScreenIntroSequence();
             gSubGameMode = 1;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 6:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             StartMapScreenFinalPassageIntro();
             gSubGameMode = 1;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 7:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             StartMapScreenBossUnlockSequence();
             gSubGameMode = 1;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 8:
@@ -109,7 +109,7 @@ u32 StageSelectSubroutine(void)
             if (UpdateStageSelectFadeIn() != 0) {
                 musicPlayers = gMPlayTable;
                 songs = gSongTable;
-                m4aMPlayVolumeControl(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info, 0xFFFF, 150);
+                m4aMPlayVolumeControl(GP(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info), 0xFFFF, 150);
                 gSubGameMode = 9;
             }
             break;
@@ -147,45 +147,45 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 11:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitializeStageEntryState();
             gSubGameMode = 8;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 12:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitializeStageEntryLandingState();
             gSubGameMode = 8;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 13:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitializeStageEntryKeyzerArrivalState();
             gSubGameMode = 8;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 14:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitializeStageEntryMovingLandingState();
             gSubGameMode = 8;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 15:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 4;
             gUnk_3003C58 = 0;
             InitializeVortexCutsceneFromPortal();
             gUnk_3003C34 = 0;
             gSubGameMode = 16;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 16:
@@ -234,23 +234,23 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 20:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 4;
             gUnk_3003C58 = 0;
             InitializeVortexCutsceneFromPassage();
             gUnk_3003C34 = 1;
             gSubGameMode = 16;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 21:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 4;
             gUnk_3003C58 = 0;
             InitializeStageEjection();
             gUnk_3003C34 = 1;
             gSubGameMode = 22;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 22:
@@ -296,11 +296,11 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 29:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitializePassageClear();
             gSubGameMode = 30;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 30:
@@ -334,11 +334,11 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 33:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             BeginPassageStageCursorArrival();
             gSubGameMode = 34;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 34:
@@ -346,7 +346,7 @@ u32 StageSelectSubroutine(void)
             if (UpdateStageSelectFadeIn() != 0) {
                 musicPlayers = gMPlayTable;
                 songs = gSongTable;
-                m4aMPlayVolumeControl(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info, 0xFFFF, 150);
+                m4aMPlayVolumeControl(GP(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info), 0xFFFF, 150);
                 gSubGameMode = 35;
             }
             break;
@@ -379,27 +379,27 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 37:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             BeginPassageStageSwitch();
             gSubGameMode = 34;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 38:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitializePassageStageEntry();
             gSubGameMode = 34;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 39:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             BeginPassageScreenWindowClose();
             gSubGameMode = 34;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 40:
@@ -411,11 +411,11 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 41:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             PrepareBossDoorOpeningResult();
             gSubGameMode = 42;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 42:
@@ -423,7 +423,7 @@ u32 StageSelectSubroutine(void)
             if (UpdateStageSelectFadeIn() != 0) {
                 musicPlayers = gMPlayTable;
                 songs = gSongTable;
-                m4aMPlayVolumeControl(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info, 0xFFFF, 150);
+                m4aMPlayVolumeControl(GP(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info), 0xFFFF, 150);
                 gSubGameMode = 43;
             }
             break;
@@ -462,19 +462,19 @@ u32 StageSelectSubroutine(void)
             break;
 
         case 45:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             PrepareBossDoorOpeningJewelDisplay();
             gSubGameMode = 42;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 46:
-            *(vu16*)0x04000200 ^= 1;
+            *(vu16*)GBA_HW(0x04000200) ^= 1;
             gColorFading.type = 2;
             InitSoundRoomScreen();
             gSubGameMode = 47;
-            *(vu16*)0x04000200 |= 1;
+            *(vu16*)GBA_HW(0x04000200) |= 1;
             break;
 
         case 47:
@@ -604,15 +604,15 @@ void InitializeStageSelectPaletteFade(void)
 void InitializeStageSelectBrightnessFade(void)
 {
     gBldy = 15;
-    *(vu16*)0x04000054 = 15;
-    *(vu16*)0x04000050 = 0x3FBF;
+    *(vu16*)GBA_HW(0x04000054) = 15;
+    *(vu16*)GBA_HW(0x04000050) = 0x3FBF;
 }
 
 void InitializeStageSelectFullBrightnessFade(void)
 {
     gBldy = 15;
-    *(vu16*)0x04000054 = 15;
-    *(vu16*)0x04000050 = 0x3FFF;
+    *(vu16*)GBA_HW(0x04000054) = 15;
+    *(vu16*)GBA_HW(0x04000050) = 0x3FFF;
 }
 
 void SetStageSelectVBlankCallback(void)
@@ -637,9 +637,9 @@ void StageSelectVBlank(void)
     vu32* dma;
 
     m4aSoundVSync();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
 
@@ -703,12 +703,12 @@ void StageSelectFadeVBlank(void)
     vu32* dma;
 
     m4aSoundVSync();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
-    *(vu16*)0x04000054 = gBldy;
+    *(vu16*)GBA_HW(0x04000054) = gBldy;
 
     switch (gSubGameMode) {
         case 16:
@@ -779,9 +779,9 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
 
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + tenThousands * 32;
-        dma[1] = 0x06000000 + destination;
+        dma[1] = GBA_HW(0x06000000) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -790,11 +790,11 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = tenThousands * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000400 + destination;
+        dma[1] = GBA_HW(0x06000400) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -802,9 +802,9 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + thousands * 32;
-        dma[1] = 0x06000020 + destination;
+        dma[1] = GBA_HW(0x06000020) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -813,11 +813,11 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = thousands * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000420 + destination;
+        dma[1] = GBA_HW(0x06000420) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -825,9 +825,9 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + hundreds * 32;
-        dma[1] = 0x06000040 + destination;
+        dma[1] = GBA_HW(0x06000040) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -836,11 +836,11 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = hundreds * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000440 + destination;
+        dma[1] = GBA_HW(0x06000440) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -848,9 +848,9 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + tens * 32;
-        dma[1] = 0x06000060 + destination;
+        dma[1] = GBA_HW(0x06000060) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -859,11 +859,11 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = tens * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000460 + destination;
+        dma[1] = GBA_HW(0x06000460) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -871,9 +871,9 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + value * 32;
-        dma[1] = 0x06000080 + destination;
+        dma[1] = GBA_HW(0x06000080) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -882,11 +882,11 @@ void UploadTallFiveDigitNumberTiles(s32 value, const void* tiles, u32 destinatio
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = value * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000480 + destination;
+        dma[1] = GBA_HW(0x06000480) + destination;
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -908,9 +908,9 @@ void UploadFiveDigitNumberTiles(s32 value, const void* tiles, u32 destination)
 
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + tenThousands * 32;
-        dma[1] = 0x06000000 + destination;
+        dma[1] = GBA_HW(0x06000000) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -918,9 +918,9 @@ void UploadFiveDigitNumberTiles(s32 value, const void* tiles, u32 destination)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + thousands * 32;
-        dma[1] = 0x06000020 + destination;
+        dma[1] = GBA_HW(0x06000020) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -928,9 +928,9 @@ void UploadFiveDigitNumberTiles(s32 value, const void* tiles, u32 destination)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + hundreds * 32;
-        dma[1] = 0x06000040 + destination;
+        dma[1] = GBA_HW(0x06000040) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -938,9 +938,9 @@ void UploadFiveDigitNumberTiles(s32 value, const void* tiles, u32 destination)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + tens * 32;
-        dma[1] = 0x06000060 + destination;
+        dma[1] = GBA_HW(0x06000060) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -948,9 +948,9 @@ void UploadFiveDigitNumberTiles(s32 value, const void* tiles, u32 destination)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + ones * 32;
-        dma[1] = 0x06000080 + destination;
+        dma[1] = GBA_HW(0x06000080) + destination;
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -967,9 +967,9 @@ void DrawMinigameNumber(s32 value, const u16* tiles, u32 destination)
 
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + hundreds * 32;
-        dma[1] = 0x06000000 + destination;
+        dma[1] = GBA_HW(0x06000000) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -978,11 +978,11 @@ void DrawMinigameNumber(s32 value, const u16* tiles, u32 destination)
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = hundreds * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000400 + destination;
+        dma[1] = GBA_HW(0x06000400) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -990,9 +990,9 @@ void DrawMinigameNumber(s32 value, const u16* tiles, u32 destination)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + tens * 32;
-        dma[1] = 0x06000020 + destination;
+        dma[1] = GBA_HW(0x06000020) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -1001,11 +1001,11 @@ void DrawMinigameNumber(s32 value, const u16* tiles, u32 destination)
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = tens * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000420 + destination;
+        dma[1] = GBA_HW(0x06000420) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -1013,9 +1013,9 @@ void DrawMinigameNumber(s32 value, const u16* tiles, u32 destination)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)tiles + value * 32;
-        dma[1] = 0x06000040 + destination;
+        dma[1] = GBA_HW(0x06000040) + destination;
         dma[2] = 0x80000010;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -1024,11 +1024,11 @@ void DrawMinigameNumber(s32 value, const u16* tiles, u32 destination)
     {
         vu32* dma;
         u32 tileOffset;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         tileOffset = value * 32;
         tileOffset += 0x400;
         dma[0] = (u32)tiles + tileOffset;
-        dma[1] = 0x06000440 + destination;
+        dma[1] = GBA_HW(0x06000440) + destination;
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -1036,8 +1036,8 @@ void DrawMinigameNumber(s32 value, const u16* tiles, u32 destination)
 
 void EnableAllLayersInWindows(void)
 {
-    *(vu16*)0x04000048 = 0x3F;
-    *(vu16*)0x0400004A = 0x3F;
+    *(vu16*)GBA_HW(0x04000048) = 0x3F;
+    *(vu16*)GBA_HW(0x0400004A) = 0x3F;
 }
 
 void DrawStageSelectSprites(void)

@@ -18,7 +18,7 @@
 #include "voice_set.h"
 #include "wario.h"
 
-struct GoldenDivaDmaRegs {
+struct AGB_ALIGN GoldenDivaDmaRegs {
     vu32 src;
     vu32 dst;
     vu32 control;
@@ -146,7 +146,7 @@ s32 UpdateGoldenDivaDynamicGraphics(const u8 *animation)
 {
     const u8 *table;
     s32 result;
-    register u8 *timer asm("r6");
+    register u8 *timer PIN("r6");
     u32 temp;
     u8 remaining;
     u8 frame;
@@ -203,22 +203,22 @@ s32 UpdateGoldenDivaDynamicGraphics(const u8 *animation)
     }
     *timer = table[frame * 4 + 1];
 
-    dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+    dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
     src = (const u8 *)sGoldenDivaDynamicGraphicsPointers[gfx];
     dma->src = (u32)src;
-    dma->dst = 0x06014000;
+    dma->dst = GBA_HW(0x06014000);
     dma->control = 0x80000080;
     (void)dma->control;
     dma->src = (u32)src + 0x400;
-    dma->dst = 0x06014400;
+    dma->dst = GBA_HW(0x06014400);
     dma->control = 0x80000080;
     (void)dma->control;
     dma->src = (u32)src + 0x800;
-    dma->dst = 0x06014800;
+    dma->dst = GBA_HW(0x06014800);
     dma->control = 0x80000080;
     (void)dma->control;
     dma->src = (u32)src + 0xC00;
-    dma->dst = 0x06014C00;
+    dma->dst = GBA_HW(0x06014C00);
     dma->control = 0x80000080;
     (void)dma->control;
 
@@ -230,22 +230,22 @@ void LoadGoldenDivaMaskGraphics(u8 index)
     struct GoldenDivaDmaRegs *dma;
     const u8 *src;
 
-    dma = (struct GoldenDivaDmaRegs *)0x040000D4;
+    dma = (struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
     src = (const u8 *)sGoldenDivaMaskGraphicsPointers[index];
     dma->src = (u32)src;
-    dma->dst = 0x06017380;
+    dma->dst = GBA_HW(0x06017380);
     dma->control = 0x80000040;
     (void)dma->control;
     dma->src = (u32)src + 0x400;
-    dma->dst = 0x06017780;
+    dma->dst = GBA_HW(0x06017780);
     dma->control = 0x80000040;
     (void)dma->control;
     dma->src = (u32)src + 0x800;
-    dma->dst = 0x06017B80;
+    dma->dst = GBA_HW(0x06017B80);
     dma->control = 0x80000040;
     (void)dma->control;
     dma->src = (u32)src + 0xC00;
-    dma->dst = 0x06017F80;
+    dma->dst = GBA_HW(0x06017F80);
     dma->control = 0x80000040;
     (void)dma->control;
 }
@@ -301,18 +301,18 @@ void LoadGoldenDivaFanDamageGraphics(u8 index)
     struct GoldenDivaDmaRegs *dma;
     const u8 *src;
 
-    dma = (struct GoldenDivaDmaRegs *)0x040000D4;
+    dma = (struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
     src = (const u8 *)sGoldenDivaFanDamageGraphicsPointers[index];
     dma->src = (u32)src;
-    dma->dst = 0x06014240;
+    dma->dst = GBA_HW(0x06014240);
     dma->control = 0x800000E0;
     (void)dma->control;
     dma->src = (u32)src + 0x400;
-    dma->dst = 0x06014640;
+    dma->dst = GBA_HW(0x06014640);
     dma->control = 0x800000E0;
     (void)dma->control;
     dma->src = (u32)src + 0x800;
-    dma->dst = 0x06014A40;
+    dma->dst = GBA_HW(0x06014A40);
     dma->control = 0x800000E0;
     (void)dma->control;
 }
@@ -402,12 +402,12 @@ void OrbitGoldenDivaChild(void)
     u32 yPosition;
     u32 yPositionCopy;
     u32 xPosition;
-    register s32 angle asm("r5");
+    register s32 angle PIN("r5");
     u32 amplitude;
-    register u32 angleShift asm("r1");
+    register u32 angleShift PIN("r1");
     u32 r2Value;
     u32 r1Value;
-    register s32 temp asm("r0");
+    register s32 temp PIN("r0");
     const u8 *table;
     u32 slot;
 
@@ -633,7 +633,7 @@ void AttachGoldenDivaBodyToChild(u32 xDelta, u32 collisionOffset)
 
     if (gSpriteCollisionTileType & 0xF) {
         u32 value;
-        register u32 pointer asm("r1");
+        register u32 pointer PIN("r1");
         u32 data;
 
         data = (u32)gSpriteData;
@@ -656,7 +656,7 @@ void InitGoldenDivaSpawner(void)
     u32 zero;
     u32 byteZero;
     u16 *counter;
-    register s32 yOffset asm("r1");
+    register s32 yOffset PIN("r1");
     s32 yValue;
 
     LoadGoldenDivaFanDamageGraphics(0);
@@ -682,7 +682,7 @@ void InitGoldenDivaSpawner(void)
 
     yOffset = -0x3A0;
     /* Keep the signed offset in r1 before copying it to the addition result. */
-    asm("" : "=r"(yValue) : "0"(yOffset));
+    ASM_BARRIER(: "=r"(yValue) : "0"(yOffset));
     yOffset = sprite->yPosition;
     yValue += yOffset;
     sprite->yPosition = yValue;
@@ -708,22 +708,22 @@ void InitGoldenDivaBody(void)
     sprite = &gCurrentSprite;
     {
         u32 status;
-        register u32 temp asm("r1");
+        register u32 temp PIN("r1");
         u32 zeroByte;
 
         temp = sprite->status;
         {
-            register u32 statusBits asm("r2");
+            register u32 statusBits PIN("r2");
 
             statusBits = SPRITE_STATUS_DISABLE_DRAW_DISTANCE | SPRITE_STATUS_IGNORE_SPRITE_COLLISION |
                 SPRITE_STATUS_BACKGROUND;
             /* Materialize the status bits in r2 before copying them to r0. */
-            asm("" : "+r"(statusBits));
+            ASM_BARRIER(: "+r"(statusBits));
             status = statusBits;
-            asm("" : "+r"(status));
+            ASM_BARRIER(: "+r"(status));
         }
         zeroByte = 0;
-        asm("" : "+r"(zeroByte));
+        ASM_BARRIER(: "+r"(zeroByte));
         zeroHalf = 0;
         status |= temp;
         temp = 0xFFFB;
@@ -739,7 +739,7 @@ void InitGoldenDivaBody(void)
         status = (u32)&sprite->hitboxExtentRight;
         stride = sizeof(struct PrimarySpriteData);
         *(u8 *)status = stride;
-        sprite->pOamData = sGoldenDivaBodyIdleOam;
+        GP_SET(sprite->pOamData, sGoldenDivaBodyIdleOam);
         sprite->currentAnimationFrame = zeroByte;
         sprite->animationTimer = zeroHalf;
         sprite->health = gCuckooCondorHasCapturedWario;
@@ -755,7 +755,7 @@ void InitGoldenDivaBody(void)
     {
         u32 index;
         u32 child;
-        register u32 data asm("r2");
+        register u32 data PIN("r2");
         u32 slotPointer;
 
         index = SpriteUtilFindSpriteSlot(PSPRITE_EF);
@@ -829,7 +829,7 @@ void UpdateGoldenDivaShopItemHit(void)
 {
     u32 timerOrPhase;
     u32 initialTimer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *spriteCopy;
     u32 field;
@@ -895,7 +895,7 @@ void UpdateGoldenDivaShopItemHit(void)
             break;
         case 7:
             field = (u32)spriteCopy;
-            asm("" : "+r"(field));
+            ASM_BARRIER(: "+r"(field));
             goto setWork1To120;
         default:
             field = (u32)sprite;
@@ -922,7 +922,7 @@ setWork1To120:
 
 void TriggerGoldenDivaShopItem(void)
 {
-    register u32 slot asm("r2");
+    register u32 slot PIN("r2");
     u32 address;
     u32 base;
     u32 spriteData;
@@ -932,7 +932,7 @@ void TriggerGoldenDivaShopItem(void)
     switch (gCurrentShopItem) {
     case 1:
         slot = SpriteUtilFindSpriteSlot(PSPRITE_SHOPKEEPER);
-        asm("" : "+r"(slot));
+        ASM_BARRIER(: "+r"(slot));
         base = (u32)gSpriteData;
         address = sizeof(struct PrimarySpriteData);
         address *= slot;
@@ -942,7 +942,7 @@ void TriggerGoldenDivaShopItem(void)
         break;
     case 2:
         slot = SpriteUtilFindSpriteSlot(PSPRITE_SHOPKEEPER);
-        asm("" : "+r"(slot));
+        ASM_BARRIER(: "+r"(slot));
         spriteData = (u32)gSpriteData;
         stride = sizeof(struct PrimarySpriteData);
         address = slot;
@@ -955,7 +955,7 @@ void TriggerGoldenDivaShopItem(void)
         goto findItemSlot;
     case 3:
         slot = SpriteUtilFindSpriteSlot(PSPRITE_SHOPKEEPER);
-        asm("" : "+r"(slot));
+        ASM_BARRIER(: "+r"(slot));
         spriteData = (u32)gSpriteData;
         stride = sizeof(struct PrimarySpriteData);
         address = slot;
@@ -968,7 +968,7 @@ void TriggerGoldenDivaShopItem(void)
         goto findItemSlot;
     case 4:
         slot = SpriteUtilFindSpriteSlot(PSPRITE_SHOPKEEPER);
-        asm("" : "+r"(slot));
+        ASM_BARRIER(: "+r"(slot));
         spriteData = (u32)gSpriteData;
         stride = sizeof(struct PrimarySpriteData);
         address = slot;
@@ -982,7 +982,7 @@ findItemSlot:
         /* Compiler boundary: the u8 prototype would truncate the live u32 ID in r0 before the direct call. */
         address = ((u32 (*)(u32))SpriteUtilFindSpriteSlot)(address);
         slot = address;
-        asm("" : "+r"(slot));
+        ASM_BARRIER(: "+r"(slot));
         address = slot;
         address *= stride;
         address += spriteData;
@@ -1116,15 +1116,15 @@ void UpdateGoldenDivaBodyPose119(void)
 void BeginGoldenDivaIntro(void)
 {
     u8 *timer;
-    register struct PrimarySpriteData *spriteBase asm("r0");
-    register u32 value asm("r0");
+    register struct PrimarySpriteData *spriteBase PIN("r0");
+    register u32 value PIN("r0");
     u32 count;
     struct PrimarySpriteData *sprite;
     u32 y;
     u32 temp;
 
     spriteBase = &gCurrentSprite;
-    asm("" : "+r"(spriteBase));
+    ASM_BARRIER(: "+r"(spriteBase));
     timer = (u8 *)spriteBase;
     timer += 39;
     value = *timer;
@@ -1165,7 +1165,7 @@ void BeginGoldenDivaIntro(void)
     value = y + 1;
     sprite->yPosition = value;
     {
-        register u32 data asm("r2");
+        register u32 data PIN("r2");
         u32 pointer;
 
         data = (u32)gSpriteData;
@@ -1194,18 +1194,18 @@ reachedTarget:
 void UpdateGoldenDivaIntro(void)
 {
     struct PrimarySpriteData *sprite3;
-    register u8 *timer asm("r12");
+    register u8 *timer PIN("r12");
     u32 value;
     u32 temp;
     u32 zero;
-    register u32 scratch6 asm("r6");
-    register struct PrimarySpriteData *sprite4 asm("r4");
-    register const s16 *table asm("r5");
+    register u32 scratch6 PIN("r6");
+    register struct PrimarySpriteData *sprite4 PIN("r4");
+    register const s16 *table PIN("r5");
     u32 velocity;
 
     sprite3 = &gCurrentSprite;
     value = 39;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += (u32)sprite3;
     timer = (u8 *)value;
     value = *(u8 *)value;
@@ -1254,7 +1254,7 @@ void UpdateGoldenDivaIntro(void)
 
     sprite4 = &gCurrentSprite;
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += (u32)sprite4;
     timer = (u8 *)value;
     zero = *(u8 *)value;
@@ -1281,15 +1281,15 @@ void FinishGoldenDivaIntro(void)
 {
     u8 *state;
     u32 value;
-    register struct PrimarySpriteData *spriteIp asm("r12");
+    register struct PrimarySpriteData *spriteIp PIN("r12");
     u8 *work1;
     u32 oldTimer;
     u32 offset;
     u32 y;
-    register struct PrimarySpriteData *sprite4 asm("r4");
-    register u32 reg6 asm("r6");
-    register u8 *work3 asm("r12");
-    register const s16 *table asm("r5");
+    register struct PrimarySpriteData *sprite4 PIN("r4");
+    register u32 reg6 PIN("r6");
+    register u8 *work3 PIN("r12");
+    register const s16 *table PIN("r5");
     u32 velocity;
 
     state = (u8 *)&gBossState;
@@ -1301,7 +1301,7 @@ void FinishGoldenDivaIntro(void)
         if (*work1 > 11)
             break;
         {
-            register u8 *work0 asm("r2");
+            register u8 *work0 PIN("r2");
 
             work0 = &spriteIp->work0;
             value = *work0;
@@ -1318,7 +1318,7 @@ void FinishGoldenDivaIntro(void)
         offset = oldTimer << 1;
         offset += oldTimer;
         {
-            register struct PrimarySpriteData *sprite2 asm("r2");
+            register struct PrimarySpriteData *sprite2 PIN("r2");
             u32 x;
 
             sprite2 = spriteIp;
@@ -1330,7 +1330,7 @@ void FinishGoldenDivaIntro(void)
             x -= offset;
             x = (u16)x;
             offset = *work1;
-            asm("" : : "r"(offset));
+            ASM_BARRIER(: : "r"(offset));
             y += 56;
             SpriteSpawnAsChild(PSPRITE_AB, offset, 0, y, x);
         }
@@ -1360,7 +1360,7 @@ void FinishGoldenDivaIntro(void)
     default:
         sprite4 = &gCurrentSprite;
         reg6 = 42;
-        asm("" : "+r"(reg6));
+        ASM_BARRIER(: "+r"(reg6));
         reg6 += (u32)sprite4;
         work3 = (u8 *)reg6;
         oldTimer = *(u8 *)reg6;
@@ -1394,7 +1394,7 @@ void BeginGoldenDivaFirstPhase(void)
     u32 zero;
     u32 data;
     u32 stride;
-    register u32 offset asm("r2");
+    register u32 offset PIN("r2");
 
     sprite = &gCurrentSprite;
     timer = &sprite->work0;
@@ -1418,7 +1418,7 @@ void BeginGoldenDivaFirstPhase(void)
     value = data + 4;
     value = offset + value;
     timer = (u8 *)sGoldenDivaBodyPhaseStartOam;
-    *(const struct AnimationFrame **)value = (const struct AnimationFrame *)timer;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)value, (const struct AnimationFrame *)timer);
     offset += data;
     ((struct PrimarySpriteData *)offset)->currentAnimationFrame = zero;
     ((struct PrimarySpriteData *)offset)->animationTimer = zero;
@@ -1438,9 +1438,9 @@ void UpdateGoldenDivaFirstPhase(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 statusMask;
-    register u32 index asm("r1");
+    register u32 index PIN("r1");
     u32 data;
     u32 stride;
     struct PrimarySpriteData *sprite4;
@@ -1463,14 +1463,14 @@ void UpdateGoldenDivaFirstPhase(void)
             value = sprite->status;
             index = 0x80;
             index <<= 6;
-            asm("" : "+r"(index));
+            ASM_BARRIER(: "+r"(index));
             statusMask = index;
             value |= statusMask;
             sprite->status = value;
 
             value = SpriteUtilFindSpriteSlot(PSPRITE_ED);
             index = value;
-            asm("" : "+r"(index));
+            ASM_BARRIER(: "+r"(index));
             data = (u32)gSpriteData;
             stride = sizeof(struct PrimarySpriteData);
             index *= stride;
@@ -1489,7 +1489,7 @@ void UpdateGoldenDivaFirstPhase(void)
 
             value = SpriteUtilFindSpriteSlot(PSPRITE_EF);
             index = value;
-            asm("" : "+r"(index));
+            ASM_BARRIER(: "+r"(index));
             value = index;
             value *= stride;
             value += data;
@@ -1514,7 +1514,7 @@ void UpdateGoldenDivaFirstPhase(void)
             index = value;
             {
                 u32 spriteData;
-                register u32 spriteStride asm("r0");
+                register u32 spriteStride PIN("r0");
 
                 spriteData = (u32)gSpriteData;
                 spriteStride = sizeof(struct PrimarySpriteData);
@@ -1559,8 +1559,8 @@ void BeginGoldenDivaMaskRecall(void)
     u32 velocity;
     u32 index;
     u32 zero;
-    register s32 signedVelocity asm("r1");
-    register u8 *work3 asm("r12");
+    register s32 signedVelocity PIN("r1");
+    register u8 *work3 PIN("r12");
 
     sprite2 = &gCurrentSprite;
     timer = &sprite2->work0;
@@ -1575,7 +1575,7 @@ void BeginGoldenDivaMaskRecall(void)
 
     sprite4 = &gCurrentSprite;
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += (u32)sprite4;
     work3 = (u8 *)value;
     index = *(u8 *)value;
@@ -1602,16 +1602,16 @@ void UpdateGoldenDivaMaskRecall(void)
 {
     struct PrimarySpriteData *sprite;
     u32 value;
-    register u8 *work3 asm("r12");
+    register u8 *work3 PIN("r12");
     u32 index;
-    register const s16 *table asm("r5");
+    register const s16 *table PIN("r5");
     u32 velocity;
     u32 zero;
-    register s32 signedVelocity asm("r1");
+    register s32 signedVelocity PIN("r1");
 
     sprite = &gCurrentSprite;
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += (u32)sprite;
     work3 = (u8 *)value;
     index = *(u8 *)value;
@@ -1628,7 +1628,7 @@ void UpdateGoldenDivaMaskRecall(void)
     }
     value = index + 1;
     {
-        register u8 *destination asm("r1");
+        register u8 *destination PIN("r1");
 
         destination = work3;
         *destination = value;
@@ -1650,7 +1650,7 @@ void UpdateGoldenDivaMaskRecall(void)
 void BeginGoldenDivaAttackSelection(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 y;
     u32 bgY;
     u8 *work1;
@@ -1679,12 +1679,12 @@ void UpdateGoldenDivaMaskDamage(void)
     struct PrimarySpriteData *sprite;
     u32 value;
     u32 health;
-    register u8 *work3 asm("r12");
+    register u8 *work3 PIN("r12");
     u32 index;
     const s16 *table;
     u32 velocity;
     u32 zero;
-    register s32 signedVelocity asm("r1");
+    register s32 signedVelocity PIN("r1");
 
     sprite = &gCurrentSprite;
     health = gCuckooCondorHasCapturedWario;
@@ -1701,7 +1701,7 @@ void UpdateGoldenDivaMaskDamage(void)
 
     sprite = &gCurrentSprite;
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += (u32)sprite;
     work3 = (u8 *)value;
     index = *(u8 *)value;
@@ -1718,7 +1718,7 @@ void UpdateGoldenDivaMaskDamage(void)
     }
     value = index + 1;
     {
-        register u8 *destination asm("r1");
+        register u8 *destination PIN("r1");
 
         destination = work3;
         *destination = value;
@@ -1732,8 +1732,8 @@ void BeginGoldenDivaFaceAnimation(void)
 {
     u32 value;
     u32 stride;
-    register u32 offset asm("r2");
-    register u32 data asm("r3");
+    register u32 offset PIN("r2");
+    register u32 data PIN("r3");
 
     value = SpriteUtilFindSpriteSlot(PSPRITE_EE);
     data = (u32)gSpriteData;
@@ -1743,7 +1743,7 @@ void BeginGoldenDivaFaceAnimation(void)
     value = data + 4;
     value = (offset) - (-(value));
     stride = (u32)sGoldenDivaBodyFaceStartOam;
-    *(const struct AnimationFrame **)value = (const struct AnimationFrame *)stride;
+    GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)value, (const struct AnimationFrame *)stride);
     offset += data;
     value = 0;
     *(u8 *)(offset + 22) = value;
@@ -1761,18 +1761,18 @@ void UpdateGoldenDivaFaceAnimation(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *work0;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 y;
     u32 zero;
     u32 data;
-    register u32 stride asm("r8");
+    register u32 stride PIN("r8");
     u32 index;
     u32 zero6;
     u32 statusMask;
 
     value = (u32)&gCurrentSprite;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     temp = value;
     temp += 39;
     value = *(u8 *)temp;
@@ -1796,7 +1796,7 @@ void UpdateGoldenDivaFaceAnimation(void)
         sprite->yPosition = value;
     } else {
         value = 39;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         value += (u32)sprite;
         work0 = (u8 *)value;
         zero = *(u8 *)value;
@@ -1814,7 +1814,7 @@ void UpdateGoldenDivaFaceAnimation(void)
             value = data + 4;
             index += value;
             value = (u32)sGoldenDivaBodyFaceLoopOam;
-            *(const struct AnimationFrame **)index = (const struct AnimationFrame *)value;
+            GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)index, (const struct AnimationFrame *)value);
 
             value = gCuckooCondorMoveRight;
             if (value == 0) {
@@ -1895,8 +1895,8 @@ void UpdateGoldenDivaPhaseTransition(void)
     u32 index;
     const s16 *table;
     u32 velocityA;
-    register u32 velocityB asm("r4");
-    register s32 signedVelocity asm("r1");
+    register u32 velocityB PIN("r4");
+    register s32 signedVelocity PIN("r1");
     u32 zero;
 
     finished = 0;
@@ -1970,7 +1970,7 @@ void BeginGoldenDivaAttack(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 y;
     u32 timerValue;
@@ -2011,7 +2011,7 @@ void BeginGoldenDivaAttack(void)
                 data += 4;
                 stride += data;
                 offset = (u32)sGoldenDivaBodyAttackOam;
-                *(const struct AnimationFrame **)stride = (const struct AnimationFrame *)offset;
+                GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)stride, (const struct AnimationFrame *)offset);
             }
             gBgAnimationTimer = zero;
             gSpriteAiDynamicGraphicsTimer = zero;
@@ -2030,12 +2030,12 @@ void UpdateGoldenDivaAttack(void)
 {
     struct PrimarySpriteData *sprite;
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 index;
     const s16 *table;
-    register u32 velocity asm("r4");
+    register u32 velocity PIN("r4");
     u32 zero;
-    register s32 signedVelocity asm("r1");
+    register s32 signedVelocity PIN("r1");
 
     if (gCurrentSprite.health == 2)
         UpdateGoldenDivaDynamicGraphics(sGoldenDivaAttackGraphicsSequence);
@@ -2044,10 +2044,10 @@ void UpdateGoldenDivaAttack(void)
 
     sprite = &gCurrentSprite;
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += (u32)sprite;
     {
-        register u8 *work3 asm("r12");
+        register u8 *work3 PIN("r12");
 
         work3 = (u8 *)value;
         index = *(u8 *)value;
@@ -2134,7 +2134,7 @@ void UpdateGoldenDivaAttack(void)
         *(u8 *)temp = value;
     } else {
         temp = gWarioData.xPosition;
-        asm("" : "+r"(temp));
+        ASM_BARRIER(: "+r"(temp));
         index = sprite->xPosition;
         value = temp;
         value += 32;
@@ -2175,12 +2175,12 @@ void UpdateGoldenDivaAttack(void)
 void BeginGoldenDivaHitReaction(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
-    register u32 temp asm("r1");
+    register u32 value PIN("r0");
+    register u32 temp PIN("r1");
     u32 temp2;
     u32 temp3;
-    register u32 result asm("r5");
-    register u32 zero asm("r6");
+    register u32 result PIN("r5");
+    register u32 zero PIN("r6");
 
     if (gCurrentSprite.health == 2)
         UpdateGoldenDivaDynamicGraphics(sGoldenDivaAttackGraphicsSequence);
@@ -2190,9 +2190,9 @@ void BeginGoldenDivaHitReaction(void)
     sprite = &gCurrentSprite;
     temp = 0x90;
     temp <<= 1;
-    asm("" : "+r"(temp));
+    ASM_BARRIER(: "+r"(temp));
     value = temp;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     temp2 = sprite->yPosition;
     value += temp2;
     value = (u16)value;
@@ -2206,7 +2206,7 @@ void BeginGoldenDivaHitReaction(void)
         temp2 = 4;
         *(u8 *)temp3 = temp2;
         zero = 0x80;
-        asm("" : "+r"(zero));
+        ASM_BARRIER(: "+r"(zero));
         zero <<= 11;
         value += zero;
         value >>= 16;
@@ -2237,10 +2237,10 @@ void BeginGoldenDivaHitReaction(void)
         value = 62;
         m4aSongNumStart(value);
     } else {
-        register u8 *work3 asm("r12");
+        register u8 *work3 PIN("r12");
 
         temp2 = 42;
-        asm("" : "+r"(temp2));
+        ASM_BARRIER(: "+r"(temp2));
         temp2 += (u32)sprite;
         work3 = (u8 *)temp2;
         temp2 = *(u8 *)temp2;
@@ -2336,7 +2336,7 @@ void ApplyGoldenDivaDamage(void)
     }
 
     slot = gCurrentSprite.work1;
-    gSpriteData[slot].pOamData = sGoldenDivaBodyDamagedOam;
+    GP_SET(gSpriteData[slot].pOamData, sGoldenDivaBodyDamagedOam);
     gSpriteData[slot].currentAnimationFrame = 0;
     gSpriteData[slot].animationTimer = 0;
 
@@ -2366,14 +2366,14 @@ void MoveGoldenDivaBodyLeft(void)
 void UpdateGoldenDivaBodyMovement(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 temp2;
     u32 timer;
     u32 sprites;
     u32 work0;
     u32 slot;
-    register u32 stride asm("r8");
+    register u32 stride PIN("r8");
 
     sprite = &gCurrentSprite;
     value = (u32)sprite;
@@ -2408,7 +2408,7 @@ void UpdateGoldenDivaBodyMovement(void)
     timer = value >> 24;
     if (timer != 0) {
         value = timer;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         if (value == 26) {
             value = sprite->health;
             if (value == 1) {
@@ -2443,7 +2443,7 @@ void UpdateGoldenDivaBodyMovement(void)
             value = 3;
             ((struct PrimarySpriteData *)timer)->palette = value;
             value = (u32)sGoldenDivaBodyMoveOam;
-            sprite->pOamData = (const struct AnimationFrame *)value;
+            GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
             temp += 4;
             temp2 += temp;
             value = (u32)sGoldenDivaBodyDamagedAltOam;
@@ -2457,7 +2457,7 @@ void UpdateGoldenDivaBodyMovement(void)
             value = temp2 + temp;
             ((struct PrimarySpriteData *)value)->palette = timer;
             value = (u32)sGoldenDivaBodyIdleOam;
-            sprite->pOamData = (const struct AnimationFrame *)value;
+            GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
             temp += 4;
             temp2 += temp;
             value = (u32)sGoldenDivaBodyDamagedOam;
@@ -2475,7 +2475,7 @@ void UpdateGoldenDivaBodyMovement(void)
     temp2 = temp + sprites;
     ((struct PrimarySpriteData *)temp2)->palette = timer;
     value = (u32)sGoldenDivaBodyIdleOam;
-    sprite->pOamData = (const struct AnimationFrame *)value;
+    GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
     value = sprites + 4;
     temp += value;
     value = (u32)sGoldenDivaBodyDamagedOam;
@@ -2566,9 +2566,9 @@ void UpdateGoldenDivaTurn(void)
 void UpdateGoldenDivaBodyAttackPose(void)
 {
     u8 *work0;
-    register u32 stride asm("r5");
-    register u32 sprites asm("r6");
-    register u32 zero asm("r8");
+    register u32 stride PIN("r5");
+    register u32 sprites PIN("r6");
+    register u32 zero PIN("r8");
     u32 address;
     u32 value;
 
@@ -2687,12 +2687,12 @@ checkHealth:
 
 void UpdateGoldenDivaDefeatSequence(void)
 {
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     struct PrimarySpriteData *sprite;
     u32 state;
     u8 *statePointer;
-    register u8 *work0Pointer asm("r5");
+    register u8 *work0Pointer PIN("r5");
 
     {
         struct PrimarySpriteData *initialSprite;
@@ -2901,7 +2901,7 @@ waitOne:
             (*statePointer)++;
             value = 90;
             *(u8 *)temp = value;
-            sWarioPoseRequestFuncTable[wario->reaction](66);
+            GF(sWarioPoseRequestFuncTable[wario->reaction])(66);
             break;
         }
         case 13:
@@ -2952,7 +2952,7 @@ waitOne:
                 *(u8 *)(value + 28) = pointer;
             }
             value = (u32)&gCurrentSprite;
-            asm("" : "+r"(value));
+            ASM_BARRIER(: "+r"(value));
             pointer = value;
             pointer += 41;
             value = *(u8 *)pointer;
@@ -2963,7 +2963,7 @@ waitOne:
                 goto storeCase14;
             }
             value++;
-            asm("" : "+r"(value), "+r"(pointer));
+            ASM_BARRIER(: "+r"(value), "+r"(pointer));
 storeCase14:
             *(u8 *)pointer = value;
             break;
@@ -3001,7 +3001,7 @@ storeCase14:
         case 16: {
             volatile struct GoldenDivaDmaRegs *dma;
             u8 *work;
-            register u32 mask asm("r5");
+            register u32 mask PIN("r5");
 
             work = &sprite->work0;
             value = *work;
@@ -3015,13 +3015,13 @@ storeCase14:
                     ScreenShakeRequestY(32, 129);
                 break;
             }
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaTreasureReleaseOrder;
-            dma->dst = 0x06017800;
+            dma->dst = GBA_HW(0x06017800);
             dma->control = 0x80000400;
             (void)dma->control;
             dma->src = (u32)sGoldenDivaDefeatPalette;
-            dma->dst = 0x05000380;
+            dma->dst = GBA_HW(0x05000380);
             dma->control = 0x80000010;
             (void)dma->control;
             WarioRequestPose(68);
@@ -3088,7 +3088,7 @@ finishPhase17:
             StartGoldenDivaPaletteFade(8, 0, 16);
             break;
         case 18: {
-            register u8 *work asm("r4");
+            register u8 *work PIN("r4");
             work = &sprite->work0;
             temp = *work;
             value = 31;
@@ -3115,19 +3115,19 @@ finishPhase17:
 void InitGoldenDivaRobe(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 constant asm("r2");
-    register u32 zero8 asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 sprite asm("r12");
+    register u32 temp PIN("r1");
+    register u32 constant PIN("r2");
+    register u32 zero8 PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
     temp = *(u16 *)value;
     constant = 0x8408;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     value = constant;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero8 = 0;
     zero16 = 0;
     value |= temp;
@@ -3154,7 +3154,7 @@ void InitGoldenDivaRobe(void)
     value += 37;
     *(u8 *)value = constant;
     temp += 2;
-    asm("" : "+r"(temp));
+    ASM_BARRIER(: "+r"(temp));
     value = 92;
     *(u8 *)temp = value;
     value = (u32)sGoldenDivaRobeOam;
@@ -3170,16 +3170,16 @@ void InitGoldenDivaRobe(void)
 void InitGoldenDivaLowerBody(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 constant asm("r2");
-    register u32 zero16 asm("r3");
-    register u32 sprite asm("r12");
+    register u32 temp PIN("r1");
+    register u32 constant PIN("r2");
+    register u32 zero16 PIN("r3");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
     temp = *(u16 *)value;
     constant = 0x8408;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     value = constant;
     constant = 0;
     zero16 = 0;
@@ -3227,19 +3227,19 @@ void UpdateGoldenDivaLowerBody(void)
 void InitGoldenDivaFaceHitbox(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 constant asm("r2");
-    register u32 zero8 asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 sprite asm("r12");
+    register u32 temp PIN("r1");
+    register u32 constant PIN("r2");
+    register u32 zero8 PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
     temp = *(u16 *)value;
     constant = 0x8428;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     value = constant;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero8 = 0;
     zero16 = 0;
     value |= temp;
@@ -3308,7 +3308,7 @@ void HideGoldenDivaFaceHitbox(void)
 void FollowGoldenDivaFaceHitbox(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 timer asm("r5");
+    register u32 timer PIN("r5");
     u32 value;
     u32 temp;
     u8 *work0;
@@ -3353,20 +3353,20 @@ void FollowGoldenDivaFaceHitbox(void)
 void InitGoldenDivaFan(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 constant asm("r2");
-    register u32 zero8 asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 sprite asm("r12");
+    register u32 temp PIN("r1");
+    register u32 constant PIN("r2");
+    register u32 zero8 PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
     temp = *(u16 *)value;
     constant = 0x84;
     constant <<= 8;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     value = constant;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero8 = 0;
     zero16 = 0;
     value |= temp;
@@ -3414,7 +3414,7 @@ void BreakGoldenDivaFan(void)
 {
     struct PrimarySpriteData *sprite;
     u32 timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u8 *work0;
     volatile struct GoldenDivaDmaRegs *dma;
@@ -3430,9 +3430,9 @@ void BreakGoldenDivaFan(void)
     if (timer != 0) {
         value = timer;
         if (value == 15) {
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaFanDamageTiles0;
-            dma->dst = 0x06013000;
+            dma->dst = GBA_HW(0x06013000);
             dma->control = 0x80000200;
             (void)dma->control;
             value = sprite->yPosition;
@@ -3441,9 +3441,9 @@ void BreakGoldenDivaFan(void)
             temp -= 80;
             SpawnSecondarySprite(value, temp, 6);
         } else if (value == 10) {
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaFanDamageTiles1;
-            dma->dst = 0x06013400;
+            dma->dst = GBA_HW(0x06013400);
             dma->control = 0x80000200;
             (void)dma->control;
             value = sprite->yPosition;
@@ -3452,9 +3452,9 @@ void BreakGoldenDivaFan(void)
             temp -= 16;
             SpawnSecondarySprite(value, temp, 6);
         } else if (value == 5) {
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaFanDamageTiles2;
-            dma->dst = 0x06013800;
+            dma->dst = GBA_HW(0x06013800);
             dma->control = 0x80000200;
             (void)dma->control;
             value = sprite->yPosition;
@@ -3464,9 +3464,9 @@ void BreakGoldenDivaFan(void)
             SpawnSecondarySprite(value, temp, 6);
         }
     } else {
-        dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+        dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
         dma->src = (u32)sGoldenDivaFanDamageTiles3;
-        dma->dst = 0x06013C00;
+        dma->dst = GBA_HW(0x06013C00);
         dma->control = 0x80000200;
         (void)dma->control;
         SpriteSpawnAsChild(PSPRITE_0A, 0, 0, sprite->yPosition + 96, sprite->xPosition - 16);
@@ -3479,20 +3479,20 @@ void BreakGoldenDivaFan(void)
 void InitGoldenDivaMask(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 constant asm("r2");
-    register u32 zero8 asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 sprite asm("r12");
+    register u32 temp PIN("r1");
+    register u32 constant PIN("r2");
+    register u32 zero8 PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
     temp = *(u16 *)value;
     constant = 0xA4;
     constant <<= 8;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     value = constant;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero8 = 0;
     zero16 = 0;
     value |= temp;
@@ -3544,16 +3544,16 @@ void InitGoldenDivaMask(void)
         *(u16 *)constant &= 0xDFFB;
         switch (((struct PrimarySpriteData *)constant)->roomSlot) {
             case 1:
-                *(const struct AnimationFrame **)(constant + 4) = sGoldenDivaRedMaskOam;
+                GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(constant + 4), sGoldenDivaRedMaskOam);
                 break;
             case 2:
-                *(const struct AnimationFrame **)(constant + 4) = sGoldenDivaGreenMaskOam;
+                GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(constant + 4), sGoldenDivaGreenMaskOam);
                 break;
             case 3:
-                *(const struct AnimationFrame **)(constant + 4) = sGoldenDivaBlueMaskOam;
+                GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(constant + 4), sGoldenDivaBlueMaskOam);
                 break;
             default:
-                *(const struct AnimationFrame **)(constant + 4) = sGoldenDivaWhiteMaskOam;
+                GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)(constant + 4), sGoldenDivaWhiteMaskOam);
                 break;
         }
     }
@@ -3625,7 +3625,7 @@ void BeginGoldenDivaMaskAttack(void)
     gCurrentSprite.warioCollision = 21;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaMaskAttackOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaMaskAttackOam);
     gCurrentSprite.hitboxExtentUp = 96;
     gCurrentSprite.hitboxExtentDown = 4;
     gCurrentSprite.hitboxExtentLeft = 36;
@@ -3637,11 +3637,11 @@ void BeginGoldenDivaMaskAttack(void)
 void UpdateGoldenDivaMaskAttack(void)
 {
     u32 value;
-    register u32 state asm("r1");
+    register u32 state PIN("r1");
     u32 frame;
     u32 velocity;
     u32 spriteOrCounter;
-    register struct PrimarySpriteData *sprite asm("r5");
+    register struct PrimarySpriteData *sprite PIN("r5");
     u8 *movementType;
 
     value = (u32)&gCuckooCondorPendulumLength;
@@ -3755,7 +3755,7 @@ void BeginGoldenDivaMaskFall(void)
 {
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaMaskSpinOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaMaskSpinOam);
     gCurrentSprite.pose = 16;
     gCurrentSprite.warioCollision = 5;
     gCurrentSprite.status &= 0xFCFF;
@@ -3793,73 +3793,42 @@ void BeginGoldenDivaMaskBounce(void)
 
 void UpdateGoldenDivaMaskBounce(void)
 {
-    struct PrimarySpriteData *sprite;
-    u8 *work0;
-    register u32 value asm("r0");
-    u32 temp;
-    register u32 frame asm("r3");
-    register u32 velocity asm("r4");
+    struct PrimarySpriteData *s;
+    register u32 timer PIN("r6");
+    u32 frame;
+    u32 velocity;
     const s16 *table;
-    u32 timer;
-    register u8 *work0Store asm("r7");
+    register u32 next PIN("r0");
+    register u32 value PIN("r1");
 
-    sprite = &gCurrentSprite;
-    value = 39;
-    asm("" : "+r"(value));
-    value += (u32)sprite;
-    work0 = (u8 *)value;
-    timer = *(u8 *)value;
+    s = &gCurrentSprite;
+    timer = s->work0;
     velocity = timer;
     if (velocity != 0) {
-        temp = 42;
-        asm("" : "+r"(temp));
-        temp += (u32)sprite;
-        {
-            register u8 *work3 asm("ip");
-
-            work3 = (u8 *)temp;
-            frame = *(u8 *)temp;
-            table = sGoldenDivaMaskBounceMotion;
-            value = frame << 1;
-            value += (u32)table;
-            velocity = *(u16 *)value;
-            temp = *(s16 *)value;
-            value = 0x7FFF;
-            if (temp == value) {
-                velocity = *(u16 *)table;
-                frame = 0;
-            }
-            value = frame + 1;
-            *work3 = value;
+        frame = s->work3;
+        table = sGoldenDivaMaskBounceMotion;
+        velocity = (u16)table[frame];
+        if (table[frame] == 0x7FFF) {
+            velocity = (u16)table[0];
+            frame = 0;
         }
-        value = sprite->yPosition;
-        value += velocity;
-        sprite->yPosition = value;
-        value = timer - 1;
-        work0Store = work0;
-        /* Compiler boundary: pure C inserts an extra r7-to-r1 copy before this store. */
-        asm("strb %0, [%1]" : : "r"(value), "r"(work0Store) : "memory");
-        temp = (u8)value;
-        if (temp == 0) {
-            sprite->warioCollision = 21;
-            sprite->currentAnimationFrame = 0;
-            sprite->animationTimer = temp;
-            sprite->pOamData = sGoldenDivaMaskAttackOam;
+        s->work3 = frame + 1;
+        s->yPosition += velocity;
+        next = timer - 1;
+        s->work0 = next;
+        value = (u8)next;
+        if (value == 0) {
+            s->warioCollision = 21;
+            s->currentAnimationFrame = 0;
+            s->animationTimer = value;
+            GP_SET(s->pOamData, sGoldenDivaMaskAttackOam);
         }
     } else {
-        frame = sprite->yPosition;
-        value = frame >> 2;
-        temp = gBg1YPosition;
-        temp >>= 2;
-        value -= temp;
-        value = (u16)value;
-        if (value > 80) {
-            value = frame - 4;
-            sprite->yPosition = value;
+        if ((u16)((s->yPosition >> 2) - (gBg1YPosition >> 2)) > 80) {
+            s->yPosition -= 4;
         } else {
-            sprite->pose = 117;
-            value = (u32)sprite + 42;
-            *(u8 *)value = velocity;
+            s->pose = 117;
+            s->work3 = velocity;
         }
     }
 }
@@ -3888,7 +3857,7 @@ void UpdateGoldenDivaMaskGrounded(void)
 void BeginGoldenDivaMaskThrow(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 yPosition;
 
@@ -3952,7 +3921,7 @@ void ResetGoldenDivaMaskAnimation(void)
     gCurrentSprite.work3 = 0;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaMaskSpinOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaMaskSpinOam);
 }
 
 void MoveGoldenDivaMaskRight(void)
@@ -4016,7 +3985,7 @@ void UpdateGoldenDivaMaskHardThrow(void)
     sprite = &gCurrentSprite;
     sprite->status |= 0x80;
     {
-        register u8 *anglePointer asm("r1");
+        register u8 *anglePointer PIN("r1");
 
         anglePointer = &sprite->work1;
         value = *anglePointer;
@@ -4068,10 +4037,10 @@ void InitGoldenDivaExplosiveBall(void)
 {
     u32 value;
     u32 status;
-    register u32 zero asm("r2");
-    register u32 temp asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 pointer asm("r5");
+    register u32 zero PIN("r2");
+    register u32 temp PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 pointer PIN("r5");
     u32 sprite;
 
     value = (u32)&gCurrentSprite;
@@ -4079,7 +4048,7 @@ void InitGoldenDivaExplosiveBall(void)
     value = *(u16 *)value;
     zero = 128;
     zero <<= 8;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     status = zero;
     zero = 0;
     zero16 = 0;
@@ -4135,11 +4104,11 @@ void InitGoldenDivaExplosiveBall(void)
 void BeginGoldenDivaExplosiveBallOrbit(void)
 {
     struct PrimarySpriteData *sprite;
-    register u8 *work3 asm("ip");
+    register u8 *work3 PIN("ip");
     u32 value;
     u32 temp;
     u32 frame;
-    register u32 velocity asm("r4");
+    register u32 velocity PIN("r4");
     const s16 *table;
     u32 zero;
 
@@ -4176,11 +4145,11 @@ void BeginGoldenDivaExplosiveBallOrbit(void)
 void UpdateGoldenDivaExplosiveBallOrbit(void)
 {
     struct PrimarySpriteData *sprite;
-    register u8 *work3 asm("ip");
+    register u8 *work3 PIN("ip");
     u32 value;
     u32 temp;
     u32 frame;
-    register u32 velocity asm("r4");
+    register u32 velocity PIN("r4");
     const s16 *table;
     u32 zero;
 
@@ -4218,7 +4187,7 @@ void BeginGoldenDivaExplosiveBallBounce(void)
 {
     gCurrentSprite.pose = 18;
     gCurrentSprite.work0 = 44;
-    gCurrentSprite.pOamData = sGoldenDivaExplosiveBallBounceOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaExplosiveBallBounceOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
 }
@@ -4245,12 +4214,12 @@ void BeginGoldenDivaExplosiveBallFall(void)
     u32 field;
 
     sprite = &gCurrentSprite;
-    if (sprite->pOamData == sGoldenDivaExplosiveBallIdleOam) {
+    if (GP(sprite->pOamData) == sGoldenDivaExplosiveBallIdleOam) {
         sprite->pose = 17;
     } else {
         sprite->currentAnimationFrame = 0;
         sprite->animationTimer = 0;
-        sprite->pOamData = sGoldenDivaExplosiveBallFallOam;
+        GP_SET(sprite->pOamData, sGoldenDivaExplosiveBallFallOam);
         sprite->pose = 16;
         sprite->warioCollision = 5;
         sprite->status &= 0xFCFF;
@@ -4386,7 +4355,7 @@ void PrepareGoldenDivaExplosiveBallHardThrow(void)
 void UpdateGoldenDivaExplosiveBallHardThrow(void)
 {
     u32 value;
-    register u32 inverse asm("r1");
+    register u32 inverse PIN("r1");
     u32 zero;
     s32 angle;
     s32 scale;
@@ -4472,7 +4441,7 @@ void InitGoldenDivaBlackEgg(void)
     gCurrentSprite.hitboxExtentDown = 0;
     gCurrentSprite.hitboxExtentLeft = 28;
     gCurrentSprite.hitboxExtentRight = 24;
-    gCurrentSprite.pOamData = sGoldenDivaBlackEggIdleOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggIdleOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 17;
@@ -4493,7 +4462,7 @@ void UpdateGoldenDivaBlackEggBounce(void)
     u32 pointer;
     u32 index;
     s32 movement;
-    register u32 sprite asm("r6");
+    register u32 sprite PIN("r6");
     u32 table;
 
     sprite = (u32)&gCurrentSprite;
@@ -4653,7 +4622,7 @@ void BeginGoldenDivaBlackEggFall(void)
 {
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaBlackEggFallOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggFallOam);
     gCurrentSprite.pose = 16;
     gCurrentSprite.warioCollision = 5;
     gCurrentSprite.status &= 0xFCFF;
@@ -4731,7 +4700,7 @@ void ResetGoldenDivaBlackEggAnimation(void)
     gCurrentSprite.work3 = 0;
     gCurrentSprite.status &= 0xFFFB;
     if (gCurrentSprite.warioCollision == 47) {
-        gCurrentSprite.pOamData = sGoldenDivaBlackEggSlopeOam;
+        GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggSlopeOam);
         gCurrentSprite.currentAnimationFrame = 0;
         gCurrentSprite.animationTimer = 0;
         gCurrentSprite.warioCollision = 5;
@@ -4753,7 +4722,7 @@ void MoveGoldenDivaBlackEggLeft(void)
 
 void UpdateGoldenDivaBlackEggLanding(void)
 {
-    gCurrentSprite.pOamData = sGoldenDivaBlackEggLandingOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggLandingOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.health = 0;
@@ -4790,7 +4759,7 @@ void BeginGoldenDivaBlackEggLiftRight(void)
     gCurrentSprite.pose = 82;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaBlackEggCarryOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggCarryOam);
     gCurrentSprite.status &= 0xFFFB;
     gCurrentSprite.health = 0;
 }
@@ -4800,7 +4769,7 @@ void BeginGoldenDivaBlackEggLiftLeft(void)
     gCurrentSprite.pose = 84;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaBlackEggCarryOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggCarryOam);
     gCurrentSprite.status &= 0xFFFB;
     gCurrentSprite.health = 0;
 }
@@ -4811,7 +4780,7 @@ void BeginGoldenDivaBlackEggCarryRight(void)
     gCurrentSprite.disableWarioCollisionTimer = 1;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaBlackEggCarryOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggCarryOam);
     gCurrentSprite.status &= 0xFFFB;
     gCurrentSprite.health = 0;
 }
@@ -4822,7 +4791,7 @@ void BeginGoldenDivaBlackEggCarryLeft(void)
     gCurrentSprite.disableWarioCollisionTimer = 1;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
-    gCurrentSprite.pOamData = sGoldenDivaBlackEggCarryOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackEggCarryOam);
     gCurrentSprite.status &= 0xFFFB;
     gCurrentSprite.health = 0;
 }
@@ -4835,7 +4804,7 @@ void PrepareGoldenDivaBlackEggHardThrow(void)
 void UpdateGoldenDivaBlackEggHardThrow(void)
 {
     u32 value;
-    register u32 inverse asm("r1");
+    register u32 inverse PIN("r1");
     u32 zero;
     s32 angle;
     s32 scale;
@@ -4907,11 +4876,11 @@ void UpdateGoldenDivaBlackEggHardThrow(void)
 void InitGoldenDivaGreenEnemy(void)
 {
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 status;
-    register u32 zero asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 sprite asm("ip");
+    register u32 zero PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 sprite PIN("ip");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
@@ -4964,7 +4933,7 @@ void InitGoldenDivaGreenEnemy(void)
     value = 10;
     *(u8 *)zero = value;
     zero += 2;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = 5;
     *(u8 *)zero = value;
     value = status;
@@ -4975,10 +4944,10 @@ void InitGoldenDivaGreenEnemy(void)
 void UpdateGoldenDivaGreenEnemy(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 sprite asm("r2");
-    register u32 zero asm("r3");
-    register u32 zero16 asm("r4");
+    register u32 temp PIN("r1");
+    register u32 sprite PIN("r2");
+    register u32 zero PIN("r3");
+    register u32 zero16 PIN("r4");
 
     sprite = (u32)&gCurrentSprite;
     zero16 = 0;
@@ -4986,7 +4955,7 @@ void UpdateGoldenDivaGreenEnemy(void)
     ((struct PrimarySpriteData *)sprite)->disableWarioCollisionTimer = value;
     temp = *(u16 *)sprite;
     zero = 0x400;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = zero;
     zero = 0;
     value |= temp;
@@ -5064,7 +5033,7 @@ void UpdateGoldenDivaGreenEnemyLanding(void)
     struct PrimarySpriteData *sprite;
     u8 *work2;
     u32 zero;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     sprite = &gCurrentSprite;
     work2 = &sprite->work2;
@@ -5122,11 +5091,11 @@ void BeginGoldenDivaGreenEnemyLiftLeft(void)
 void UpdateGoldenDivaGreenEnemyTransformation(void)
 {
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 remaining;
-    register u32 sprite asm("r3");
-    register u32 zero asm("r4");
-    register u32 work0 asm("r12");
+    register u32 sprite PIN("r3");
+    register u32 zero PIN("r4");
+    register u32 work0 PIN("r12");
 
     sprite = (u32)&gCurrentSprite;
     value = *(u32 *)(sprite + 4);
@@ -5143,7 +5112,7 @@ void UpdateGoldenDivaGreenEnemyTransformation(void)
     }
 
     value = 39;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += sprite;
     work0 = value;
     value = *(u8 *)value;
@@ -5157,7 +5126,7 @@ void UpdateGoldenDivaGreenEnemyTransformation(void)
     temp = *(u16 *)sprite;
     zero = 128;
     zero <<= 3;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = zero;
     zero = 0;
     value |= temp;
@@ -5199,7 +5168,7 @@ void UpdateGoldenDivaGreenEnemyTransformation(void)
 
 void BeginGoldenDivaGreenEnemyTransformation(void)
 {
-    gCurrentSprite.pOamData = sGoldenDivaGreenEnemyTransformOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaGreenEnemyTransformOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.disableWarioCollisionTimer = 1;
@@ -5273,10 +5242,10 @@ void UpdateGoldenDivaGreenEnemyDefeat(void)
 void InitGoldenDivaBlackChick(void)
 {
     u32 value;
-    register u32 ptr asm("r1");
-    register u32 zero16 asm("r2");
+    register u32 ptr PIN("r1");
+    register u32 zero16 PIN("r2");
     u32 sprite;
-    register u32 zero asm("r4");
+    register u32 zero PIN("r4");
     u32 status;
 
     sprite = (u32)&gCurrentSprite;
@@ -5373,7 +5342,7 @@ void UpdateGoldenDivaBlackChickFall(void)
     s32 movement;
     u32 sprite;
     u32 table;
-    register u32 indexPointer asm("r6");
+    register u32 indexPointer PIN("r6");
     u32 scratch;
     u32 work0;
 
@@ -5400,7 +5369,7 @@ void UpdateGoldenDivaBlackChickFall(void)
 
     value = (u32)&gCurrentSprite;
     temp = 39;
-    asm("" : "+r"(temp));
+    ASM_BARRIER(: "+r"(temp));
     temp += value;
     work0 = temp;
     index = *(u8 *)temp;
@@ -5492,9 +5461,9 @@ void UpdateGoldenDivaBlackChickFall(void)
 void ResetGoldenDivaBlackChickAnimation(void)
 {
     u32 value;
-    register u32 zero asm("r1");
-    register u32 sprite asm("r2");
-    register u32 constant asm("r3");
+    register u32 zero PIN("r1");
+    register u32 sprite PIN("r2");
+    register u32 constant PIN("r3");
 
     sprite = (u32)&gCurrentSprite;
     value = (u32)sGoldenDivaBlackChickIdleOam;
@@ -5516,9 +5485,9 @@ void ResetGoldenDivaBlackChickAnimation(void)
     value = 0xFEFF;
     value &= zero;
     constant = 0x280;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     zero = constant;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value |= zero;
     *(u16 *)sprite = value;
 }
@@ -5563,7 +5532,7 @@ void BeginGoldenDivaBlackChickAttackLeft(void)
 
 void BeginGoldenDivaBlackChickCharge(void)
 {
-    gCurrentSprite.pOamData = sGoldenDivaBlackChickAttackOam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackChickAttackOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work0 = 32;
@@ -5580,7 +5549,7 @@ void BeginGoldenDivaBlackChickGroundRight(void)
 void UpdateGoldenDivaBlackChickGroundRight(void)
 {
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 work0;
     u32 sprite;
 
@@ -5645,9 +5614,9 @@ void BeginGoldenDivaBlackChickGroundLeft(void)
 void UpdateGoldenDivaBlackChickGroundLeft(void)
 {
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 work0;
-    register u32 zero asm("r3");
+    register u32 zero PIN("r3");
     u32 sprite;
 
     temp = (u32)&gCurrentSprite;
@@ -5703,7 +5672,7 @@ void UpdateGoldenDivaBlackChickGroundLeft(void)
 
 void BeginGoldenDivaBlackChickPose110(void)
 {
-    gCurrentSprite.pOamData = sGoldenDivaBlackChickPose110Oam;
+    GP_SET(gCurrentSprite.pOamData, sGoldenDivaBlackChickPose110Oam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 1;
     gCurrentSprite.pose = 111;
@@ -5716,7 +5685,7 @@ void UpdateGoldenDivaBlackChickPose111(void)
     u32 value;
     u32 temp;
     u32 sprite;
-    register u32 work0 asm("r3");
+    register u32 work0 PIN("r3");
     u32 zero;
 
     zero = (u32)&gCurrentSprite;
@@ -5800,17 +5769,17 @@ end:
 void BeginGoldenDivaBlackChickPose112(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 zero asm("r2");
-    register u32 zero16 asm("r3");
-    register u32 sprite asm("r12");
+    register u32 temp PIN("r1");
+    register u32 zero PIN("r2");
+    register u32 zero16 PIN("r3");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
     temp = *(u16 *)value;
     zero = 128;
     zero <<= 3;
-    asm("" : "+r"(zero));
+    ASM_BARRIER(: "+r"(zero));
     value = zero;
     zero = 0;
     zero16 = 0;
@@ -5870,10 +5839,10 @@ void InitGoldenDivaHammer(void)
 {
     u32 value;
     u32 temp;
-    register u32 zero asm("r2");
-    register u32 constant asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 sprite asm("r12");
+    register u32 zero PIN("r2");
+    register u32 constant PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
@@ -6064,7 +6033,7 @@ void BeginGoldenDivaHammerSwing(void)
 {
     u32 value;
     u32 temp;
-    register u32 sprite asm("r2");
+    register u32 sprite PIN("r2");
     u32 y;
 
     sprite = (u32)&gCurrentSprite;
@@ -6104,7 +6073,7 @@ void UpdateGoldenDivaHammerSwing(void)
 {
     u32 value;
     u32 temp;
-    register u32 sprite asm("r2");
+    register u32 sprite PIN("r2");
 
     temp = (u32)&gCurrentSprite;
     sprite = temp;
@@ -6214,8 +6183,8 @@ void UpdateGoldenDivaHammerLanding(void)
 void BeginGoldenDivaHammerSpin(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 constant asm("r2");
+    register u32 temp PIN("r1");
+    register u32 constant PIN("r2");
     u32 sprite;
     u32 zero16;
 
@@ -6282,12 +6251,12 @@ void UpdateGoldenDivaHammerAffine(void)
 {
     u32 value;
     u32 temp;
-    register u32 offset asm("r2");
+    register u32 offset PIN("r2");
     s32 trig;
-    register s32 scale asm("r5");
-    register u32 table asm("r6");
+    register s32 scale PIN("r5");
+    register u32 table PIN("r6");
     u32 sprite;
-    register u32 work0 asm("r8");
+    register u32 work0 PIN("r8");
 
     sprite = (u32)&gCurrentSprite;
     temp = *(u16 *)sprite;
@@ -6296,7 +6265,7 @@ void UpdateGoldenDivaHammerAffine(void)
     *(u16 *)sprite = value;
     table = (u32)sSinCosTable;
     value = 39;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += sprite;
     work0 = value;
     value = *(u8 *)value;
@@ -6458,10 +6427,10 @@ void UpdateGoldenDivaHammerAffine(void)
 void InitGoldenDivaFace(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 zero16 asm("r2");
+    register u32 temp PIN("r1");
+    register u32 zero16 PIN("r2");
     u32 sprite;
-    register u32 zero8 asm("r4");
+    register u32 zero8 PIN("r4");
     u32 status;
 
     sprite = (u32)&gCurrentSprite;
@@ -6538,7 +6507,7 @@ void BeginGoldenDivaFaceFall(void)
 void UpdateGoldenDivaFaceFall(void)
 {
     struct PrimarySpriteData *sprite;
-    register struct PrimarySpriteData *sprite2 asm("r5");
+    register struct PrimarySpriteData *sprite2 PIN("r5");
     u8 *work0;
     u32 value;
     u32 temp;
@@ -6658,20 +6627,20 @@ void UpdateGoldenDivaFaceGroundLeft(void)
 void InitGoldenDivaDebris(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 constant asm("r2");
-    register u32 zero8 asm("r3");
-    register u32 zero16 asm("r4");
-    register u32 sprite asm("r12");
+    register u32 temp PIN("r1");
+    register u32 constant PIN("r2");
+    register u32 zero8 PIN("r3");
+    register u32 zero16 PIN("r4");
+    register u32 sprite PIN("r12");
 
     value = (u32)&gCurrentSprite;
     sprite = value;
     temp = *(u16 *)value;
     constant = 144;
     constant <<= 3;
-    asm("" : "+r"(constant));
+    ASM_BARRIER(: "+r"(constant));
     value = constant;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zero8 = 0;
     zero16 = 0;
     value |= temp;
@@ -6746,9 +6715,9 @@ void UpdateGoldenDivaDebrisShrink(void)
     u32 sprite;
     u32 pointer;
     u32 work2;
-    register u32 mask asm("r4");
+    register u32 mask PIN("r4");
     u32 work3;
-    register u32 current asm("ip");
+    register u32 current PIN("ip");
 
     value = (u8)gBossState;
     if (value == 4) {
@@ -6837,12 +6806,12 @@ void SpriteGoldenDivaSpawner(void)
 
 void SpriteGoldenDivaBody(void)
 {
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 sprite;
     u32 multiplier;
-    register u32 spriteData asm("r4");
-    register u32 destination asm("r1");
-    register u32 work2Pointer asm("ip");
+    register u32 spriteData PIN("r4");
+    register u32 destination PIN("r1");
+    register u32 work2Pointer PIN("ip");
 
     value = gCurrentSprite.pose;
     switch (value) {
@@ -6949,11 +6918,11 @@ updateProjectile:
         spriteData = (u32)gSpriteData;
         sprite = (u32)&gCurrentSprite;
         value = 41;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         value += sprite;
         work2Pointer = value;
         value = *(u8 *)value;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         multiplier = 44;
         destination = value;
         destination *= multiplier;
@@ -6976,8 +6945,8 @@ updateProjectile:
 void SpriteGoldenDivaRobe(void)
 {
     u32 value;
-    register u32 multiplier asm("r1");
-    register u32 spriteData asm("r2");
+    register u32 multiplier PIN("r1");
+    register u32 spriteData PIN("r2");
     u32 work3;
     u32 sprite;
 
@@ -7006,11 +6975,11 @@ void SpriteGoldenDivaRobe(void)
 void SpriteGoldenDivaLowerBody(void)
 {
     u32 value;
-    register u32 sprite asm("r1");
-    register u32 multiplier asm("r2");
-    register u32 spriteData asm("r3");
-    register u32 work3Copy asm("r4");
-    register u32 work3 asm("r12");
+    register u32 sprite PIN("r1");
+    register u32 multiplier PIN("r2");
+    register u32 spriteData PIN("r3");
+    register u32 work3Copy PIN("r4");
+    register u32 work3 PIN("r12");
 
     value = (u32)&gCurrentSprite;
     value = ((struct PrimarySpriteData *)value)->pose;
@@ -7026,7 +6995,7 @@ void SpriteGoldenDivaLowerBody(void)
     sprite = (u32)&gCurrentSprite;
     spriteData = (u32)gSpriteData;
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += sprite;
     work3 = value;
     value = *(u8 *)value;
@@ -7046,17 +7015,17 @@ void SpriteGoldenDivaLowerBody(void)
     value -= 6;
     value = (u8)value;
     if (value <= 5)
-        *(u16 *)0x04000052 = 0x090B;
+        *(u16 *)GBA_HW(0x04000052) = 0x090B;
 }
 
 void SpriteGoldenDivaFan(void)
 {
     s32 value;
     u32 sprite;
-    register u32 multiplier asm("r2");
-    register u32 spriteData asm("r3");
-    register u32 work3Copy asm("r4");
-    register u32 work3 asm("r12");
+    register u32 multiplier PIN("r2");
+    register u32 spriteData PIN("r3");
+    register u32 work3Copy PIN("r4");
+    register u32 work3 PIN("r12");
 
     sprite = (u32)&gCurrentSprite;
     value = 1;
@@ -7077,7 +7046,7 @@ void SpriteGoldenDivaFan(void)
     sprite = (u32)&gCurrentSprite;
     spriteData = (u32)gSpriteData;
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += sprite;
     work3 = value;
     value = *(u8 *)value;
@@ -7651,7 +7620,7 @@ updateDownLeft:
 
 void SpriteGoldenDivaBlackEgg(void)
 {
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
     u32 sprite;
 
@@ -7894,9 +7863,9 @@ updateDownLeft:
 
 void SpriteGoldenDivaGreenEnemy(void)
 {
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 sprite asm("r2");
+    register u32 sprite PIN("r2");
 
     value = (u32)&gCurrentSprite;
     sprite = *(u16 *)value;
@@ -8084,7 +8053,7 @@ void SpriteGoldenDivaBlackChick(void)
             MoveGoldenDivaBlackChickRight();
         case 32: {
             s32 inverse;
-            register s32 tableValue asm("r4");
+            register s32 tableValue PIN("r4");
             struct PrimarySpriteData *sprite;
             s32 scale;
             u8 *work0Pointer;
@@ -8157,7 +8126,7 @@ void SpriteGoldenDivaBlackChick(void)
             MoveGoldenDivaBlackChickLeft();
         case 34: {
             s32 inverse;
-            register s32 tableValue asm("r4");
+            register s32 tableValue PIN("r4");
             struct PrimarySpriteData *sprite;
             s32 scale;
             u8 *work0Pointer;
@@ -8289,7 +8258,7 @@ void SpriteGoldenDivaHammer(void)
                     value = (u32)sGoldenDivaHammerActiveOam;
                     *(u32 *)(sprite + 4) = value;
                     {
-                        register u8 zero8 asm("r0");
+                        register u8 zero8 PIN("r0");
                         zero8 = 0;
                         *(u8 *)(sprite + 22) = zero8;
                     }
@@ -8560,8 +8529,8 @@ void SpriteGoldenDivaDebris(void)
 void SpriteGoldenDivaAttackEffect(void)
 {
     u32 value;
-    register u32 temp asm("r1");
-    register u32 zero asm("r2");
+    register u32 temp PIN("r1");
+    register u32 zero PIN("r2");
     u32 sprite;
     u32 pose;
 
@@ -8573,7 +8542,7 @@ void SpriteGoldenDivaAttackEffect(void)
         temp = *(u16 *)sprite;
         zero = 128;
         zero <<= 3;
-        asm("" : "+r"(zero));
+        ASM_BARRIER(: "+r"(zero));
         value = zero;
         zero = 0;
         value |= temp;

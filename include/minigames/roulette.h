@@ -5,12 +5,12 @@
 #include "oam.h"
 #include "types.h"
 
-struct RouletteAnimationState {
+struct AGB_ALIGN RouletteAnimationState {
     u16 timer;
     u16 frame;
 };
 
-struct RouletteItem {
+struct AGB_ALIGN RouletteItem {
     s16 x;
     s16 y;
     s16 scale;
@@ -20,14 +20,14 @@ struct RouletteItem {
     s16 reserved;
 };
 
-struct RouletteSmallState {
+struct AGB_ALIGN RouletteSmallState {
     u16 x;
     u16 y;
     u8 frame;
     u8 pad5[3];
 };
 
-struct RouletteMainState {
+struct AGB_ALIGN RouletteMainState {
     u8 pad0[4];
     u16 scale;
     u8 pad6[2];
@@ -36,17 +36,19 @@ struct RouletteMainState {
     u8 active;
 };
 
-struct RouletteRenderStack {
+extern GBA_PTR(struct RouletteItem*) gRouletteItemDrawOrder[3];
+
+struct AGB_ALIGN RouletteRenderStack {
     s16 affineA;
     s16 affineB;
     s16 affineC;
     s16 affineD;
-    s16* affineBPtr;
-    s16* affineCPtr;
-    s16* affineDPtr;
+    GBA_PTR(s16*) affineBPtr;
+    GBA_PTR(s16*) affineCPtr;
+    GBA_PTR(s16*) affineDPtr;
     int nextItem;
     int itemOffset;
-    struct RouletteItem** itemRef;
+    GBA_PTR(GBA_TYPEOF(struct RouletteItem**, &(gRouletteItemDrawOrder)[0])) itemRef;
 };
 
 extern u16 gUnk_300188E;
@@ -70,7 +72,6 @@ extern struct RouletteSmallState gRouletteMiddleResult;
 extern struct RouletteSmallState gRouletteBottomResult;
 extern u8 gRouletteWinningValues[3];
 extern s16 gRouletteTickPeriod;
-extern struct RouletteItem* gRouletteItemDrawOrder[3];
 extern u16 gRouletteMoveStartX;
 extern u16 gRouletteMoveStartY;
 extern u16 gRouletteMoveStartTile;
@@ -89,7 +90,7 @@ extern s16 gRouletteMoveStepTile;
 extern s16 gRouletteMoveStepX;
 extern s16 gRouletteMoveStepY;
 extern u8 gRouletteOamOrder[];
-extern const u16* gRouletteItemOamTable[15];
+extern GBA_PTR(const u16*) gRouletteItemOamTable[15];
 
 extern u8 sRouletteBgPalette[];
 extern u8 sRouletteObjPalette[];
@@ -101,7 +102,7 @@ extern u8 sRouletteBottomResultTiles[];
 extern u8 sRouletteExtraBgTiles[];
 extern u8 sRouletteExtraObjTiles[];
 extern const s16 sRouletteInitialTileSin;
-extern const u16* sRouletteItemOamFrames[];
+extern GBA_PTR(const u16*) sRouletteItemOamFrames[];
 extern const u8 sRouletteAwardMedalTiles[];
 extern const u8 sRouletteMedalTiles[];
 extern const u8 sRouletteScoreTiles[];
@@ -132,22 +133,22 @@ void ResetRouletteRound(void);
 void AnimateRouletteResultTiles(void);
 
 #define CALC_SOURCE(stateObject, graphicsBase, destination) do { \
-    register s32 frame asm("r1"); \
-    register s32 quotient asm("r2"); \
-    register s32 frameOffset asm("r0"); \
+    register s32 frame PIN("r1"); \
+    register s32 quotient PIN("r2"); \
+    register s32 frameOffset PIN("r0"); \
     frameOffset = GetRouletteFrameIndex((stateObject).frame); \
     frame = frameOffset; \
     if (frame < 0) \
         frameOffset = frame + 3; \
     frameOffset >>= 2; \
-    asm volatile("" : "+r"(frameOffset)); \
+    ASM_BARRIER_VOLATILE(: "+r"(frameOffset)); \
     quotient = frameOffset; \
     frameOffset = quotient << 2; \
     frameOffset = frame - frameOffset; \
     quotient <<= 12; \
     frameOffset <<= 8; \
     { \
-        register u8 *base asm("r1"); \
+        register u8 *base PIN("r1"); \
         base = (graphicsBase); \
         frameOffset += (s32)base; \
     } \
@@ -156,36 +157,44 @@ void AnimateRouletteResultTiles(void);
 } while (0)
 
 #define CALC_PARTS_FROM_VALUE(callExpression, graphicsBase) do { \
-    register s32 frame asm("r3"); \
-    register s32 frameOffset asm("r0"); \
+    register s32 frame PIN("r3"); \
+    register s32 frameOffset PIN("r0"); \
     frameOffset = (callExpression); \
     frame = frameOffset; \
     if (frame < 0) \
         frameOffset = frame + 3; \
     frameOffset >>= 2; \
-    asm volatile("" : "+r"(frameOffset)); \
+    ASM_BARRIER_VOLATILE(: "+r"(frameOffset)); \
     quotient = frameOffset; \
     frameOffset = quotient << 2; \
     frameOffset = frame - frameOffset; \
     quotient <<= 12; \
     src = (u8 *)(frameOffset << 8); \
     { \
-        register u8 *base asm("r0"); \
+        register u8 *base PIN("r0"); \
         base = (graphicsBase); \
         src += (s32)base; \
     } \
 } while (0)
 
+// Both adds stay in one asm statement so agbcc keeps the original order.
+#ifdef PORTABLE
+#define ROULETTE_ADVANCE_DMA_POINTERS(dst, src, step) ((dst) += (step), (src) += (step))
+#else
+#define ROULETTE_ADVANCE_DMA_POINTERS(dst, src, step) \
+    asm volatile("add %0, %0, %2\nadd %1, %1, %2" : "+r"(dst), "+r"(src) : "r"(step))
+#endif
+
 #define RUN_FOUR_DMAS(destination) do { \
-    register volatile u32 *dma asm("r4"); \
-    register u32 control asm("r12"); \
-    register u32 controlLoad asm("r0"); \
-    register u8 *dst asm("r6"); \
+    register volatile u32 *dma PIN("r4"); \
+    register u32 control PIN("r12"); \
+    register u32 controlLoad PIN("r0"); \
+    register u8 *dst PIN("r6"); \
     register u32 busy; \
-    register u32 step asm("r2"); \
-    register int count asm("r5"); \
-    register u32 value asm("r0"); \
-    dma = (volatile u32 *)0x040000D4; \
+    register u32 step PIN("r2"); \
+    register int count PIN("r5"); \
+    register u32 value PIN("r0"); \
+    dma = (volatile u32 *)GBA_HW(0x040000D4); \
     controlLoad = 0x80000080; \
     control = controlLoad; \
     dst = (u8 *)(destination); \
@@ -201,15 +210,14 @@ void AnimateRouletteResultTiles(void);
         value = dma[2]; \
         value &= busy; \
         if (value != 0) { \
-            register u32 pollMask asm("r3"); \
+            register u32 pollMask PIN("r3"); \
             pollMask = 0x80000000; \
             do { \
                 value = dma[2]; \
                 value &= pollMask; \
             } while (value != 0); \
         } \
-        asm volatile("add %0, %0, %2\nadd %1, %1, %2" \
-                     : "+r"(dst), "+r"(src) : "r"(step)); \
+        ROULETTE_ADVANCE_DMA_POINTERS(dst, src, step); \
         count--; \
     } while (count >= 0); \
 } while (0)

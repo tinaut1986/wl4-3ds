@@ -1,5 +1,7 @@
 #include "minigames/roulette.h"
 
+#include "minigame.h"
+
 int UpdateRouletteGame(void)
 {
     register u8 *statePtr;
@@ -19,8 +21,8 @@ int UpdateRouletteGame(void)
         if (MinigameWaitForFrames(40) == 0)
             return 0;
         {
-            register int barrier asm("r2");
-            asm volatile("" : "=r"(barrier));
+            register int barrier PIN("r2");
+            ASM_BARRIER_VOLATILE(: "=r"(barrier));
         }
         goto advanceStateReload;
 
@@ -36,8 +38,8 @@ int UpdateRouletteGame(void)
         if (MinigameWaitForFrames(60) == 0)
             return 0;
         { 
-            register int barrier asm("r2");
-            asm volatile("" : "=r"(barrier));
+            register int barrier PIN("r2");
+            ASM_BARRIER_VOLATILE(: "=r"(barrier));
         }
         goto advanceStateReload;
 
@@ -69,7 +71,7 @@ int UpdateRouletteGame(void)
     case 5:
         {
             u16 *timerPtr;
-            register int timer asm("r2");
+            register int timer PIN("r2");
             s16 period;
 
             timerPtr = &gMinigameSequenceTimer;
@@ -128,9 +130,9 @@ advanceStateCached:
             return 0;
         SortRouletteItemsByScale();
         {
-            struct RouletteItem **base;
-            struct RouletteItem **ref;
-            register int hiddenX asm("r2");
+            GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) base;
+            GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) ref;
+            register int hiddenX PIN("r2");
             int count;
             struct RouletteItem *hidden;
 
@@ -140,7 +142,7 @@ advanceStateCached:
             ref = base + 1;
             count = 1;
             do {
-                hidden = *ref++;
+                hidden = GP(*ref++);
                 hidden->x = hiddenX;
                 count--;
             } while (count >= 0);
@@ -148,12 +150,12 @@ advanceStateCached:
         m4aSongNumStart(587);
         {
             struct RouletteSmallState *result;
-            struct RouletteItem **base;
+            GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) base;
             struct RouletteItem *item;
 
             result = &gRouletteTopResult;
             base = gRouletteItemDrawOrder;
-            item = base[0];
+            item = GP(base[0]);
             result->frame = item->value;
             gRouletteMoveStartX = item->x;
             gRouletteMoveStartY = item->y;
@@ -170,7 +172,7 @@ advanceStateCached:
             if (done != 1)
                 return 0;
             {
-                register u8 *caseState asm("r1");
+                register u8 *caseState PIN("r1");
                 caseState = &gMinigameState;
                 (*caseState)++;
             }
@@ -179,7 +181,7 @@ advanceStateCached:
         {
             u16 *itemHalfwords;
             int zero;
-            register int angle asm("r2");
+            register int angle PIN("r2");
             int count;
 
             itemHalfwords = (u16 *)gRouletteItems;
@@ -204,9 +206,9 @@ advanceStateCached:
             return 0;
         SortRouletteItemsByScale();
         {
-            struct RouletteItem **base;
-            struct RouletteItem **ref;
-            register int hiddenX asm("r2");
+            GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) base;
+            GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) ref;
+            register int hiddenX PIN("r2");
             int count;
             struct RouletteItem *hidden;
 
@@ -216,7 +218,7 @@ advanceStateCached:
             ref = base + 1;
             count = 1;
             do {
-                hidden = *ref++;
+                hidden = GP(*ref++);
                 hidden->x = hiddenX;
                 count--;
             } while (count >= 0);
@@ -224,12 +226,12 @@ advanceStateCached:
         m4aSongNumStart(588);
         {
             struct RouletteSmallState *result;
-            struct RouletteItem **base;
+            GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) base;
             struct RouletteItem *item;
 
             result = &gRouletteMiddleResult;
             base = gRouletteItemDrawOrder;
-            item = base[0];
+            item = GP(base[0]);
             result->frame = item->value;
             gRouletteMoveStartX = item->x;
             gRouletteMoveStartY = item->y;
@@ -238,8 +240,8 @@ advanceStateCached:
         }
         UpdateRouletteResultTiles();
         {
-            register int barrier asm("r2");
-            asm volatile("" : "=r"(barrier));
+            register int barrier PIN("r2");
+            ASM_BARRIER_VOLATILE(: "=r"(barrier));
         }
         goto advanceStateReload;
 
@@ -252,7 +254,7 @@ advanceStateCached:
         {
             u16 *itemHalfwords;
             int zero;
-            register int angle asm("r2");
+            register int angle PIN("r2");
             int count;
 
             itemHalfwords = (u16 *)gRouletteItems;
@@ -276,8 +278,8 @@ advanceStateCached:
             return 0;
         SortRouletteItemsByScale();
         {
-            register struct RouletteItem **base asm("r0");
-            register struct RouletteItem **ref asm("r3");
+            register GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) base PIN("r0");
+            register GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) ref PIN("r3");
             int hiddenX;
             int count;
             struct RouletteItem *hidden;
@@ -288,7 +290,7 @@ advanceStateCached:
             ref = base + 1;
             count = 1;
             do {
-                hidden = *ref++;
+                hidden = GP(*ref++);
                 hidden->x = hiddenX;
                 count--;
             } while (count >= 0);
@@ -296,12 +298,12 @@ advanceStateCached:
         m4aSongNumStart(589);
         {
             struct RouletteSmallState *result;
-            struct RouletteItem **base;
+            GBA_TYPEOF(struct RouletteItem **, &(gRouletteItemDrawOrder)[0]) base;
             struct RouletteItem *item;
 
             result = &gRouletteBottomResult;
             base = gRouletteItemDrawOrder;
-            item = base[0];
+            item = GP(base[0]);
             result->frame = item->value;
             gRouletteMoveStartX = item->x;
             gRouletteMoveStartY = item->y;
@@ -310,8 +312,8 @@ advanceStateCached:
         }
         UpdateRouletteResultTiles();
         {
-            register int barrier asm("r2");
-            asm volatile("" : "=r"(barrier));
+            register int barrier PIN("r2");
+            ASM_BARRIER_VOLATILE(: "=r"(barrier));
         }
         goto advanceStateReload;
 
@@ -347,7 +349,7 @@ rouletteMismatch:
             songOffset = 0x1624;
             songBase += songOffset;
             songIndex = *(u16 *)songBase;
-            m4aMPlayFadeOut(mplay[songIndex].info, 8);
+            m4aMPlayFadeOut(GP(mplay[songIndex].info), 8);
         }
         return 0;
 

@@ -3,6 +3,9 @@
 #include "sprite_ai/chance_wheel.h"
 #include "tile_effect.h"
 #include "wario.h"
+#ifdef PORTABLE
+#include "port/rumble_snapshot.h"
+#endif
 
 extern const u8 sBossLife20Gfx[];
 extern const u8 sBossLife19Gfx[];
@@ -29,6 +32,7 @@ extern const u8 sBossLife0Gfx[];
 extern const u8 sUnk_83BF986[];
 extern const u8 sBigBoardSpaceSpriteTable[];
 
+#ifndef PORTABLE
 const u16 sCommonSpritesPal[] = {
 #include "data/common_sprites.pal.inc"
 };
@@ -345,41 +349,114 @@ const u8* sHeartMeterGfx[] = {
     sHeartMeter8HeartsGfx,
     sHeartMeter1HeartFlashingGfx,
 };
+#else
+extern const u16 sCommonSpritesPal[];
+extern const u8 sCommonSpritesGfx[0x3000];
+extern const u8 sScoreDigitsGfx[];
+extern const u8 sTimeDigitsUpperGfx[];
+extern const u8 sTimeColonUpperGfx[];
+extern const u8 sTimeColonEmptyUpperGfx[];
+extern const u8 sTimeDigitsLowerGfx[];
+extern const u8 sTimeColonLowerGfx[];
+extern const u8 sTimeColonEmptyLowerGfx[];
+extern const u8 sTimeDigitsYellowUpperGfx[];
+extern const u8 sTimeColonYellowUpperGfx[];
+extern const u8 sTimeColonEmptyYellowUpperGfx[];
+extern const u8 sTimeDigitsYellowLowerGfx[];
+extern const u8 sTimeColonYellowLowerGfx[];
+extern const u8 sTimeColonEmptyYellowLowerGfx[];
+extern const u8 sTimeDigitsRedUpperGfx[];
+extern const u8 sTimeColonRedUpperGfx[];
+extern const u8 sTimeColonEmptyRedUpperGfx[];
+extern const u8 sTimeDigitsRedLowerGfx[];
+extern const u8 sTimeColonRedLowerGfx[];
+extern const u8 sTimeColonEmptyRedLowerGfx[];
+extern const u8 sJewelPieceIconPartialNEGfx[];
+extern const u8 sJewelPieceIconPartialSEGfx[];
+extern const u8 sJewelPieceIconPartialSWGfx[];
+extern const u8 sJewelPieceIconPartialNWGfx[];
+extern const u8 sJewelPieceIconNEGfx[];
+extern const u8 sJewelPieceIconSEGfx[];
+extern const u8 sJewelPieceIconSWGfx[];
+extern const u8 sJewelPieceIconNWGfx[];
+extern const u8 sCDIconPartialGfx[];
+extern const u8 sCDIconGfx[];
+extern const u8 sTimeUpBaseGfx[];
+extern const u8 sTimeUpTextGfx[];
+extern const u8 sTimeUpWarioGfx[];
+extern const u8 sTimeUpEffect0Gfx[];
+extern const u8 sTimeUpEffect1Gfx[];
+extern const u8 sTimeUpEffect2Gfx[];
+extern const u8 sTimeUpEffect3Gfx[];
+extern const u8 sHeartMeterEmptyGfx[];
+extern const u8 sHeartMeter1HeartGfx[];
+extern const u8 sHeartMeter2HeartsGfx[];
+extern const u8 sHeartMeter3HeartsGfx[];
+extern const u8 sHeartMeter4HeartsGfx[];
+extern const u8 sHeartMeter5HeartsGfx[];
+extern const u8 sHeartMeter6HeartsGfx[];
+extern const u8 sHeartMeter7HeartsGfx[];
+extern const u8 sHeartMeter8HeartsGfx[];
+extern const u8 sHeartMeter1HeartFlashingGfx[];
+extern const u8 sHeartGaugeEmptyGfx[];
+extern const u8 sHeartGaugeFill1Gfx[];
+extern const u8 sHeartGaugeFill2Gfx[];
+extern const u8 sHeartGaugeFill3Gfx[];
+extern const u8 sHeartGaugeFill4Gfx[];
+extern const u8 sHeartGaugeFill5Gfx[];
+extern const u8 sHeartGaugeFill6Gfx[];
+extern const u8 sHeartGaugeFill7Gfx[];
+extern const u8 sHeartGaugeFullGfx[];
+extern const u8 sBossStageSpritesGfx[0xC00];
+extern const u8 sAppleBombGfx[0x1000];
+extern const u8 sBlastCannonGfx[0x1000];
+extern const u8 sVizormanGfx[0x1000];
+extern const u8 sBugleGfx[0x1000];
+extern const u8 sBlackDogGfx[0x1000];
+extern const u8 sLargeLipsGfx[0x1000];
+extern const u8 sBigFistGfx[0x1000];
+extern const u8 sBlackDragonGfx[0x1000];
+extern const u16 sTimeUpTextPal[];
+extern const u16 sTimeUpWarioPal[];
+extern GBA_PTR(const u8*) sBossLifeMeterGfx[];
+extern GBA_PTR(const u8*) sHeartGaugeGfx[];
+extern GBA_PTR(const u8*) sHeartMeterGfx[];
+#endif
 
 void LoadHudSpriteGraphics(void)
 {
-    DmaCopy16(3, sCommonSpritesGfx, 0x6011000, sizeof(sCommonSpritesGfx));
+    DmaCopy16(3, sCommonSpritesGfx, GBA_HW(0x6011000), sizeof(sCommonSpritesGfx));
 
     if (gCurrentStageNumber != STAGE_BOSS) {
         return;
     }
 
-    DmaCopy16(3, sBossStageSpritesGfx, 0x6012400, sizeof(sBossStageSpritesGfx));
+    DmaCopy16(3, sBossStageSpritesGfx, GBA_HW(0x6012400), sizeof(sBossStageSpritesGfx));
 
     switch (gCurrentShopItem) {
         case SHOP_ITEM_APPLE_BOMB:
-            DmaCopy16(3, sAppleBombGfx, 0x6013000, sizeof(sAppleBombGfx));
+            DmaCopy16(3, sAppleBombGfx, GBA_HW(0x6013000), sizeof(sAppleBombGfx));
             break;
         case SHOP_ITEM_BLAST_CANNON:
-            DmaCopy16(3, sBlastCannonGfx, 0x6013000, sizeof(sBlastCannonGfx));
+            DmaCopy16(3, sBlastCannonGfx, GBA_HW(0x6013000), sizeof(sBlastCannonGfx));
             break;
         case SHOP_ITEM_VIZORMAN:
-            DmaCopy16(3, sVizormanGfx, 0x6013000, sizeof(sVizormanGfx));
+            DmaCopy16(3, sVizormanGfx, GBA_HW(0x6013000), sizeof(sVizormanGfx));
             break;
         case SHOP_ITEM_BUGLE:
-            DmaCopy16(3, sBugleGfx, 0x6013000, sizeof(sBugleGfx));
+            DmaCopy16(3, sBugleGfx, GBA_HW(0x6013000), sizeof(sBugleGfx));
             break;
         case SHOP_ITEM_BLACK_DOG:
-            DmaCopy16(3, sBlackDogGfx, 0x6013000, sizeof(sBlackDogGfx));
+            DmaCopy16(3, sBlackDogGfx, GBA_HW(0x6013000), sizeof(sBlackDogGfx));
             break;
         case SHOP_ITEM_LARGE_LIPS:
-            DmaCopy16(3, sLargeLipsGfx, 0x6013000, sizeof(sLargeLipsGfx));
+            DmaCopy16(3, sLargeLipsGfx, GBA_HW(0x6013000), sizeof(sLargeLipsGfx));
             break;
         case SHOP_ITEM_BIG_FIST:
-            DmaCopy16(3, sBigFistGfx, 0x6013000, sizeof(sBigFistGfx));
+            DmaCopy16(3, sBigFistGfx, GBA_HW(0x6013000), sizeof(sBigFistGfx));
             break;
         case SHOP_ITEM_BLACK_DRAGON:
-            DmaCopy16(3, sBlackDragonGfx, 0x6013000, sizeof(sBlackDragonGfx));
+            DmaCopy16(3, sBlackDragonGfx, GBA_HW(0x6013000), sizeof(sBlackDragonGfx));
             break;
     }
 }
@@ -389,7 +466,10 @@ void UpdateBossHealthGauge(void)
     u8 health;
 
     health = gCurrentSprite.health;
-    DmaCopy16(3, sBossLifeMeterGfx[health], 0x6012C00, 10 * TILE_SIZE_4BPP);
+#ifdef PORTABLE
+    PortRumbleBossHealth();
+#endif
+    DmaCopy16(3, GP(sBossLifeMeterGfx[health]), GBA_HW(0x6012C00), 10 * TILE_SIZE_4BPP);
 }
 
 void UpdateWarioLifeHud(void)
@@ -419,7 +499,7 @@ void UpdateWarioLifeHud(void)
         }
     }
 
-    gCurrentHeartGaugeGfx = (u8*)sHeartGaugeGfx[gHeartGauge.current];
+    GP_SET(gCurrentHeartGaugeGfx, (u8*)GP(sHeartGaugeGfx[gHeartGauge.current]));
 
     if (heartGaugeIncrease == 8) {
         if (gHeartMeter.current + gHeartMeter.filling > 7) {
@@ -457,9 +537,9 @@ void UpdateWarioLifeHud(void)
         if ((gMainTimer & 0x3F) == 0x20 && gWarioPauseTimer == 0) {
             m4aSongNumStart(0x1C8);
         }
-        gCurrentHeartMeterGfx = (u8*)sHeartMeterGfx[9];
+        GP_SET(gCurrentHeartMeterGfx, (u8*)GP(sHeartMeterGfx[9]));
     } else {
-        gCurrentHeartMeterGfx = (u8*)sHeartMeterGfx[heartMeter->current];
+        GP_SET(gCurrentHeartMeterGfx, (u8*)GP(sHeartMeterGfx[heartMeter->current]));
     }
 }
 
@@ -467,13 +547,13 @@ void DrawGameplayHudOam(void)
 {
     u16* dest;
     int new_var;
-    register u32 count asm("ip");
+    register u32 count PIN("ip");
     u8 stage;
     int new_var2;
     u8* base;
     dest = (u16*)gOamBuffer;
     new_var2 = 0;
-    asm volatile("" : "=r"(count) : "0"(new_var2));
+    ASM_BARRIER_VOLATILE(: "=r"(count) : "0"(new_var2));
     new_var = 6;
     ;
     stage = gCurrentStageNumber;
@@ -503,7 +583,7 @@ void DrawGameplayHudOam(void)
                 ((OamData*)oam)->split.size = 1;
                 *dest = 0;
                 ((OamData*)oam)->split.tileNum = 356;
-                asm volatile("" : "+r"(count));
+                ASM_BARRIER_VOLATILE(: "+r"(count));
                 ((OamData*)oam)->split.paletteNum = 14;
                 dest += 2;
             }
@@ -529,19 +609,19 @@ void DrawGameplayHudOam(void)
         {
             u8* oam;
             {
-                register u32 tempCount asm("r2");
+                register u32 tempCount PIN("r2");
                 tempCount = count;
                 *(dest++) = tempCount;
                 stage = 6;
                 new_var = stage;
-                asm volatile("" : : "r"(new_var), "r"(base));
+                ASM_BARRIER_VOLATILE(: : "r"(new_var), "r"(base));
                 ((OamData*)base)->split.y = new_var;
                 *(dest++) = tempCount;
             }
             {
                 u32 result;
-                register u16 oldAttr asm("r1");
-                register u8* storeOam asm("r2");
+                register u16 oldAttr PIN("r1");
+                register u8* storeOam PIN("r2");
                 u32 hardMask;
 
                 oldAttr = *(u16*)(base + 2);
@@ -552,12 +632,12 @@ void DrawGameplayHudOam(void)
                 result |= oldAttr;
                 storeOam = base;
                 *(u16*)(storeOam + 2) = result;
-                asm volatile("" : "=r"(xMask) : "0"(hardMask));
+                ASM_BARRIER_VOLATILE(: "=r"(xMask) : "0"(hardMask));
                 oam = storeOam;
             }
             {
                 u32 storeCount;
-                asm volatile("" : "=r"(storeCount) : "0"(count));
+                ASM_BARRIER_VOLATILE(: "=r"(storeCount) : "0"(count));
                 *dest = storeCount;
             }
             ((OamData*)oam)->split.tileNum = 203;
@@ -713,7 +793,7 @@ void UpdateBigBoardSecondarySprite(void)
                 }
             }
             {
-                register u32 frame asm("r0");
+                register u32 frame PIN("r0");
                 u32 nextFrame;
                 u32 value;
                 u32 four;
@@ -748,7 +828,7 @@ void UpdateBigBoardSecondarySprite(void)
             break;
         case 2: {
             u32 value;
-            register u32 mask asm("r1");
+            register u32 mask PIN("r1");
             value = sprite->animationTimer;
             value -= 7;
             value = (u16)value;
@@ -792,9 +872,9 @@ void UpdateBigBoardSecondarySprite(void)
             }
             {
                 u32 frame;
-                register u32 four asm("r4");
+                register u32 four PIN("r4");
                 u32 oldX;
-                register u32 value asm("r1");
+                register u32 value PIN("r1");
                 frame = sprite->animationTimer;
                 frame--;
                 sprite->animationTimer = frame;
@@ -814,9 +894,9 @@ void UpdateBigBoardSecondarySprite(void)
             }
             break;
         case 4: {
-            register struct SecondarySprite* current asm("r1");
+            register struct SecondarySprite* current PIN("r1");
             u32 value;
-            register u32 mask asm("r3");
+            register u32 mask PIN("r3");
             current = sprite;
             value = current->timer;
             value--;
@@ -856,10 +936,10 @@ void UpdateBigBoardSecondarySprite(void)
     }
 
     if (gUnk_3000038 == 0 || gCurrentSecondarySprite.pose == 2) {
-        gCurrentSecondarySpriteOamData = sUnk_83BF986;
+        GP_SET(gCurrentSecondarySpriteOamData, sUnk_83BF986);
     } else {
         struct SecondarySprite* current;
-        const u8** destination;
+        GBA_TYPEOF(const u8**, &gCurrentSecondarySpriteOamData) destination;
         const u8* table;
         const u8* spaces;
         u32 index;
@@ -874,7 +954,7 @@ void UpdateBigBoardSecondarySprite(void)
         index <<= 3;
         index += (u32)table;
         index = *(const u32*)index;
-        *destination = (const u8*)index;
+        GP_SET(*destination, (const u8*)index);
     }
 }
 

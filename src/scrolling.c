@@ -1,6 +1,7 @@
 #include "scrolling.h"
 #include "background_registers.h"
 #include "global_data.h"
+#include "screen_shake.h"
 
 void UpdateBackgroundScrollRegisters()
 {
@@ -113,7 +114,7 @@ void UpdateLayer3ScrollEffect()
     }
 }
 
-typedef struct VerticalScrollingTileUpload {
+typedef struct AGB_ALIGN VerticalScrollingTileUpload {
     u8 tileCount;
     u8 unused;
     u16 destinationBlock;
@@ -131,8 +132,8 @@ void PrepareVerticalScrollingTileUploads(s32 scrollDelta)
         gCurrentRoomHeader.bg2Param,
     };
     u32 scratch0;
-    register u32 scratch1 asm("r1");
-    register u32 scratch2 asm("r2");
+    register u32 scratch1 PIN("r1");
+    register u32 scratch2 PIN("r2");
     s32 signedRow;
     u32 xPositionOrTileIndex;
     u32 layerOrBackground;
@@ -141,7 +142,7 @@ void PrepareVerticalScrollingTileUploads(s32 scrollDelta)
     s32 tileCount;
     VerticalScrollingTileUpload* nextUpload;
     s32 nextLayer;
-    register VerticalScrollingTileUpload* upload asm("ip");
+    register VerticalScrollingTileUpload* upload PIN("ip");
     u16* destination;
 
     upload = gVerticalScrollingTileUploads;
@@ -153,7 +154,7 @@ layer_loop:
     *(u8*)scratch1 = scratch0;
 
     scratch2 = (u32)layerParams;
-    asm("" : "+r"(scratch2));
+    ASM_BARRIER(: "+r"(scratch2));
     scratch0 = scratch2 + layerOrBackground;
     scratch1 = *(u8*)scratch0;
     scratch0 = 0x10;
@@ -192,7 +193,7 @@ layer_loop:
     scratch0 <<= 16;
     scratch2 = scratch0 >> 16;
     signedRow = (s32)scratch0 >> 16;
-    asm volatile("" : "+r"(layerOrBackground), "+r"(upload), "+r"(signedRow));
+    ASM_BARRIER_VOLATILE(: "+r"(layerOrBackground), "+r"(upload), "+r"(signedRow));
 
     scratch0 = layerOrBackground + 1;
     nextLayer = scratch0;
@@ -235,7 +236,7 @@ layer_loop:
     }
 
     scratch2 = tileCount;
-    asm("" : "+r"(scratch2));
+    ASM_BARRIER(: "+r"(scratch2));
     scratch2 <<= 2;
     tileCount = scratch2;
     scratch0 = (u32)upload;
@@ -335,19 +336,19 @@ void ApplyVerticalScrollingTileUploads(void)
     VerticalScrollingTileUpload* upload;
     VerticalScrollingTileUpload* descriptor;
     VerticalScrollingTileUpload* nextUpload;
-    register VerticalScrollingTileUpload* fieldDescriptor asm("r2");
-    register u16* source asm("r4");
+    register VerticalScrollingTileUpload* fieldDescriptor PIN("r2");
+    register u16* source PIN("r4");
     u32 sourceOffset;
     u32 firstTileOffset;
     u32 firstMask;
-    register volatile u16* destination asm("r1");
+    register volatile u16* destination PIN("r1");
     u32 vramBase;
     u32 destinationBlock;
     u8 tileCount;
     s32 copiedTiles;
     u32 blockMask;
     u32 rowBit;
-    register u32 rowOffset asm("ip");
+    register u32 rowOffset PIN("ip");
     u32 tileOffset;
     s32 uploadIndex;
     s32 nextUploadIndex;
@@ -361,7 +362,7 @@ outer_loop_vertical:
     nextUploadIndex = uploadIndex + 1;
     nextUpload = descriptor + 1;
     if (tileCount != 0) {
-        vramBase = 0x06000000 + (uploadIndex << 12);
+        vramBase = GBA_HW(0x06000000) + (uploadIndex << 12);
         fieldDescriptor = upload;
         vramBase += (fieldDescriptor->destinationOffset & 0xF) << 7;
         destinationBlock = fieldDescriptor->destinationBlock;
@@ -369,15 +370,15 @@ outer_loop_vertical:
 
         if (copiedTiles < tileCount) {
             {
-                register u32 constant asm("r0");
+                register u32 constant PIN("r0");
                 constant = 0xF;
-                asm("" : "+r"(constant));
+                ASM_BARRIER(: "+r"(constant));
                 blockMask = constant;
             }
             {
-                register u32 constant asm("r1");
+                register u32 constant PIN("r1");
                 constant = 0x10;
-                asm("" : "+r"(constant));
+                ASM_BARRIER(: "+r"(constant));
                 rowBit = constant;
             }
             {
@@ -473,7 +474,7 @@ outer_loop_vertical:
             destination[1] = *(u16*)((u32)source + (copiedTiles++ << 1));
             destination[0x20] = *(u16*)((u32)source + (copiedTiles++ << 1));
             destination[0x21] = *(u16*)((u32)source + (copiedTiles++ << 1));
-            asm("" : : "r"(source));
+            ASM_BARRIER(: : "r"(source));
             destinationBlock++;
             if (copiedTiles < tileCount) {
                 goto copy_loop_vertical;
@@ -489,7 +490,7 @@ descriptor_done_vertical:
     }
 }
 
-typedef struct HorizontalScrollingTileUpload {
+typedef struct AGB_ALIGN HorizontalScrollingTileUpload {
     u8 tileCount;
     u8 unused;
     u16 destinationFlags;
@@ -507,8 +508,8 @@ void PrepareHorizontalScrollingTileUploads(s32 scrollDelta)
         gCurrentRoomHeader.bg2Param,
     };
     u32 scratch0;
-    register u32 scratch1 asm("r1");
-    register u32 scratch2 asm("r2");
+    register u32 scratch1 PIN("r1");
+    register u32 scratch2 PIN("r2");
     s32 signedColumn;
     u32 yPositionOrTileIndex;
     u32 layerOrBackground;
@@ -529,7 +530,7 @@ layer_loop:
     *(u8*)scratch1 = scratch0;
 
     scratch2 = (u32)layerParams;
-    asm("" : "+r"(scratch2));
+    ASM_BARRIER(: "+r"(scratch2));
     scratch0 = scratch2 + layerOrBackground;
     scratch1 = *(u8*)scratch0;
     scratch0 = 0x10;
@@ -568,7 +569,7 @@ layer_loop:
     scratch0 <<= 16;
     scratch2 = scratch0 >> 16;
     signedColumn = (s32)scratch0 >> 16;
-    asm volatile("" : "+r"(layerOrBackground), "+r"(upload), "+r"(signedColumn));
+    ASM_BARRIER_VOLATILE(: "+r"(layerOrBackground), "+r"(upload), "+r"(signedColumn));
 
     scratch0 = layerOrBackground + 1;
     nextLayer = scratch0;
@@ -611,7 +612,7 @@ layer_loop:
     }
 
     scratch2 = tileCount;
-    asm("" : "+r"(scratch2));
+    ASM_BARRIER(: "+r"(scratch2));
     scratch2 <<= 2;
     tileCount = scratch2;
     scratch0 = (u32)upload;
@@ -712,7 +713,7 @@ void ApplyHorizontalScrollingTileUploads(void)
     HorizontalScrollingTileUpload* upload;
     HorizontalScrollingTileUpload* nextUpload;
     u16* source;
-    register volatile u16* destination asm("r0");
+    register volatile u16* destination PIN("r0");
     u32 vramBase;
     u16 destinationFlags;
     u32 destinationBlock;
@@ -720,7 +721,7 @@ void ApplyHorizontalScrollingTileUploads(void)
     s32 copiedTiles;
     u32 mask;
     s32 uploadIndex;
-    register s32 nextUploadIndex asm("r8");
+    register s32 nextUploadIndex PIN("r8");
 
     upload = gHorizontalScrollingTileUploads;
     uploadIndex = 0;
@@ -730,12 +731,12 @@ outer_loop:
     nextUploadIndex = uploadIndex + 1;
     nextUpload = upload + 1;
     if (tileCount != 0) {
-        vramBase = 0x06000000 + (uploadIndex << 12);
+        vramBase = GBA_HW(0x06000000) + (uploadIndex << 12);
         destinationFlags = upload->destinationFlags;
-        asm("" : "+r"(destinationFlags));
+        ASM_BARRIER(: "+r"(destinationFlags));
 
         if ((destinationFlags & 0x10) != 0) {
-            vramBase = 0x06000800 + (uploadIndex << 12);
+            vramBase = GBA_HW(0x06000800) + (uploadIndex << 12);
         }
 
         vramBase += (destinationFlags & 0xF) << 2;
@@ -825,10 +826,10 @@ descriptor_done:
 void WaitForDma3Transfer(void)
 {
     volatile u32* dma;
-    register u32 enableMask asm("r1");
+    register u32 enableMask PIN("r1");
     s32 status;
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     status = (s32)dma[2];
     enableMask = 0x80;
     enableMask <<= 24;

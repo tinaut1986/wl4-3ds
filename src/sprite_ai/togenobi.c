@@ -19,7 +19,7 @@ void InitTogenobi(void)
     gCurrentSprite.hitboxExtentDown = 28;
     gCurrentSprite.hitboxExtentLeft = 32;
     gCurrentSprite.hitboxExtentRight = 28;
-    gCurrentSprite.pOamData = sTogenobiOam;
+    GP_SET(gCurrentSprite.pOamData, sTogenobiOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 16;
@@ -48,12 +48,12 @@ void InitTogenobi(void)
 void InitTogenobiOuterPart(void)
 {
     struct PrimarySpriteData* current;
-    register int zero asm("r5");
+    register int zero PIN("r5");
     int zeroTimer;
-    register u16 status asm("r0");
+    register u16 status PIN("r0");
     u16 oldStatus;
     struct PrimarySpriteData* sprites;
-    register u32 temp asm("r0");
+    register u32 temp PIN("r0");
     u32 index;
     u32 parentY;
     u32 parentX;
@@ -103,7 +103,7 @@ void InitTogenobiOuterPart(void)
     currentY = current->yPosition;
 
     if (currentY == parentY) {
-        current->pOamData = sTogenobiOuterPartHorizontalOam;
+        GP_SET(current->pOamData, sTogenobiOuterPartHorizontalOam);
         if (current->xPosition > parentX) {
             ptr0 = (u8*)&current->work1;
             *ptr0 = zero;
@@ -116,7 +116,7 @@ void InitTogenobiOuterPart(void)
             *ptr1 = 128;
         }
     } else {
-        current->pOamData = sTogenobiOuterPartVerticalOam;
+        GP_SET(current->pOamData, sTogenobiOuterPartVerticalOam);
         if (currentY > parentY) {
             ptr1 = (u8*)&current->work1;
             *ptr1 = 3;
@@ -133,127 +133,52 @@ void InitTogenobiOuterPart(void)
 
 void UpdateTogenobiOuterPartPosition(void)
 {
-    struct PrimarySpriteData* current;
-    struct PrimarySpriteData* data;
-    u8* parentSlot;
-    int spriteSize;
-    int radius;
-    u32 dataBase;
-    register struct PrimarySpriteData* currentIp asm("r12");
+    s32 radius;
+    s32 value;
+    u32 offset;
+    u32 xOffset;
+    u32 angle;
     const s16* table;
     const s16* table2;
-    register s32 value asm("r0");
-    register u32 other asm("r1");
-    register u32 offsetX asm("r2");
 
-    current = &gCurrentSprite;
-    data = gSpriteData;
-    parentSlot = (u8*)&current->work3;
-    value = *parentSlot;
-    asm("" : "+r"(value));
-    spriteSize = sizeof(struct PrimarySpriteData);
-    other = value;
-    other *= spriteSize;
-    other = other + (u32)data;
-    other += 39;
-    value = current->work1;
-    value <<= 6;
-    other = *(u8*)other;
-    value += other;
-    other = 39;
-    asm("" : "+r"(other));
-    other = other + (u32)current;
-    currentIp = (struct PrimarySpriteData*)other;
-    *(u8*)other = value;
+    gCurrentSprite.work0 = gSpriteData[gCurrentSprite.work3].work0 + (gCurrentSprite.work1 << 6);
 
     radius = 192;
     table = sSinCosTable;
-    /* agbcc does not otherwise account for the fixed r7 temporary in the prologue. */
-    {
-        register u8 *bytePtr asm("r7") = (u8 *)currentIp;
-        asm("ldrb %0, [r7]" : "=r"(value) : "r"(bytePtr), "r"(currentIp));
-    }
-    value <<= 1;
-    value += (u32)table;
-    /* agbcc otherwise chooses the signed-load destination as the address register. */
-    {
-        register u32 zeroIndex asm("r7") = 0;
-        asm("ldrsh %0, [%0, r7]" : "+r"(value) : "r"(zeroIndex));
-    }
-    currentIp = current;
-    dataBase = (u32)data;
-    table2 = table;
-
+    value = table[gCurrentSprite.work0];
     if (value < 0) {
-        value = -value;
-        value *= radius;
+        value = -value * radius;
         if (value < 0) {
             value += 255;
         }
-        value <<= 8;
-        other = (u32)value >> 16;
-        value = *parentSlot;
-        value *= spriteSize;
-        value += dataBase;
-        value = ((struct PrimarySpriteData *)value)->yPosition;
-        value -= other;
+        offset = (u32)(value << 8) >> 16;
+        gCurrentSprite.yPosition = gSpriteData[gCurrentSprite.work3].yPosition - offset;
     } else {
         value *= radius;
         if (value < 0) {
             value += 255;
         }
-        value <<= 8;
-        other = *parentSlot;
-        other *= spriteSize;
-        other += dataBase;
-        value = (u32)value >> 16;
-        other = ((struct PrimarySpriteData *)other)->yPosition;
-        value += other;
+        offset = (u32)(value << 8) >> 16;
+        gCurrentSprite.yPosition = offset + gSpriteData[gCurrentSprite.work3].yPosition;
     }
-    currentIp->yPosition = value;
 
-    current = currentIp;
-    value = current->work0;
-    value += 64;
-    value <<= 1;
-    value += (u32)table2;
-    other = 0;
-    value = *(s16 *)(value + other);
+    angle = gCurrentSprite.work0;
+    angle += ANGLE_HALF_PI;
+    value = sSinCosTable[angle];
     if (value < 0) {
-        value = -value;
-        value *= radius;
+        value = -value * radius;
         if (value < 0) {
             value += 255;
         }
-        value <<= 8;
-        offsetX = (u32)value >> 16;
-        value = (u32)current + 42;
-        other = *(u8*)value;
-        value = sizeof(struct PrimarySpriteData);
-        value *= other;
-        value += dataBase;
-        value = ((struct PrimarySpriteData *)value)->xPosition;
-        value -= offsetX;
-        current->xPosition = value;
+        xOffset = (u32)(value << 8) >> 16;
+        gCurrentSprite.xPosition = gSpriteData[gCurrentSprite.work3].xPosition - xOffset;
     } else {
         value *= radius;
         if (value < 0) {
             value += 255;
         }
-        other = value << 8;
-        value = (u32)currentIp + 42;
-        offsetX = *(u8*)value;
-        value = sizeof(struct PrimarySpriteData);
-        value *= offsetX;
-        value += dataBase;
-        other = (u32)other >> 16;
-        value = ((struct PrimarySpriteData *)value)->xPosition;
-        other += value;
-        /* agbcc otherwise materializes the offset address instead of using strh #10. */
-        {
-            register u8 *currentStore asm("r7") = (u8 *)&currentIp->status;
-            asm("strh %0, [r7, #10]" : : "r"(other), "r"(currentStore));
-        }
+        xOffset = (u32)(value << 8) >> 16;
+        gCurrentSprite.xPosition = xOffset + gSpriteData[gCurrentSprite.work3].xPosition;
     }
 }
 
@@ -306,13 +231,13 @@ void FindTogenobiPartSlot(u8 id)
 void InitTogenobiInnerPart(void)
 {
     struct PrimarySpriteData* current;
-    register int zero asm("r6");
+    register int zero PIN("r6");
     u32 zeroTimer;
-    register u16 status asm("r0");
+    register u16 status PIN("r0");
     u16 oldStatus;
     u8* work0;
     struct PrimarySpriteData* sprites;
-    register u32 temp asm("r0");
+    register u32 temp PIN("r0");
     u32 index;
     u32 parentY;
     u32 parentX;
@@ -334,7 +259,7 @@ void InitTogenobiInnerPart(void)
     current->warioCollision = 81;
     property = (u8*)current;
     property += 32;
-    asm("" : "+r"(property));
+    ASM_BARRIER(: "+r"(property));
     distance = 16;
     *property = distance;
     property++;
@@ -350,7 +275,7 @@ void InitTogenobiInnerPart(void)
     *property = extentUp;
     property++;
     *(volatile u8 *)property = 28;
-    current->pOamData = sTogenobiInnerPartOam;
+    GP_SET(current->pOamData, sTogenobiInnerPartOam);
     *(volatile u8*)((u8*)current + 22) = zero;
     current->animationTimer = zeroTimer;
     current->pose = distance;
@@ -399,8 +324,8 @@ void InitTogenobiInnerPart(void)
 
 void UpdateTogenobiInnerPartPosition(void)
 {
-    register struct PrimarySpriteData* current asm("r12");
-    register s32 value asm("r0");
+    register struct PrimarySpriteData* current PIN("r12");
+    register s32 value PIN("r0");
     s32 reg1;
     s32 reg2;
     s32 reg3;
@@ -413,7 +338,7 @@ void UpdateTogenobiInnerPartPosition(void)
     value = (u32)current;
     value += 42;
     value = *(u8*)value;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     reg3 = sizeof(struct PrimarySpriteData);
     reg1 = value;
     reg1 *= reg3;
@@ -568,11 +493,11 @@ void UpdateTogenobiInnerPartPosition(void)
 
 void InitTogenobiCenterPart(void)
 {
-    register struct PrimarySpriteData* sprite asm("r12");
-    register u16 status asm("r0");
+    register struct PrimarySpriteData* sprite PIN("r12");
+    register u16 status PIN("r0");
     u16 oldStatus;
     int zero;
-    register int zeroTimer asm("r3");
+    register int zeroTimer PIN("r3");
     u8* ptr;
     u8* hitbox;
 
@@ -607,14 +532,14 @@ void InitTogenobiCenterPart(void)
         struct PrimarySpriteData* destination;
         oam = sTogenobiCenterPartOam;
         destination = sprite;
-        destination->pOamData = oam;
+        GP_SET(destination->pOamData, oam);
         destination->pose = 16;
     }
 }
 
 void SpriteTogenobi(void)
 {
-    register s32 value asm("r4");
+    register s32 value PIN("r4");
     s32 scale;
 
     if (gCurrentSprite.pose == 0) {
@@ -641,7 +566,7 @@ void SpriteTogenobi(void)
 
 void SpriteTogenobiOuterPart(void)
 {
-    register s32 value asm("r4");
+    register s32 value PIN("r4");
     s32 scale;
 
     gCurrentSprite.disableWarioCollisionTimer = 1;
@@ -664,7 +589,7 @@ void SpriteTogenobiOuterPart(void)
 
 void SpriteTogenobiInnerPart(void)
 {
-    register s32 value asm("r4");
+    register s32 value PIN("r4");
     s32 scale;
 
     if (gCurrentSprite.pose == 0) {

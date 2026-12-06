@@ -26,11 +26,11 @@ void SetButatabiHitbox(void)
 void InitButatabi(void)
 {
     struct PrimarySpriteData* sprite;
-    register u8 zero asm("r6");
+    register u8 zero PIN("r6");
     s32 sixteen;
     u8 thirtyTwo;
     u16 zero16;
-    register u16 status asm("r1");
+    register u16 status PIN("r1");
     u16 maskedStatus;
     u8* distance;
 
@@ -52,8 +52,8 @@ void InitButatabi(void)
     SetButatabiHitbox();
     sprite->hitboxExtentUp = sixteen;
     sprite->hitboxExtentDown = thirtyTwo;
-    sprite->pOamData = sButatabiMovingOam;
-    asm("" : "+r"(zero));
+    GP_SET(sprite->pOamData, sButatabiMovingOam);
+    ASM_BARRIER(: "+r"(zero));
     sprite->currentAnimationFrame = zero;
     sprite->animationTimer = zero16;
     sprite->pose = sixteen;
@@ -70,7 +70,7 @@ void StartButatabiTackled(void)
     u8* work3Pointer;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sButatabiFallingOam;
+    GP_SET(sprite->pOamData, sButatabiFallingOam);
     frameZero = 0;
     sprite->currentAnimationFrame = frameZero;
     zero = 0;
@@ -105,7 +105,7 @@ void StartButatabiBumped(void)
     u8* work3Pointer;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sButatabiFallingOam;
+    GP_SET(sprite->pOamData, sButatabiFallingOam);
     frameZero = 0;
     sprite->currentAnimationFrame = frameZero;
     zero = 0;
@@ -142,7 +142,7 @@ void ButatabiHop(void)
     u32 rawVelocity;
     u32 zero;
     s32 velocity;
-    register u32 position asm("r0");
+    register u32 position PIN("r0");
 
     sprite = &gCurrentSprite;
     gravityIndex = &sprite->work3;
@@ -186,16 +186,16 @@ void ButatabiHop(void)
         timerPointer = &current->work2;
         gravityTimer = *timerPointer;
         if (gravityTimer == 80) {
-            register u32 animationZero asm("r0");
+            register u32 animationZero PIN("r0");
 
-            current->pOamData = sButatabiTurningOam;
+            GP_SET(current->pOamData, sButatabiTurningOam);
             animationZero = 0;
             *(u8 *)((u8 *)current + 22) = animationZero;
             current->animationTimer = animationZero;
         } else if (gravityTimer == 88) {
-            register u32 animationZero asm("r0");
+            register u32 animationZero PIN("r0");
 
-            current->pOamData = sButatabiTurnAroundOam;
+            GP_SET(current->pOamData, sButatabiTurnAroundOam);
             animationZero = 0;
             *(u8 *)((u8 *)current + 22) = animationZero;
             current->animationTimer = animationZero;
@@ -209,7 +209,7 @@ void ButatabiHop(void)
         u32 xAddress;
         const u8* xEntry;
         u16 zeroOffset;
-        register struct PrimarySpriteData* current asm("r0");
+        register struct PrimarySpriteData* current PIN("r0");
         u8* timerPointer;
         u32 oneOrNext;
 
@@ -229,7 +229,7 @@ void ButatabiHop(void)
             *(volatile u8 *)timerPointer = oneOrNext;
             gravityTimer = 0;
             rawVelocity = *(const u16*)xTable;
-            current->pOamData = sButatabiMovingOam;
+            GP_SET(current->pOamData, sButatabiMovingOam);
             current->currentAnimationFrame = gravityTimer;
             current->animationTimer = gravityTimer;
         } else {

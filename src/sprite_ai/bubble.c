@@ -12,15 +12,15 @@
 
 void InitBubbleSpawner(void)
 {
-    register struct PrimarySpriteData *sprite asm("ip");
+    register struct PrimarySpriteData *sprite PIN("ip");
     u16 oldStatus;
-    register u16 status asm("r0");
-    register int zeroByte asm("r2");
+    register u16 status PIN("r0");
+    register int zeroByte PIN("r2");
     int zeroHalf;
     u8 *bounds;
     int one;
     const struct AnimationFrame *oam;
-    register struct PrimarySpriteData *postSprite asm("r1");
+    register struct PrimarySpriteData *postSprite PIN("r1");
 
     sprite = &gCurrentSprite;
     oldStatus = sprite->status;
@@ -46,7 +46,7 @@ void InitBubbleSpawner(void)
     *(volatile u8 *)bounds = one;
     oam = sBubbleSpawnerOam;
     postSprite = sprite;
-    postSprite->pOamData = oam;
+    GP_SET(postSprite->pOamData, oam);
     postSprite->currentAnimationFrame = zeroByte;
     postSprite->animationTimer = zeroHalf;
     postSprite->pose = 16;
@@ -82,7 +82,7 @@ void StartBubblePop(void)
     sprite = &gCurrentSprite;
     temp = 0;
     sprite->pose = 50;
-    sprite->pOamData = sBubblePopOam;
+    GP_SET(sprite->pOamData, sBubblePopOam);
     sprite->currentAnimationFrame = temp;
     sprite->animationTimer = temp;
     temp = (int)sprite;
@@ -96,7 +96,7 @@ void MoveBubble(void)
     const u16 *velocityTable;
     struct PrimarySpriteData *current;
     struct PrimarySpriteData *sprite;
-    register struct PrimarySpriteData *movementSprite asm("r4");
+    register struct PrimarySpriteData *movementSprite PIN("r4");
     u8 *phasePointer;
     u8 *directionPointer;
     int direction;
@@ -104,8 +104,8 @@ void MoveBubble(void)
     u8 *phaseIncrementPointer;
     int phaseValue;
     int zero;
-    register u32 r0Work asm("r0");
-    register u32 collisionWork asm("r6");
+    register u32 r0Work PIN("r0");
+    register u32 collisionWork PIN("r6");
 
     velocityTable = sHorizontalOscillationVelocity;
     current = &gCurrentSprite;
@@ -140,10 +140,10 @@ void MoveBubble(void)
     {
         u16 oldY;
         int yValue;
-        register int zeroSource asm("r2");
+        register int zeroSource PIN("r2");
         register u8 *wallCooldownPointer;
-        register u8 *wallCollisionResult asm("r9");
-        register int wallCollisionValue asm("r1");
+        register u8 *wallCollisionResult PIN("r9");
+        register int wallCollisionValue PIN("r1");
         int maskedCollision;
 
         oldY = movementSprite->yPosition;
@@ -202,7 +202,7 @@ wallCollision:
     {
         u8 *extentPointer;
         int extent;
-        register int topY asm("r5");
+        register int topY PIN("r5");
         int xValue;
         int groundCollisionValue;
         register int groundCollisionMask;
@@ -221,7 +221,7 @@ wallCollision:
         collisionWork = (u32)&gSpriteCollisionTileType;
         groundCollisionValue = *(u8 *)collisionWork;
         groundCollisionMask = 15;
-        asm("" : "+r"(groundCollisionMask));
+        ASM_BARRIER(: "+r"(groundCollisionMask));
         r0Work = groundCollisionMask;
         r0Work &= groundCollisionValue;
         if (r0Work != 0) {
@@ -235,7 +235,7 @@ wallCollision:
         xValue = (u32)xValue >> 16;
         BubbleCollisionCheck(topY, xValue);
         groundCollisionValue = *(u8 *)collisionWork;
-        asm("" : "+r"(groundCollisionMask));
+        ASM_BARRIER(: "+r"(groundCollisionMask));
         r0Work = groundCollisionMask;
         r0Work &= groundCollisionValue;
         if (r0Work != 0) {
@@ -275,13 +275,13 @@ void UpdateBubblePop(void)
 void InitBubble(void)
 {
     struct PrimarySpriteData *sprite;
-    register int zero asm("r4");
-    register u16 oldStatus asm("r0");
-    register u16 status asm("r1");
+    register int zero PIN("r4");
+    register u16 oldStatus PIN("r0");
+    register u16 status PIN("r1");
     int one;
-    register u8 *bounds asm("r2");
+    register u8 *bounds PIN("r2");
     u8 *bytePointer;
-    register int condition asm("r1");
+    register int condition PIN("r1");
 
     sprite = &gCurrentSprite;
     oldStatus = sprite->status;
@@ -289,7 +289,7 @@ void InitBubble(void)
     zero = 0;
     status |= SPRITE_STATUS_IGNORE_SPRITE_COLLISION;
     /* agbcc otherwise removes the required zero OR used by the original register flow. */
-    asm volatile("" : "+r"(zero));
+    ASM_BARRIER_VOLATILE(: "+r"(zero));
     status |= zero;
     sprite->status = status;
     bounds = (u8 *)sprite + 32;
@@ -319,7 +319,7 @@ void InitBubble(void)
         sprite->status &= ~SPRITE_STATUS_FACING_RIGHT;
         StartBubblePop();
     } else {
-        sprite->pOamData = sBubbleIdleOam;
+        GP_SET(sprite->pOamData, sBubbleIdleOam);
         /* This byte-lvalue form lets agbcc store the pinned zero directly from r4. */
         *(u8 *)&sprite->currentAnimationFrame = zero;
         sprite->animationTimer = status;
@@ -355,7 +355,7 @@ void BubbleWaitBeforeMoving(void)
     if (timer != 0) {
         sprite->disableWarioCollisionTimer = 1;
     } else {
-        sprite->pOamData = sBubbleMovingOam;
+        GP_SET(sprite->pOamData, sBubbleMovingOam);
         sprite->currentAnimationFrame = timer;
         sprite->animationTimer = timer;
         sprite->pose = 16;

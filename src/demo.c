@@ -9,13 +9,13 @@
 #include "sram_misc.h"
 #include "wario.h"
 
-struct DemoDmaRegisters {
-    const void* source;
-    void* destination;
+struct AGB_ALIGN DemoDmaRegisters {
+    GBA_PTR(const void*) source;
+    GBA_PTR(void*) destination;
     vu32 control;
 };
 
-struct DemoMusicState {
+struct AGB_ALIGN DemoMusicState {
     u8 state;
     u8 memoryAccessState;
     u16 songId;
@@ -36,20 +36,20 @@ void SetupDemo(void)
 {
     u32 demoIndex;
     u8* passage;
-    register u8* stage asm("r9");
-    register u8* addressLoad asm("r2");
+    register u8* stage PIN("r9");
+    register u8* addressLoad PIN("r2");
     const u8* configurations;
     u32 doubledIndex;
     const struct DemoConfiguration* configuration;
     int stageValue;
     s8* stageId;
-    register const u8* data asm("r4");
+    register const u8* data PIN("r4");
     u32 zero;
     u8* roomCount;
     u32 stageOffset;
     u32 passageOffset;
     const u8* field;
-    register u8* bossData asm("r2");
+    register u8* bossData PIN("r2");
     s32 bossOffset;
     u32* collectionBase;
     u32 collectionOffset;
@@ -140,13 +140,13 @@ void SetupDemo(void)
         u32 pointerOffset;
         u32 control;
         const u16* counts;
-        const u16* const* inputTable;
+        GBA_TYPEOF(const u16* const*, &(sDemoInputStreams)[0]) inputTable;
 
-        dma = (volatile struct DemoDmaRegisters*)0x040000D4;
+        dma = (volatile struct DemoDmaRegisters*)GBA_HW(0x040000D4);
         inputTable = sDemoInputStreams;
         pointerOffset = demoIndex << 2;
-        dma->source = *(const u16* const*)(pointerOffset + (u32)inputTable);
-        dma->destination = gDemoInputs;
+        GP_SET(dma->source, GP(*(GBA_PTR(const u16*) const *)(pointerOffset + (u32)inputTable)));
+        GP_SET(dma->destination, gDemoInputs);
         counts = sDemoInputDmaWordCounts;
         counts = (const u16*)((u32)doubledIndex + (u32)counts);
         control = *counts >> 1;
@@ -154,8 +154,8 @@ void SetupDemo(void)
         dma->control = control;
         dma->control;
 
-        dma->source = *(const u16* const*)((const u8*)sDemoInputLengthStreams + pointerOffset);
-        dma->destination = gDemoInputLengths;
+        GP_SET(dma->source, GP(*(GBA_PTR(const u16*) const *)((const u8*)sDemoInputLengthStreams + pointerOffset)));
+        GP_SET(dma->destination, gDemoInputLengths);
         dma->control = control;
         dma->control;
     } else if (gDemoState == 3) {
@@ -207,7 +207,7 @@ u32 AdvanceDemo(void)
     vu16* ime;
 
     wrapped = 0;
-    ime = (vu16*)0x04000208;
+    ime = (vu16*)GBA_HW(0x04000208);
     zero = 0;
     *ime = wrapped;
     REG_DISPSTAT &= 0xFFEF;
@@ -220,14 +220,14 @@ u32 AdvanceDemo(void)
         volatile struct DemoDmaRegisters* dma;
         u32 control;
 
-        dma = (volatile struct DemoDmaRegisters*)0x040000D4;
-        dma->source = gDemoInputs;
-        dma->destination = (void*)0x02038C00;
+        dma = (volatile struct DemoDmaRegisters*)GBA_HW(0x040000D4);
+        GP_SET(dma->source, gDemoInputs);
+        GP_SET(dma->destination, (void*)GBA_HW(0x02038C00));
         control = 0x80000100;
         dma->control = control;
         dma->control;
-        dma->source = gDemoInputLengths;
-        dma->destination = (void*)0x02038E00;
+        GP_SET(dma->source, gDemoInputLengths);
+        GP_SET(dma->destination, (void*)GBA_HW(0x02038E00));
         dma->control = control;
         dma->control;
         func_8001000();

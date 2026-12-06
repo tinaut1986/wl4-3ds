@@ -3,7 +3,7 @@
 
 #include "types.h"
 
-struct CameraControlArea {
+struct AGB_ALIGN CameraControlArea {
     u8 mode;
     u8 unused01;
     u16 maxX;
@@ -14,7 +14,7 @@ struct CameraControlArea {
 };
 
 extern struct CameraControlArea gCameraControlAreas[2];
-extern const u8* gCurrentRoomCameraControlData;
+extern GBA_PTR(const u8*) gCurrentRoomCameraControlData;
 
 void LoadCurrentRoomCameraControlData(void);
 void UpdateCamera(void);

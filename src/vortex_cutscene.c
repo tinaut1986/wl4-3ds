@@ -38,7 +38,7 @@ extern const u8 sUnk_868A01C[];
 extern const u16 sStageEjectionWarioOam[];
 extern const u16 sUnk_863D9EC[];
 extern const u16 sUnk_863D9F4[];
-extern const u16* const sUnk_863A47C[];
+extern GBA_PTR(const u16*) const sUnk_863A47C[];
 extern const struct AnimationFrame sUnk_863DB7C[];
 extern const struct AnimationFrame sUnk_863DBE4[];
 extern const struct AnimationFrame sUnk_863DCB4[];
@@ -74,7 +74,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sUnk_867D8DC;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000020;
     status = dma[2];
     status = dma[2];
@@ -87,7 +87,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sStageEjectionObjPalette;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000100;
     status = dma[2];
     status = dma[2];
@@ -100,7 +100,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sUnk_867DC9C;
-    dma[1] = 0x06000000;
+    dma[1] = GBA_HW(0x06000000);
     dma[2] = 0x80002000;
     status = dma[2];
     status = dma[2];
@@ -113,7 +113,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sStageEjectionObjTiles;
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80002000;
     status = dma[2];
     status = dma[2];
@@ -126,7 +126,7 @@ void InitializeVortexCutsceneResources(void)
 
     dma = (volatile u32*)REG_ADDR_DMA3;
     dma[0] = (u32)sUnk_8681C9C;
-    dma[1] = 0x0600E000;
+    dma[1] = GBA_HW(0x0600E000);
     dma[2] = 0x80000400;
     dma[2];
 
@@ -184,7 +184,7 @@ void InitializeVortexCutsceneFromPortal(void)
 
 void InitializeVortexCutsceneFromPassage(void)
 {
-    struct VortexSpriteStateCopy {
+    struct AGB_ALIGN VortexSpriteStateCopy {
         u32 words[5];
     };
     u32 control;
@@ -200,9 +200,9 @@ void InitializeVortexCutsceneFromPassage(void)
         volatile u32* dma;
         u32 status;
         u32 mask;
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868A01C;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         status = dma[2];
         status = dma[2];
@@ -212,17 +212,17 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        transfer = (volatile u32*)(0x4000000 + 0xd4);
+        transfer = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         transfer[0] = (u32)sUnk_868981C;
-        transfer[1] = 0x0600D000;
+        transfer[1] = GBA_HW(0x0600D000);
         control = 0x80000400;
     } else {
         volatile u32* dma;
         u32 status;
         u32 mask;
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868901C;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         status = dma[2];
         status = dma[2];
@@ -232,9 +232,9 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868981C;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         status = dma[2];
         status = dma[2];
@@ -244,9 +244,9 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        transfer = (volatile u32*)(0x4000000 + 0xd4);
+        transfer = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         transfer[0] = (u32)(&sStageEjectionPassageExtraPalettes[(gCurrentPassage - 1) << 5]);
-        transfer[1] = 0x050003C0;
+        transfer[1] = GBA_HW(0x050003C0);
         control = 0x80000010;
     }
     {
@@ -255,7 +255,7 @@ void InitializeVortexCutsceneFromPassage(void)
         u32 mask;
         transfer[2] = control;
         status = transfer[2];
-        waitDma = (volatile u32*)(0x4000000 + 0xd4);
+        waitDma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         status = waitDma[2];
         mask = 0x80000000;
         if (((s32)status) < 0) {
@@ -270,9 +270,9 @@ void InitializeVortexCutsceneFromPassage(void)
         volatile u32* dma;
         u32 status;
         u32 mask;
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)(&sStageEjectionPassagePalettes[gCurrentPassage << 5]);
-        dma[1] = 0x050003A0;
+        dma[1] = GBA_HW(0x050003A0);
         dma[2] = 0x80000010;
         status = dma[2];
         status = dma[2];
@@ -282,9 +282,9 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868669C;
-        dma[1] = 0x05000080;
+        dma[1] = GBA_HW(0x05000080);
         dma[2] = 0x800000C0;
         status = dma[2];
         status = dma[2];
@@ -294,20 +294,20 @@ void InitializeVortexCutsceneFromPassage(void)
                 status = dma[2] & mask;
             } while (status != 0);
         }
-        dma = (volatile u32*)(0x4000000 + 0xd4);
+        dma = (volatile u32*)(GBA_HW(0x4000000) + 0xd4);
         dma[0] = (u32)sUnk_868681C;
-        dma[1] = 0x06008000;
+        dma[1] = GBA_HW(0x06008000);
         dma[2] = 0x80001400;
         dma[2];
     }
-    *((vu16*)(0x4000000 + 0x8)) = 0x1808;
-    *((vu16*)(0x4000000 + 0xa)) = 0x1A09;
+    *((vu16*)(GBA_HW(0x4000000) + 0x8)) = 0x1808;
+    *((vu16*)(GBA_HW(0x4000000) + 0xa)) = 0x1A09;
     {
-        register u16 firstZero asm("r1");
+        register u16 firstZero PIN("r1");
         u16 spriteZero;
         firstZero = 0;
         /* Keep the first zero live in r1 until the sprite-state zero is introduced in r2. */
-        asm("" : : "r"(firstZero));
+        ASM_BARRIER(: : "r"(firstZero));
         gUnk_3003D6C = firstZero;
         gUnk_3003D70 = firstZero;
         gUnk_3003D6E = firstZero;
@@ -531,7 +531,7 @@ void UpdateVortexCutscenePaletteCycle(void)
         }
         dma = (vu32*)REG_ADDR_DMA3;
         dma[0] = (u32)(sUnk_867D8DC + (gUnk_3003D6A << 6));
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000020;
         dma[2];
     }
@@ -546,7 +546,7 @@ void ApplyVortexCutsceneAffineRegisters(void)
     u16* ySource;
     s32 upperMask;
     do {
-        destination = (volatile u16*)0x04000020;
+        destination = (volatile u16*)GBA_HW(0x04000020);
         /* agbcc otherwise reuses the later mask pseudo-register for the first halfword copy.
          * This zero-byte boundary only splits that lifetime and emits no instruction. */
         AGBCC_SPLIT_REGISTER_LIFETIME(upperMask);
@@ -584,8 +584,8 @@ void RenderVortexCutsceneOam(void)
        This routine only ever selects one of the first few affine matrices, so
        it writes the 3-bit index the hardware reads for that, leaving the two
        flip bits alone. */
-    typedef union {
-        struct {
+    typedef union AGB_ALIGN {
+        struct AGB_ALIGN {
             u32 y : 8;
             u32 affineMode : 2;
             u32 objMode : 2;
@@ -607,7 +607,7 @@ void RenderVortexCutsceneOam(void)
             u16 sign : 1;
         } split;
 
-        struct {
+        struct AGB_ALIGN {
             u16 attr0;
             u16 attr1;
             u16 attr2;
@@ -718,7 +718,7 @@ void RenderVortexCutsceneOam(void)
 
     if ((gSubGameMode == 18) && (gStageEntrySequenceStep > 1)) {
         if ((gStageEntrySequenceStep == 3) && (gStageResultsAnimationFinished == 0)) {
-            src = sUnk_863A47C[gStageResultsTreasure.state];
+            src = GP(sUnk_863A47C[gStageResultsTreasure.state]);
             nextSlot += *(src++);
             pbPtr = &affine[1];
             pcPtr = &affine[2];
@@ -768,7 +768,7 @@ void RenderVortexCutsceneOam(void)
                 }
             }
 
-            src = sUnk_863DB7C[gStageResultsTreasureIcons[0].y].oam;
+            src = GP(sUnk_863DB7C[gStageResultsTreasureIcons[0].y].oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);
@@ -787,7 +787,7 @@ void RenderVortexCutsceneOam(void)
 
         for (i = 0; i <= 3; i++) {
             if (gStageResultsTreasureIcons[i].state != 0) {
-                src = sUnk_863A47C[i];
+                src = GP(sUnk_863A47C[i]);
                 nextSlot += *(src++);
                 for (; currentSlot < nextSlot; currentSlot++) {
                     attr = *(src++);
@@ -815,7 +815,7 @@ void RenderVortexCutsceneOam(void)
                 }
             }
 
-            src = sUnk_863DBE4[gStageResultsTreasureIcons[4].y].oam;
+            src = GP(sUnk_863DBE4[gStageResultsTreasureIcons[4].y].oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);
@@ -834,11 +834,11 @@ void RenderVortexCutsceneOam(void)
 
         if ((gStageEntrySequenceStep > 4) && (gStageResultsScoreRank != 0)) {
             if (gStageResultsScoreRank == 1) {
-                src = sUnk_863DCCC->oam;
+                src = GP(sUnk_863DCCC->oam);
             } else if (gStageResultsScoreRank == 2) {
-                src = sUnk_863DCDC->oam;
+                src = GP(sUnk_863DCDC->oam);
             } else {
-                src = sUnk_863DCEC->oam;
+                src = GP(sUnk_863DCEC->oam);
             }
             nextSlot += *(src++);
             if (nextSlot > 128) {
@@ -870,7 +870,7 @@ void RenderVortexCutsceneOam(void)
                 }
             }
 
-            src = sUnk_863DCB4[gStageResultsNewHighScoreIcon.y].oam;
+            src = GP(sUnk_863DCB4[gStageResultsNewHighScoreIcon.y].oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);

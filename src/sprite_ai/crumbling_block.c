@@ -11,7 +11,7 @@ void SetCrumblingBlockCollision(void)
     u16 lowerY;
     u16 leftX;
     s8 *blockAction;
-    register s8 action asm("r9");
+    register s8 action PIN("r9");
 
     yPosition = gCurrentSprite.yPosition;
     xPosition = gCurrentSprite.xPosition;
@@ -56,7 +56,7 @@ void ClearCrumblingBlockCollision(void)
     u16 lowerY;
     u16 leftX;
     s8 *blockAction;
-    register s8 action asm("r9");
+    register s8 action PIN("r9");
 
     yPosition = gCurrentSprite.yPosition;
     xPosition = gCurrentSprite.xPosition;
@@ -105,7 +105,7 @@ void InitCrumblingBlock(void)
     gCurrentSprite.hitboxExtentDown = 28;
     gCurrentSprite.hitboxExtentLeft = 32;
     gCurrentSprite.hitboxExtentRight = 28;
-    gCurrentSprite.pOamData = sCrumblingBlockIdleOam;
+    GP_SET(gCurrentSprite.pOamData, sCrumblingBlockIdleOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = SPOSE_IDLE;
@@ -115,7 +115,7 @@ void InitCrumblingBlock(void)
 
 void StartCrumblingBlockCollapse(void)
 {
-    gCurrentSprite.pOamData = sCrumblingBlockCrackingOam;
+    GP_SET(gCurrentSprite.pOamData, sCrumblingBlockCrackingOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 50;
@@ -129,7 +129,7 @@ void CrumblingBlockCollapse(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timerPointer;
-    register s32 nextTimer asm("r2");
+    register s32 nextTimer PIN("r2");
     u8 timer;
 
     sprite = &gCurrentSprite;
@@ -141,29 +141,29 @@ void CrumblingBlockCollapse(void)
         address += (u32)sprite;
         timerPointer = (u8 *)address;
         {
-            register int oldTimer asm("r0");
+            register int oldTimer PIN("r0");
             oldTimer = *(u8 *)address;
             nextTimer = oldTimer - 1;
             *timerPointer = nextTimer;
         }
     }
     {
-        register u32 shiftedTimer asm("r0");
+        register u32 shiftedTimer PIN("r0");
 
         shiftedTimer = nextTimer << 24;
-        asm("" : "+r"(shiftedTimer));
+        ASM_BARRIER(: "+r"(shiftedTimer));
         timer = shiftedTimer >> 24;
     }
     if (timer != 0) {
         u16 comparison;
 
         comparison = timer;
-        asm("" : "+r"(comparison));
+        ASM_BARRIER(: "+r"(comparison));
         if (comparison == 38) {
             ClearCrumblingBlockCollision();
         }
     } else {
-        sprite->pOamData = sCrumblingBlockCollapsedOam;
+        GP_SET(sprite->pOamData, sCrumblingBlockCollapsedOam);
         sprite->currentAnimationFrame = timer;
         sprite->animationTimer = timer;
         sprite->pose = SPOSE_12;
@@ -186,7 +186,7 @@ void CrumblingBlockRespawnDelay(void)
     timer = &sprite->work0;
     value = --*timer;
     if (value == 0) {
-        sprite->pOamData = sCrumblingBlockReformingOam;
+        GP_SET(sprite->pOamData, sCrumblingBlockReformingOam);
         sprite->currentAnimationFrame = 0;
         sprite->animationTimer = 0;
         sprite->pose = SPOSE_14;
@@ -201,36 +201,36 @@ void CrumblingBlockReform(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timerPointer;
-    register s32 nextTimer asm("r2");
+    register s32 nextTimer PIN("r2");
     u8 timer;
 
     sprite = &gCurrentSprite;
     sprite->disableWarioCollisionTimer = 1;
     timerPointer = &sprite->work0;
     {
-        register int oldTimer asm("r0");
+        register int oldTimer PIN("r0");
 
         oldTimer = *timerPointer;
         nextTimer = oldTimer - 1;
         *timerPointer = nextTimer;
     }
     {
-        register u32 shiftedTimer asm("r0");
+        register u32 shiftedTimer PIN("r0");
 
         shiftedTimer = nextTimer << 24;
-        asm("" : "+r"(shiftedTimer));
+        ASM_BARRIER(: "+r"(shiftedTimer));
         timer = shiftedTimer >> 24;
     }
     if (timer != 0) {
         u16 comparison;
 
         comparison = timer;
-        asm("" : "+r"(comparison));
+        ASM_BARRIER(: "+r"(comparison));
         if (comparison == 21) {
             SetCrumblingBlockCollision();
         }
     } else {
-        sprite->pOamData = sCrumblingBlockIdleOam;
+        GP_SET(sprite->pOamData, sCrumblingBlockIdleOam);
         sprite->currentAnimationFrame = timer;
         sprite->animationTimer = timer;
         sprite->pose = SPOSE_IDLE;

@@ -7,7 +7,7 @@
 #define BLOCK_TILE_SIZE 64
 #define BLOCK_TILE_MASK 63
 
-struct BlockCollisionContext {
+struct AGB_ALIGN BlockCollisionContext {
     s32 tileType;
     s32 localX;
     s32 localY;
@@ -18,8 +18,14 @@ struct BlockCollisionContext {
 
 typedef s32 (*BlockCollisionHandler)(struct BlockCollisionContext* context);
 
-extern const BlockCollisionHandler sBlockCollisionHandlers[];
+extern GBA_FUNC_PTR(BlockCollisionHandler) const sBlockCollisionHandlers[];
+#ifdef PORTABLE
+s32 ProcessTileInteractionAtPosition(u32 y, u32 x, u32 tile);
+#define ProcessTileInteractionAtPosition(y, x, tileType) \
+    ProcessTileInteractionAtPosition((u16)(y), (u16)(x), (u16)(tileType))
+#else
 extern s32 ProcessTileInteractionAtPosition(u16 y, u16 x, u16 tileType);
+#endif
 
 s32 GetSwitchBlockCollision(struct BlockCollisionContext* context);
 
@@ -45,10 +51,10 @@ void UpdateRoomStartDebugInfo(void)
     warioXTile = gWarioData.xPosition >> 6;
     warioYTile = gWarioData.yPosition >> 6;
     tileTypeIndex = warioYTile * gBackgroundInfo.bg1Width + warioXTile;
-    attribute = gBackgroundInfo.pBg1Data[tileTypeIndex];
-    attribute = gBackgroundTileTables.attributes[attribute];
+    attribute = GP(gBackgroundInfo.pBg1Data)[tileTypeIndex];
+    attribute = GP(gBackgroundTileTables.attributes)[attribute];
     gGameScreenDebugInfo.tileAttribute = attribute;
-    roomStart = sRoomStartDataTables[gStageRoomTableIndex];
+    roomStart = GP(sRoomStartDataTables[gStageRoomTableIndex]);
     entryIndex = 0;
 
     while (roomStart->type != 0) {
@@ -95,10 +101,10 @@ s32 GetWarioBlockCollisionAtPosition(u32 yPosition, u32 xPosition)
     context.localX = x >> 6;
     tileTypeIndex = context.localY * gBackgroundInfo.bg1Width + context.localX;
     tables = &gBackgroundTileTables;
-    tileType = gBackgroundInfo.pBg1Data[tileTypeIndex];
-    layerCollision[1] = tables->bottom[tileType];
-    tileType = gBackgroundInfo.pBg2Data[tileTypeIndex];
-    layerCollision[2] = tables->bottom[tileType];
+    tileType = GP(gBackgroundInfo.pBg1Data)[tileTypeIndex];
+    layerCollision[1] = GP(tables->bottom)[tileType];
+    tileType = GP(gBackgroundInfo.pBg2Data)[tileTypeIndex];
+    layerCollision[2] = GP(tables->bottom)[tileType];
     context.tileType = layerCollision[1];
     context.localY = y & BLOCK_TILE_MASK;
     context.localX = x & BLOCK_TILE_MASK;
@@ -106,7 +112,7 @@ s32 GetWarioBlockCollisionAtPosition(u32 yPosition, u32 xPosition)
     result = 0;
 
     if (context.tileType <= 12) {
-        result = sBlockCollisionHandlers[context.tileType](&context);
+        result = GF(sBlockCollisionHandlers[context.tileType])(&context);
     } else if ((u32)(context.tileType - 20) <= 43) {
         result = GetSwitchBlockCollision(&context);
     } else {
@@ -116,7 +122,7 @@ s32 GetWarioBlockCollisionAtPosition(u32 yPosition, u32 xPosition)
     if (context.tileType == 0) {
         context.tileType = layerCollision[2];
         if (context.tileType == 12 && gCurrentRoomHeader.bg2Param == 16) {
-            result = sBlockCollisionHandlers[12](&context);
+            result = GF(sBlockCollisionHandlers[12])(&context);
         } else if ((u32)(context.tileType - 38) <= 7 && gCurrentRoomHeader.bg2Param == 16) {
             result = GetSwitchBlockCollision(&context);
         }
@@ -146,7 +152,7 @@ s32 GetSpriteBlockCollisionAtPosition(u16 y, u16 x)
         backgroundInfo = (u8*)&gBackgroundInfo;
         layerInfo = backgroundInfo + layer * 8;
         layerCollision[layer] = context.localY * *(u16*)(layerInfo + 4) + context.localX;
-        layerCollision[layer] = (*(u16**)layerInfo)[layerCollision[layer]];
+        layerCollision[layer] = (GP(*(GBA_PTR(u16*) *)layerInfo))[layerCollision[layer]];
         if (*(u8*)&gSpriteTileInteractionMode != 0 && layer == 1) {
             if (ProcessTileInteractionAtPosition(context.localY, context.localX, layerCollision[1]) != 0) {
                 if (*(u8*)&gSpriteTileInteractionMode == 3) {
@@ -157,7 +163,7 @@ s32 GetSpriteBlockCollisionAtPosition(u16 y, u16 x)
             }
             gSpriteTileInteractionMode = 0;
         }
-        layerCollision[layer] = gBackgroundTileTables.bottom[layerCollision[layer]];
+        layerCollision[layer] = GP(gBackgroundTileTables.bottom)[layerCollision[layer]];
     }
 
     context.tileType = layerCollision[1];
@@ -167,7 +173,7 @@ s32 GetSpriteBlockCollisionAtPosition(u16 y, u16 x)
     layer = 0;
 
     if (context.tileType <= 12) {
-        layer = sBlockCollisionHandlers[context.tileType](&context);
+        layer = GF(sBlockCollisionHandlers[context.tileType])(&context);
     } else if ((u32)(context.tileType - 20) <= 43) {
         layer = GetSwitchBlockCollision(&context);
     } else {
@@ -177,7 +183,7 @@ s32 GetSpriteBlockCollisionAtPosition(u16 y, u16 x)
     if (context.tileType == 0) {
         context.tileType = layerCollision[2];
         if (context.tileType == 12 && gCurrentRoomHeader.bg2Param == 16) {
-            layer = sBlockCollisionHandlers[12](&context);
+            layer = GF(sBlockCollisionHandlers[12])(&context);
         } else if ((u32)(context.tileType - 38) <= 7 && gCurrentRoomHeader.bg2Param == 16) {
             layer = GetSwitchBlockCollision(&context);
         }

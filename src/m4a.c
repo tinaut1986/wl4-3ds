@@ -3,9 +3,15 @@
 #include "gba/defines.h"
 #include "gba/m4a.h"
 
+#ifndef PORTABLE
 char SoundMainRAM_Buffer[0x400] __attribute__((section(".bss.code"), aligned(4))) = {};
 
 struct SoundInfo gSoundInfo __attribute__((section("common_data"))) = {};
+#else
+extern char SoundMainRAM_Buffer[0x400];
+extern struct SoundInfo gSoundInfo;
+#endif
+#ifndef PORTABLE
 MPlayFunc gMPlayJumpTable[36] __attribute__((section("common_data"))) = {};
 struct CgbChannel gCgbChans[4] __attribute__((section("common_data"))) = {};
 struct MusicPlayerInfo gMPlayInfo_0 __attribute__((section("common_data"))) = {};
@@ -17,6 +23,18 @@ struct MusicPlayerInfo gMPlayInfo_5 __attribute__((section("common_data"))) = {}
 struct MusicPlayerInfo gMPlayInfo_6 __attribute__((section("common_data"))) = {};
 u8 gMPlayMemAccArea[0x10] __attribute__((section("common_data"))) = {};
 struct MusicPlayerInfo gMPlayInfo_7 __attribute__((section("common_data"))) = {};
+#else
+extern struct CgbChannel gCgbChans[4];
+extern struct MusicPlayerInfo gMPlayInfo_0;
+extern struct MusicPlayerInfo gMPlayInfo_1;
+extern struct MusicPlayerInfo gMPlayInfo_2;
+extern struct MusicPlayerInfo gMPlayInfo_3;
+extern struct MusicPlayerInfo gMPlayInfo_4;
+extern struct MusicPlayerInfo gMPlayInfo_5;
+extern struct MusicPlayerInfo gMPlayInfo_6;
+extern u8 gMPlayMemAccArea[0x10];
+extern struct MusicPlayerInfo gMPlayInfo_7;
+#endif
 
 
 u32 MidiKeyToFreq(struct WaveData *wav, u8 key, u8 fineAdjust) {
@@ -71,11 +89,11 @@ void m4aSoundInit(void) {
                | (8 << SOUND_MODE_MAXCHN_SHIFT));
     for (i = 0; i < NUM_MUSIC_PLAYERS; ++i)
     {
-        struct MusicPlayerInfo *mplayInfo = gMPlayTable[i].info;
+        struct MusicPlayerInfo *mplayInfo = GP(gMPlayTable[i].info);
 
-        MPlayOpen(mplayInfo, gMPlayTable[i].track, gMPlayTable[i].unk_8);
+        MPlayOpen(mplayInfo, GP(gMPlayTable[i].track), gMPlayTable[i].unk_8);
         mplayInfo->unk_B = gMPlayTable[i].unk_A;
-        mplayInfo->memAccArea = gMPlayMemAccArea;
+        GP_SET(mplayInfo->memAccArea, gMPlayMemAccArea);
     }
 }
 
@@ -90,7 +108,7 @@ void m4aSongNumStart(u16 n)
     const struct Song *song = &songTable[n];
     const struct MusicPlayer *mplay = &mplayTable[song->ms];
 
-    MPlayStart(mplay->info, song->header);
+    MPlayStart(GP(mplay->info), GP(song->header));
 }
 
 void m4aSongNumStartOrChange(u16 n)
@@ -100,16 +118,16 @@ void m4aSongNumStartOrChange(u16 n)
     const struct Song *song = &songTable[n];
     const struct MusicPlayer *mplay = &mplayTable[song->ms];
 
-    if (mplay->info->songHeader != song->header)
+    if (GP(GP(mplay->info)->songHeader) != GP(song->header))
     {
-        MPlayStart(mplay->info, song->header);
+        MPlayStart(GP(mplay->info), GP(song->header));
     }
     else
     {
-        if ((mplay->info->status & MUSICPLAYER_STATUS_TRACK) == 0
-         || (mplay->info->status & MUSICPLAYER_STATUS_PAUSE))
+        if ((GP(mplay->info)->status & MUSICPLAYER_STATUS_TRACK) == 0
+         || (GP(mplay->info)->status & MUSICPLAYER_STATUS_PAUSE))
         {
-            MPlayStart(mplay->info, song->header);
+            MPlayStart(GP(mplay->info), GP(song->header));
         }
     }
 }
@@ -121,12 +139,12 @@ void m4aSongNumStartOrContinue(u16 n)
     const struct Song *song = &songTable[n];
     const struct MusicPlayer *mplay = &mplayTable[song->ms];
 
-    if (mplay->info->songHeader != song->header)
-        MPlayStart(mplay->info, song->header);
-    else if ((mplay->info->status & MUSICPLAYER_STATUS_TRACK) == 0)
-        MPlayStart(mplay->info, song->header);
-    else if (mplay->info->status & MUSICPLAYER_STATUS_PAUSE)
-        MPlayContinue(mplay->info);
+    if (GP(GP(mplay->info)->songHeader) != GP(song->header))
+        MPlayStart(GP(mplay->info), GP(song->header));
+    else if ((GP(mplay->info)->status & MUSICPLAYER_STATUS_TRACK) == 0)
+        MPlayStart(GP(mplay->info), GP(song->header));
+    else if (GP(mplay->info)->status & MUSICPLAYER_STATUS_PAUSE)
+        MPlayContinue(GP(mplay->info));
 }
 
 void m4aSongNumStop(u16 n)
@@ -136,8 +154,8 @@ void m4aSongNumStop(u16 n)
     const struct Song *song = &songTable[n];
     const struct MusicPlayer *mplay = &mplayTable[song->ms];
 
-    if (mplay->info->songHeader == song->header)
-        MPlayStop(mplay->info);
+    if (GP(GP(mplay->info)->songHeader) == GP(song->header))
+        MPlayStop(GP(mplay->info));
 }
 
 void m4aSongNumContinue(u16 n)
@@ -147,15 +165,15 @@ void m4aSongNumContinue(u16 n)
     const struct Song *song = &songTable[n];
     const struct MusicPlayer *mplay = &mplayTable[song->ms];
 
-    if (mplay->info->songHeader == song->header)
-        MPlayContinue(mplay->info);
+    if (GP(GP(mplay->info)->songHeader) == GP(song->header))
+        MPlayContinue(GP(mplay->info));
 }
 
 void m4aMPlayAllStop(void) {
     s32 i;
 
     for (i = 0; i < NUM_MUSIC_PLAYERS; ++i)
-        MPlayStop(gMPlayTable[i].info);
+        MPlayStop(GP(gMPlayTable[i].info));
 }
 
 void m4aMPlayContinue(struct MusicPlayerInfo *mplayInfo)
@@ -167,7 +185,7 @@ void m4aMPlayAllContinue(void) {
     s32 i;
 
     for (i = 0; i < NUM_MUSIC_PLAYERS; ++i)
-        MPlayContinue(gMPlayTable[i].info);
+        MPlayContinue(GP(gMPlayTable[i].info));
 }
 
 void m4aMPlayFadeOut(struct MusicPlayerInfo *mplayInfo, u16 speed)
@@ -203,7 +221,7 @@ void m4aMPlayFadeIn(struct MusicPlayerInfo *mplayInfo, u16 speed)
 void m4aMPlayImmInit(struct MusicPlayerInfo *mplayInfo)
 {
     s32 trackCount = mplayInfo->trackCount;
-    struct MusicPlayerTrack *track = mplayInfo->tracks;
+    struct MusicPlayerTrack *track = GP(mplayInfo->tracks);
 
     while (trackCount > 0)
     {
@@ -244,24 +262,24 @@ void MPlayExtender(struct CgbChannel *cgbChans)
     REG_NR44 = 0x80;
     REG_NR30 = 0;
     REG_SOUNDCNT_L = 0xFF77;
-    soundInfo = SOUND_INFO_PTR;
+    soundInfo = GP(SOUND_INFO_PTR);
     ident = soundInfo->ident;
     if (ident != ID_NUMBER)
         return;
     ++soundInfo->ident;
-    gMPlayJumpTable[8] = ply_memacc;
-    gMPlayJumpTable[17] = ply_lfos;
-    gMPlayJumpTable[19] = ply_mod;
-    gMPlayJumpTable[28] = ply_xcmd;
-    gMPlayJumpTable[29] = ply_endtie;
-    gMPlayJumpTable[30] = SampleFreqSet;
-    gMPlayJumpTable[31] = TrackStop;
-    gMPlayJumpTable[32] = FadeOutBody;
-    gMPlayJumpTable[33] = TrkVolPitSet;
-    soundInfo->cgbChans = cgbChans;
-    soundInfo->CgbSound = CgbSound;
-    soundInfo->CgbOscOff = CgbOscOff;
-    soundInfo->MidiKeyToCgbFreq = MidiKeyToCgbFreq;
+    GF_SET(gMPlayJumpTable[8], ply_memacc);
+    GF_SET(gMPlayJumpTable[17], ply_lfos);
+    GF_SET(gMPlayJumpTable[19], ply_mod);
+    GF_SET(gMPlayJumpTable[28], ply_xcmd);
+    GF_SET(gMPlayJumpTable[29], ply_endtie);
+    GF_SET(gMPlayJumpTable[30], SampleFreqSet);
+    GF_SET(gMPlayJumpTable[31], TrackStop);
+    GF_SET(gMPlayJumpTable[32], FadeOutBody);
+    GF_SET(gMPlayJumpTable[33], TrkVolPitSet);
+    GP_SET(soundInfo->cgbChans, cgbChans);
+    GF_SET(soundInfo->CgbSound, CgbSound);
+    GF_SET(soundInfo->CgbOscOff, CgbOscOff);
+    GF_SET(soundInfo->MidiKeyToCgbFreq, MidiKeyToCgbFreq);
     soundInfo->maxLines = MAX_LINES;
     CpuFill32(0, cgbChans, sizeof(struct CgbChannel) * 4);
     cgbChans[0].ty = 1;
@@ -276,18 +294,18 @@ void MPlayExtender(struct CgbChannel *cgbChans)
 }
 
 void MusicPlayerJumpTableCopy(void) {
-    asm("swi 0x2A");
+    SYSCALL(SYSCALL_GetJumpList);
 }
 
 void ClearChain(void *x)
 {
-    void (*func)(void *) = *(&gMPlayJumpTable[34]);
+    void (*func)(void *) = GF(*(&gMPlayJumpTable[34]));
     func(x);
 }
 
 void Clear64byte(void *x)
 {
-    void (*func)(void *) = *(&gMPlayJumpTable[35]);
+    void (*func)(void *) = GF(*(&gMPlayJumpTable[35]));
     func(x);
 }
 
@@ -313,15 +331,15 @@ void SoundInit(struct SoundInfo *soundInfo)
     REG_DMA1DAD = (s32)&REG_FIFO_A;
     REG_DMA2SAD = (s32)soundInfo->pcmBuffer + PCM_DMA_BUF_SIZE;
     REG_DMA2DAD = (s32)&REG_FIFO_B;
-    SOUND_INFO_PTR = soundInfo;
+    GP_SET(SOUND_INFO_PTR, soundInfo);
     CpuFill32(0, soundInfo, sizeof(struct SoundInfo));
     soundInfo->maxChans = 8;
     soundInfo->masterVolume = 15;
-    soundInfo->plynote = ply_note;
-    soundInfo->CgbSound = nullsub_141;
-    soundInfo->CgbOscOff = (void (*)(u8))nullsub_141;
-    soundInfo->MidiKeyToCgbFreq = (u32 (*)(u8, u8, u8))nullsub_141;
-    soundInfo->ExtVolPit = nullsub_141;
+    GF_SET(soundInfo->plynote, ply_note);
+    GF_SET(soundInfo->CgbSound, nullsub_141);
+    GF_SET(soundInfo->CgbOscOff, (void (*)(u8))nullsub_141);
+    GF_SET(soundInfo->MidiKeyToCgbFreq, (u32 (*)(u8, u8, u8))nullsub_141);
+    GF_SET(soundInfo->ExtVolPit, nullsub_141);
     MPlayJumpTableCopy(gMPlayJumpTable);
     soundInfo->MPlayJumpTable = (u32)gMPlayJumpTable;
     SampleFreqSet(SOUND_MODE_FREQ_13379); // ???
@@ -330,7 +348,7 @@ void SoundInit(struct SoundInfo *soundInfo)
 
 void SampleFreqSet(u32 freq)
 {
-    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    struct SoundInfo *soundInfo = GP(SOUND_INFO_PTR);
 
     freq = (freq & 0xF0000) >> 16;
     soundInfo->freq = freq;
@@ -354,7 +372,7 @@ void SampleFreqSet(u32 freq)
 
 void m4aSoundMode(u32 mode)
 {
-    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    struct SoundInfo *soundInfo = GP(SOUND_INFO_PTR);
     u32 temp;
 
     if (soundInfo->ident != ID_NUMBER)
@@ -397,7 +415,7 @@ void m4aSoundMode(u32 mode)
 }
 
 void SoundClear(void) {
-    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    struct SoundInfo *soundInfo = GP(SOUND_INFO_PTR);
     s32 i;
     void *chan;
 
@@ -412,13 +430,13 @@ void SoundClear(void) {
         --i;
         chan = (void *)((s32)chan + sizeof(struct SoundChannel));
     }
-    chan = soundInfo->cgbChans;
+    chan = GP(soundInfo->cgbChans);
     if (chan)
     {
         i = 1;
         while (i <= 4)
         {
-            soundInfo->CgbOscOff(i);
+            GF(soundInfo->CgbOscOff)(i);
             ((struct CgbChannel *)chan)->sf = 0;
             ++i;
             chan = (void *)((s32)chan + sizeof(struct CgbChannel));
@@ -428,7 +446,7 @@ void SoundClear(void) {
 }
 
 void m4aSoundVSyncOff(void) {
-    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    struct SoundInfo *soundInfo = GP(SOUND_INFO_PTR);
 
     if (soundInfo->ident >= ID_NUMBER && soundInfo->ident <= ID_NUMBER + 1)
     {
@@ -444,7 +462,7 @@ void m4aSoundVSyncOff(void) {
 }
 
 void m4aSoundVSyncOn(void) {
-    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    struct SoundInfo *soundInfo = GP(SOUND_INFO_PTR);
     u32 ident = soundInfo->ident;
 
     if (ident == ID_NUMBER)
@@ -463,12 +481,12 @@ void MPlayOpen(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track
         return;
     if (trackCount > MAX_MUSICPLAYER_TRACKS)
         trackCount = MAX_MUSICPLAYER_TRACKS;
-    soundInfo = SOUND_INFO_PTR;
+    soundInfo = GP(SOUND_INFO_PTR);
     if (soundInfo->ident != ID_NUMBER)
         return;
     ++soundInfo->ident;
     Clear64byte(mplayInfo);
-    mplayInfo->tracks = tracks;
+    GP_SET(mplayInfo->tracks, tracks);
     mplayInfo->trackCount = trackCount;
     mplayInfo->status = MUSICPLAYER_STATUS_PAUSE;
     while (trackCount != 0)
@@ -484,7 +502,11 @@ void MPlayOpen(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track
         soundInfo->func = 0;
     }
     soundInfo->intp = (u32)mplayInfo;
+#ifdef PORTABLE
+    soundInfo->func = PortNativeFunctionToGba((void (*)(void))MPlayMain);
+#else
     soundInfo->func = (u32)MPlayMain;
+#endif
     soundInfo->ident = ID_NUMBER;
     mplayInfo->ident = ID_NUMBER;
 }
@@ -499,15 +521,15 @@ void MPlayStart(struct MusicPlayerInfo *mplayInfo, struct SongHeader *songHeader
         return;
     unk_B = mplayInfo->unk_B;
     if (!unk_B
-        || ((!mplayInfo->songHeader || !(mplayInfo->tracks[0].flags & MPT_FLG_START))
+        || ((!GP(mplayInfo->songHeader) || !(GP(mplayInfo->tracks)[0].flags & MPT_FLG_START))
             && ((mplayInfo->status & MUSICPLAYER_STATUS_TRACK) == 0
                 || (mplayInfo->status & MUSICPLAYER_STATUS_PAUSE)))
         || (mplayInfo->priority <= songHeader->priority))
     {
         ++mplayInfo->ident;
         mplayInfo->status = 0;
-        mplayInfo->songHeader = songHeader;
-        mplayInfo->tone = songHeader->tone;
+        GP_SET(mplayInfo->songHeader, songHeader);
+        GP_SET(mplayInfo->tone, GP(songHeader->tone));
         mplayInfo->priority = songHeader->priority;
         mplayInfo->clock = 0;
         mplayInfo->tempoD = 150;
@@ -516,13 +538,13 @@ void MPlayStart(struct MusicPlayerInfo *mplayInfo, struct SongHeader *songHeader
         mplayInfo->tempoC = 0;
         mplayInfo->fadeOI = 0;
         i = 0;
-        track = mplayInfo->tracks;
+        track = GP(mplayInfo->tracks);
         while (i < songHeader->trackCount && i < mplayInfo->trackCount)
         {
             TrackStop(mplayInfo, track);
             track->flags = MPT_FLG_EXIST | MPT_FLG_START;
-            track->chan = 0;
-            track->cmdPtr = songHeader->part[i];
+            GP_SET(track->chan, 0);
+            GP_SET(track->cmdPtr, GP(songHeader->part[i]));
             ++i;
             ++track;
         }
@@ -551,7 +573,7 @@ void MPlayStop(struct MusicPlayerInfo *mplayInfo)
     mplayInfo->status |= MUSICPLAYER_STATUS_PAUSE;
 
     i = mplayInfo->trackCount;
-    track = mplayInfo->tracks;
+    track = GP(mplayInfo->tracks);
 
     while (i > 0)
     {
@@ -585,7 +607,7 @@ void FadeOutBody(struct MusicPlayerInfo *mplayInfo)
         if ((s16)(mplayInfo->fadeOV -= (4 << FADE_VOL_SHIFT)) <= 0)
         {
             i = mplayInfo->trackCount;
-            track = mplayInfo->tracks;
+            track = GP(mplayInfo->tracks);
             while (i > 0)
             {
                 u32 val;
@@ -607,7 +629,7 @@ void FadeOutBody(struct MusicPlayerInfo *mplayInfo)
         }
     }
     i = mplayInfo->trackCount;
-    track = mplayInfo->tracks;
+    track = GP(mplayInfo->tracks);
     while (i > 0)
     {
         if (track->flags & MPT_FLG_EXIST)
@@ -767,7 +789,7 @@ void CgbSound(void) {
     struct CgbChannel *channels;
     s32 evAdd;
     s32 prevC15;
-    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    struct SoundInfo *soundInfo = GP(SOUND_INFO_PTR);
     vu8 *nrx0ptr;
     vu8 *nrx1ptr;
     vu8 *nrx2ptr;
@@ -780,7 +802,7 @@ void CgbSound(void) {
         --soundInfo->c15;
     else
         soundInfo->c15 = 14;
-    for (ch = 1, channels = soundInfo->cgbChans; ch <= 4; ++ch, ++channels)
+    for (ch = 1, channels = GP(soundInfo->cgbChans); ch <= 4; ++ch, ++channels)
     {
         if (!(channels->sf & 0xc7))
             continue;
@@ -830,17 +852,17 @@ void CgbSound(void) {
                     *nrx0ptr = channels->sw;
                     // fallthrough
                 case 2:
-                    *nrx1ptr = ((u32)channels->wp << 6) + channels->le;
+                    *nrx1ptr = ((u32)GP(channels->wp) << 6) + channels->le;
                     goto loc_82E0E30;
                 case 3:
-                    if ((u32)channels->wp != channels->cp)
+                    if ((u32)GP(channels->wp) != channels->cp)
                     {
                         *nrx0ptr = 0x40;
-                        REG_WAVE_RAM0 = channels->wp[0];
-                        REG_WAVE_RAM1 = channels->wp[1];
-                        REG_WAVE_RAM2 = channels->wp[2];
-                        REG_WAVE_RAM3 = channels->wp[3];
-                        channels->cp = (u32)channels->wp;
+                        REG_WAVE_RAM0 = GP(channels->wp)[0];
+                        REG_WAVE_RAM1 = GP(channels->wp)[1];
+                        REG_WAVE_RAM2 = GP(channels->wp)[2];
+                        REG_WAVE_RAM3 = GP(channels->wp)[3];
+                        channels->cp = (u32)GP(channels->wp);
                     }
                     *nrx0ptr = 0;
                     *nrx1ptr = channels->le;
@@ -851,7 +873,7 @@ void CgbSound(void) {
                     break;
                 default:
                     *nrx1ptr = channels->le;
-                    *nrx3ptr = (u32)channels->wp << 3;
+                    *nrx3ptr = (u32)GP(channels->wp) << 3;
                 loc_82E0E30:
                     evAdd = channels->at + 8;
                     if (channels->le)
@@ -1081,7 +1103,7 @@ void m4aMPlayVolumeControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u16
         return;
     ++mplayInfo->ident;
     i = mplayInfo->trackCount;
-    track = mplayInfo->tracks;
+    track = GP(mplayInfo->tracks);
     bit = 1;
     while (i > 0)
     {
@@ -1110,7 +1132,7 @@ void m4aMPlayPitchControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, s16 
         return;
     ++mplayInfo->ident;
     i = mplayInfo->trackCount;
-    track = mplayInfo->tracks;
+    track = GP(mplayInfo->tracks);
     bit = 1;
     while (i > 0)
     {
@@ -1140,7 +1162,7 @@ void m4aMPlayPanpotControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, s8 
         return;
     ++mplayInfo->ident;
     i = mplayInfo->trackCount;
-    track = mplayInfo->tracks;
+    track = GP(mplayInfo->tracks);
     bit = 1;
     while (i > 0)
     {
@@ -1179,7 +1201,7 @@ void m4aMPlayModDepthSet(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u8 mo
         return;
     ++mplayInfo->ident;
     i = mplayInfo->trackCount;
-    track = mplayInfo->tracks;
+    track = GP(mplayInfo->tracks);
     bit = 1;
     while (i > 0)
     {
@@ -1209,7 +1231,7 @@ void m4aMPlayLFOSpeedSet(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u8 lf
         return;
     ++mplayInfo->ident;
     i = mplayInfo->trackCount;
-    track = mplayInfo->tracks;
+    track = GP(mplayInfo->tracks);
     bit = 1;
     while (i > 0)
     {
@@ -1243,12 +1265,12 @@ void ply_memacc(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *trac
     u8 *addr;
     u8 data;
 
-    op = *track->cmdPtr;
-    ++track->cmdPtr;
-    addr = mplayInfo->memAccArea + *track->cmdPtr;
-    ++track->cmdPtr;
-    data = *track->cmdPtr;
-    ++track->cmdPtr;
+    op = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
+    addr = GP(mplayInfo->memAccArea) + *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
+    data = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
     switch (op)
     {
     case 0:
@@ -1261,13 +1283,13 @@ void ply_memacc(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *trac
         *addr -= data;
         return;
     case 3:
-        *addr = mplayInfo->memAccArea[data];
+        *addr = GP(mplayInfo->memAccArea)[data];
         return;
     case 4:
-        *addr += mplayInfo->memAccArea[data];
+        *addr += GP(mplayInfo->memAccArea)[data];
         return;
     case 5:
-        *addr -= mplayInfo->memAccArea[data];
+        *addr -= GP(mplayInfo->memAccArea)[data];
         return;
     case 6:
         MEMACC_COND_JUMP(*addr == data)
@@ -1288,54 +1310,54 @@ void ply_memacc(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *trac
         MEMACC_COND_JUMP(*addr < data)
         return;
     case 12:
-        MEMACC_COND_JUMP(*addr == mplayInfo->memAccArea[data])
+        MEMACC_COND_JUMP(*addr == GP(mplayInfo->memAccArea)[data])
         return;
     case 13:
-        MEMACC_COND_JUMP(*addr != mplayInfo->memAccArea[data])
+        MEMACC_COND_JUMP(*addr != GP(mplayInfo->memAccArea)[data])
         return;
     case 14:
-        MEMACC_COND_JUMP(*addr > mplayInfo->memAccArea[data])
+        MEMACC_COND_JUMP(*addr > GP(mplayInfo->memAccArea)[data])
         return;
     case 15:
-        MEMACC_COND_JUMP(*addr >= mplayInfo->memAccArea[data])
+        MEMACC_COND_JUMP(*addr >= GP(mplayInfo->memAccArea)[data])
         return;
     case 16:
-        MEMACC_COND_JUMP(*addr <= mplayInfo->memAccArea[data])
+        MEMACC_COND_JUMP(*addr <= GP(mplayInfo->memAccArea)[data])
         return;
     case 17:
-        MEMACC_COND_JUMP(*addr < mplayInfo->memAccArea[data])
+        MEMACC_COND_JUMP(*addr < GP(mplayInfo->memAccArea)[data])
         return;
     default:
         return;
     }
 cond_true:
     {
-        void (*func)(struct MusicPlayerInfo *, struct MusicPlayerTrack *) = *(&gMPlayJumpTable[1]);
+        void (*func)(struct MusicPlayerInfo *, struct MusicPlayerTrack *) = GF(*(&gMPlayJumpTable[1]));
         func(mplayInfo, track);
         return;
     }
 cond_false:
-    track->cmdPtr += 4;
+    GP_ADD(track->cmdPtr, 4);
 }
 
 void ply_xcmd(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    u32 n = *track->cmdPtr;
+    u32 n = *GP(track->cmdPtr);
 
-    ++track->cmdPtr;
+    GP_PREINC(track->cmdPtr);
     sXcmdTable[n](mplayInfo, track);
 }
 
 void ply_xxx(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    void (*func)(struct MusicPlayerInfo *, struct MusicPlayerTrack *) = *(&gMPlayJumpTable[0]);
+    void (*func)(struct MusicPlayerInfo *, struct MusicPlayerTrack *) = GF(*(&gMPlayJumpTable[0]));
 
     func(mplayInfo, track);
 }
 
 #define READ_XCMD_BYTE(var, n)       \
 {                                    \
-    u32 byte = track->cmdPtr[(n)];   \
+    u32 byte = GP(track->cmdPtr)[(n)]; \
     byte <<= n * 8;                  \
     (var) &= ~(0xFF << (n * 8));     \
     (var) |= byte;                   \
@@ -1349,62 +1371,62 @@ void ply_xwave(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track
     READ_XCMD_BYTE(wav, 1)
     READ_XCMD_BYTE(wav, 2)
     READ_XCMD_BYTE(wav, 3)
-    track->tone.wav = (struct WaveData *)wav;
-    track->cmdPtr += 4;
+    GP_SET(track->tone.wav, (struct WaveData *)wav);
+    GP_ADD(track->cmdPtr, 4);
 }
 
 void ply_xtype(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->tone.type = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->tone.type = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xatta(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->tone.attack = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->tone.attack = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xdeca(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->tone.decay = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->tone.decay = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xsust(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->tone.sustain = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->tone.sustain = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xrele(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->tone.release = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->tone.release = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xiecv(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->echoVolume = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->echoVolume = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xiecl(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->echoLength = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->echoLength = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xleng(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->tone.length = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->tone.length = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void ply_xswee(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    track->tone.pan_sweep = *track->cmdPtr;
-    ++track->cmdPtr;
+    track->tone.pan_sweep = *GP(track->cmdPtr);
+    GP_PREINC(track->cmdPtr);
 }
 
 void nullsub_141(void) {

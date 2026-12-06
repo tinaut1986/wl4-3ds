@@ -6,6 +6,7 @@
 #include "main.h"
 #include "sprite_collision.h"
 #include "sprite_util.h"
+#include "view.h"
 #include "wario.h"
 
 #include "sprite_ai/aerodent.h"
@@ -89,20 +90,20 @@
 #include "sprite_ai/yeti.h"
 
 extern ProcedureFunc sPrimarySpriteAITable[];
-extern const u8* const sPrimarySpriteGraphicsPointers[];
-extern const u8* const sPrimarySpritePalettePointers[];
-extern const u8* const sRoomSpriteGraphicsLists[];
+extern GBA_PTR(const u8*) const sPrimarySpriteGraphicsPointers[];
+extern GBA_PTR(const u8*) const sPrimarySpritePalettePointers[];
+extern GBA_PTR(const u8*) const sRoomSpriteGraphicsLists[];
 extern const u32 sPrimarySpriteGraphicsSizes[];
 extern const u8 sOamWidthByShapeAndSize[];
 
 void UpdatePrimarySprites(void)
 {
-    register s32 spriteIndex asm("r6");
+    register s32 spriteIndex PIN("r6");
     struct PrimarySpriteData* spriteBase;
     struct PrimarySpriteData* currentSprite;
     ProcedureFunc* aiTable;
     struct PrimarySpriteData* sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     if (gSubGameMode == 2) {
         SpawnRoomSpritesAtCameraBoundary(3);
@@ -218,10 +219,10 @@ void AdvanceCurrentSpriteAnimation(void)
 
     sprite = &gCurrentSprite;
     sprite->currentAnimationFrame++;
-    if (sprite->pOamData[sprite->animationTimer].time < sprite->currentAnimationFrame) {
+    if (GP(sprite->pOamData)[sprite->animationTimer].time < sprite->currentAnimationFrame) {
         sprite->currentAnimationFrame = 1;
         sprite->animationTimer++;
-        if (sprite->pOamData[sprite->animationTimer].time == 0) {
+        if (GP(sprite->pOamData)[sprite->animationTimer].time == 0) {
             sprite->animationTimer = 0;
         }
     }
@@ -232,7 +233,7 @@ void DrawPrimarySprites(void)
     s32 spriteIndex;
     struct PrimarySpriteData* spriteBase;
     struct PrimarySpriteData* currentSprite;
-    const u16** currentOam;
+    GBA_TYPEOF(const u16**, &gCurrentSpriteOamData) currentOam;
     u32 temp0;
     u32 temp1;
     struct PrimarySpriteData* sprite;
@@ -256,11 +257,11 @@ firstLoop:
     if (temp0 == 3) {
         *currentSprite = *sprite;
         temp0 = currentSprite->animationTimer;
-        temp1 = (u32)currentSprite->pOamData;
+        temp1 = (u32)GP(currentSprite->pOamData);
         temp0 <<= 3;
         temp0 += temp1;
         temp0 = *((u32*)temp0);
-        *currentOam = (const u16*)temp0;
+        GP_SET(*currentOam, (const u16*)temp0);
         temp0 = spriteIndex;
         DrawCurrentPrimarySprite(temp0);
     }
@@ -290,11 +291,11 @@ secondLoop:
     if (temp0 == 11) {
         *currentSprite = *sprite;
         temp0 = currentSprite->animationTimer;
-        temp1 = (u32)currentSprite->pOamData;
+        temp1 = (u32)GP(currentSprite->pOamData);
         temp0 <<= 3;
         temp0 += temp1;
         temp0 = *((u32*)temp0);
-        *currentOam = (const u16*)temp0;
+        GP_SET(*currentOam, (const u16*)temp0);
         temp0 = spriteIndex;
         DrawCurrentPrimarySprite(temp0);
     }
@@ -327,11 +328,11 @@ thirdLoop:
     if (temp0 == 3) {
         *currentSprite = *sprite;
         temp0 = currentSprite->animationTimer;
-        temp1 = (u32)currentSprite->pOamData;
+        temp1 = (u32)GP(currentSprite->pOamData);
         temp0 <<= 3;
         temp0 += temp1;
         temp0 = *((u32*)temp0);
-        *currentOam = (const u16*)temp0;
+        GP_SET(*currentOam, (const u16*)temp0);
         temp0 = spriteIndex;
         DrawCurrentPrimarySprite(temp0);
     }
@@ -361,11 +362,11 @@ fourthLoop:
     if ((temp0 == 11) && (sprite->globalID != 14)) {
         *currentSprite = *sprite;
         temp0 = currentSprite->animationTimer;
-        temp1 = (u32)currentSprite->pOamData;
+        temp1 = (u32)GP(currentSprite->pOamData);
         temp0 <<= 3;
         temp0 += temp1;
         temp0 = *((u32*)temp0);
-        *currentOam = (const u16*)temp0;
+        GP_SET(*currentOam, (const u16*)temp0);
         temp0 = spriteIndex;
         DrawCurrentPrimarySprite(temp0);
     }
@@ -395,11 +396,11 @@ fifthLoop:
     if ((temp0 == 11) && (sprite->globalID == 14)) {
         *currentSprite = *sprite;
         temp0 = currentSprite->animationTimer;
-        temp1 = (u32)currentSprite->pOamData;
+        temp1 = (u32)GP(currentSprite->pOamData);
         temp0 <<= 3;
         temp0 += temp1;
         temp0 = *((u32*)temp0);
-        *currentOam = (const u16*)temp0;
+        GP_SET(*currentOam, (const u16*)temp0);
         temp0 = spriteIndex;
         DrawCurrentPrimarySprite(temp0);
     }
@@ -411,18 +412,18 @@ fifthLoop:
 
 void DrawCurrentPrimarySprite(u32 spriteIndex)
 {
-    register u32 r0 asm("r0");
-    register u32 r1 asm("r1");
-    register u32 r2 asm("r2");
-    register u32 r3 asm("r3");
+    register u32 r0 PIN("r0");
+    register u32 r1 PIN("r1");
+    register u32 r2 PIN("r2");
+    register u32 r3 PIN("r3");
     u32 r4;
     u32 r5;
-    register u32 r6 asm("r6");
+    register u32 r6 PIN("r6");
     u32 r7;
-    register u32 r8 asm("r8");
-    register u32 r9 asm("r9");
+    register u32 r8 PIN("r8");
+    register u32 r9 PIN("r9");
     u32 r10;
-    register u32 r12 asm("r12");
+    register u32 r12 PIN("r12");
     volatile u32 yBase;
     volatile u32 hFlip;
     volatile u32 affine;
@@ -436,12 +437,12 @@ void DrawCurrentPrimarySprite(u32 spriteIndex)
     r12 = spriteIndex;
     r0 = (u32)&gOamSlotsUsed;
     r1 = *(u8*)r0;
-    asm("" : "+r"(r1));
+    ASM_BARRIER(: "+r"(r1));
     r8 = r1;
     r1 = (u32)&gCurrentSpriteOamData;
     r6 = *(u32*)r1;
     r2 = *(u16*)r6;
-    asm("" : "+r"(r2));
+    ASM_BARRIER(: "+r"(r2));
     r9 = r2;
     r6 += 2;
     r1 = r9;
@@ -451,7 +452,7 @@ void DrawCurrentPrimarySprite(u32 spriteIndex)
     }
 
     r3 = r8;
-    asm("" : "+r"(r3));
+    ASM_BARRIER(: "+r"(r3));
     r0 = r3 << 3;
     r3 = (u32)gOamBuffer;
     r5 = r0 + r3;
@@ -530,13 +531,14 @@ entry_loop:
     r1 = yBase;
     r0 += r1;
     *(u8*)r3 = r0;
+    VIEW_NOTE_OAM_Y((r3 - (u32)gOamBuffer) >> 3, (s8)(r0 - yBase) + (s16)yBase);
 
     r4 = *(u16*)r6;
     r6 += 2;
     *(u16*)r5 = r4;
     r5 += 2;
     r2 = r10;
-    asm("" : "+r"(r2));
+    ASM_BARRIER(: "+r"(r2));
     r1 = r4 + r2;
     r0 = 0x1FF;
     r1 &= r0;
@@ -573,7 +575,7 @@ entry_loop:
     r1 += r0;
     r0 = 0x3FF;
     r9 = r0;
-    asm("" : "+r"(r9));
+    ASM_BARRIER(: "+r"(r9));
     r0 = r9;
     r1 &= r0;
     r0 = ~0x3FF;
@@ -605,7 +607,7 @@ entry_loop:
         r1 <<= 3;
         r1 = r4 + r1;
         r0 = r10;
-        asm("" : "+r"(r0));
+        ASM_BARRIER(: "+r"(r0));
         r1 = r0 - r1;
         r2 = 0x1FF;
         r1 &= r2;
@@ -654,7 +656,7 @@ entry_loop:
         r2 &= r0;
         r2 <<= 1;
         r0 = 15;
-        asm("" : "+r"(r0));
+        ASM_BARRIER(: "+r"(r0));
         r0 = -r0;
         r1 &= r0;
         r1 |= r2;
@@ -683,7 +685,7 @@ entry_loop:
     }
 
 after_entries:
-    asm("" : : "r"(r0), "r"(r1), "r"(r2));
+    ASM_BARRIER(: : "r"(r0), "r"(r1), "r"(r2));
     gOamSlotsUsed = (u8)totalSlots;
     r0 = affine;
     if (r0 != 0) {
@@ -722,7 +724,7 @@ done:
 
 void UpdateCurrentSpriteVisibility(void)
 {
-    register u16 status asm("r10");
+    register u16 status PIN("r10");
     u16 bgY;
     u32 bgX;
     u16 spriteY;
@@ -736,9 +738,9 @@ void UpdateCurrentSpriteVisibility(void)
     u16 spriteXShifted;
     u16 left;
     u16 right;
-    register u8* persistent asm("r1");
+    register u8* persistent PIN("r1");
     u16 new_var;
-    register u16 statusMask asm("r0");
+    register u16 statusMask PIN("r0");
     u8 persistentValue;
     unsigned long long new_var2;
     u16 secondBgYShifted;
@@ -757,12 +759,12 @@ void UpdateCurrentSpriteVisibility(void)
     bgYShifted = bgY + 0x100;
     spriteYShifted = spriteY + 0x100;
     firstTop = (u16)(bgYShifted - (gCurrentSprite.drawDistanceUp * 4));
-    bottom = 0x280;
+    bottom = VIEW_HEIGHT_Q;
     bottom = bgYShifted + ((gCurrentSprite.drawDistanceDown * 4) + bottom);
     bgXShifted = bgX + 0x100;
     spriteXShifted = spriteX + 0x100;
     left = bgXShifted - (gCurrentSprite.drawDistanceLeftRight * 4);
-    right = 0x3C0;
+    right = VIEW_WIDTH_Q;
     right = bgXShifted + ((gCurrentSprite.drawDistanceLeftRight * 4) + right);
     if ((((left < spriteXShifted) && (spriteXShifted < right)) && (firstTop < spriteYShifted)) &&
         (spriteYShifted < bottom)) {
@@ -774,12 +776,12 @@ void UpdateCurrentSpriteVisibility(void)
     secondBgYShifted = secondSpriteYShifted;
     secondSpriteYShifted = spriteY + 0x280;
     top = secondBgYShifted - 0x240;
-    secondBottom = secondBgYShifted + 0x4C0;
+    secondBottom = secondBgYShifted + (0x240 + VIEW_HEIGHT_Q);
     secondSpriteX = bgX + 0x280;
     secondBgX = secondSpriteX;
     secondSpriteX = spriteX + 0x280;
     left = secondBgX - 0x240;
-    right = secondBgX + 0x600;
+    right = secondBgX + (0x240 + VIEW_WIDTH_Q);
     if ((((left < secondSpriteX) && (secondSpriteX < right)) && (top < secondSpriteYShifted)) &&
         (secondSpriteYShifted < secondBottom)) {
         return;
@@ -829,17 +831,17 @@ void InitializePrimarySprites(void)
 
 void LoadRoomSpriteGraphics(void)
 {
-    register u32 r0 asm("r0");
-    register u32 r1 asm("r1");
+    register u32 r0 PIN("r0");
+    register u32 r1 PIN("r1");
     u32 r2;
-    register u32 r3 asm("r3");
+    register u32 r3 PIN("r3");
     u32 r4;
     u32 r5;
-    register u32 r6 asm("r6");
+    register u32 r6 PIN("r6");
     s32 r7;
     u32 r8;
-    register u32 r9 asm("r9");
-    register u32 r10 asm("r10");
+    register u32 r9 PIN("r9");
+    register u32 r10 PIN("r10");
     u32 r12;
 
     r7 = 0;
@@ -858,11 +860,11 @@ init_loop:
         goto init_loop;
     }
 
-    r2 = 0x040000D4;
+    r2 = GBA_HW(0x040000D4);
     r1 = (u32)sPrimarySpriteGraphicsPointers;
     r0 = *(u32*)r1;
     *(volatile u32*)(r2 + 0) = r0;
-    r0 = 0x06017800;
+    r0 = GBA_HW(0x06017800);
     *(volatile u32*)(r2 + 4) = r0;
     r3 = (u32)sPrimarySpriteGraphicsSizes;
     r0 = *(u32*)r3;
@@ -875,14 +877,14 @@ init_loop:
     r1 = (u32)sPrimarySpritePalettePointers;
     r0 = *(u32*)r1;
     *(volatile u32*)(r2 + 0) = r0;
-    r0 = 0x050003E0;
+    r0 = GBA_HW(0x050003E0);
     *(volatile u32*)(r2 + 4) = r0;
     r0 = 0x80000010;
     *(volatile u32*)(r2 + 8) = r0;
     r0 = *(volatile u32*)(r2 + 8);
 
     r3 = 0xFF;
-    asm("" : "+r"(r3));
+    ASM_BARRIER(: "+r"(r3));
     r9 = r3;
     r0 = *(u8*)r6;
     if ((s32)r0 > 90) {
@@ -929,7 +931,7 @@ main_loop:
     r0 = r2 + r1;
     r3 = *(u32*)r0;
     r0 = r5 << 11;
-    r1 = 0x06014000;
+    r1 = GBA_HW(0x06014000);
     r4 = r0 + r1;
     r1 = (u32)sPrimarySpriteGraphicsSizes;
     r0 = r2 + r1;
@@ -945,7 +947,7 @@ main_loop:
     r2 += r0;
     r2 = *(u32*)r2;
     r0 = r5 << 5;
-    r3 = 0x05000300;
+    r3 = GBA_HW(0x05000300);
     r4 = r0 + r3;
     r1 >>= 11;
     *(volatile u32*)(r6 + 0) = r2;
@@ -988,8 +990,8 @@ void ResetPersistentSpriteData(void)
         currentRoom = &gCurrentRoom;
         mask = 0xF;
         do {
-            register u8* data asm("r3");
-            register u32 address asm("r0");
+            register u8* data PIN("r3");
+            register u32 address PIN("r0");
             u32 value;
             address = *currentRoom;
             address <<= 6;
@@ -1010,7 +1012,7 @@ void ResetPersistentSpriteData(void)
         persistent = &gPersistentSpriteData[0][0];
         zero = 0;
         do {
-            register s32 i asm("r2");
+            register s32 i PIN("r2");
             u8* data;
             data = (u8*)(room << 6);
             room++;
@@ -1030,8 +1032,8 @@ void LoadRoomSpriteData(void)
 {
     struct RoomHeader* roomHeader;
     u32 fill;
-    register u8* destination asm("r2");
-    register s32 offset asm("r4");
+    register u8* destination PIN("r2");
+    register s32 offset PIN("r4");
     u8* middle;
     s32 count;
     u32 value;
@@ -1060,7 +1062,7 @@ void LoadRoomSpriteData(void)
         count--;
     } while (count >= 0);
 
-    value = *(u8*)roomHeader->pHardSpriteData;
+    value = *(u8*)GP(roomHeader->pHardSpriteData);
     if (value != 0xFF) {
         struct RoomHeader* header;
         s32 sourceOffset;
@@ -1076,16 +1078,16 @@ void LoadRoomSpriteData(void)
             destination[0] = value;
             pointer = (u8*)sourceOffset;
             pointer += (u32)middleBase;
-            value = *((u8*)((u32)sourceOffset + (u32)header->pHardSpriteData) + 1);
+            value = *((u8*)((u32)sourceOffset + (u32)GP(header->pHardSpriteData)) + 1);
             *pointer = value;
-            value = *((u8*)((u32)sourceOffset + (u32)header->pHardSpriteData) + 2);
+            value = *((u8*)((u32)sourceOffset + (u32)GP(header->pHardSpriteData)) + 2);
             destination[2] = value;
             sourceOffset += 3;
             destination += 3;
             if ((s32)destination > (s32)end) {
                 break;
             }
-            value = *((u8*)((u32)sourceOffset + (u32)header->pHardSpriteData));
+            value = *((u8*)((u32)sourceOffset + (u32)GP(header->pHardSpriteData)));
         } while (value != 0xFF);
     }
 }
@@ -1112,26 +1114,26 @@ void SpawnRoomSprite(u32 roomSlot, u32 y, u32 x, u32 persistent)
 {
     u32 slot;
     u32 persistentValue;
-    register u32 index asm("r4");
+    register u32 index PIN("r4");
     struct PrimarySpriteData* spriteBase;
-    register u32 stride asm("r8");
+    register u32 stride PIN("r8");
     u32 one;
-    register u8* globalIdPointer asm("ip");
-    register u32 spriteY asm("sl");
-    register u32 temp0 asm("r0");
+    register u8* globalIdPointer PIN("ip");
+    register u32 spriteY PIN("sl");
+    register u32 temp0 PIN("r0");
     u32 temp1;
-    register u32 temp2 asm("r2");
+    register u32 temp2 PIN("r2");
     struct PrimarySpriteData* sprite;
     u32 xPosition;
 
     slot = roomSlot;
     xPosition = x;
-    asm("" : "+m"(xPosition));
+    ASM_BARRIER(: "+m"(xPosition));
     persistentValue = (u8)persistent;
     index = 0;
     spriteBase = gSpriteData;
     temp2 = sizeof(struct PrimarySpriteData);
-    asm("" : "+r"(temp2));
+    ASM_BARRIER(: "+r"(temp2));
     stride = temp2;
     one = 1;
     temp2 = (u32)&gRoomSpriteData[0][2];
@@ -1172,7 +1174,7 @@ loop:
 
     temp0 -= 1;
     temp0 = (u8)temp0;
-    asm("" : "+r"(temp0));
+    ASM_BARRIER(: "+r"(temp0));
     temp1 = temp0;
     temp1 -= 16;
     temp2 = (u32)gRoomSpriteGraphicsSlots;
@@ -1233,16 +1235,16 @@ void SpawnVisibleRoomSprites(void)
     s32 offset;
     u32 data;
     u32 y;
-    register u32 temp asm("r0");
+    register u32 temp PIN("r0");
 
     temp = gBg1YPosition;
     minY = temp >> 6;
     temp = gBg1XPosition;
     minX = temp >> 6;
-    temp = 9;
+    temp = VIEW_SPAWN_ROWS;
     temp = temp + minY;
     maxY = temp;
-    temp = 15;
+    temp = VIEW_SPAWN_COLUMNS;
     temp = temp + minX;
     maxX = temp;
     slot = 0;
@@ -1285,13 +1287,13 @@ void SpawnRoomSpritesAtCameraBoundary(u32 distance)
     s32 minY;
     s32 maxX;
     s32 maxY;
-    register s32 slot asm("r5");
+    register s32 slot PIN("r5");
     u8* roomData;
     u32 persistent;
     u32 x;
     u32 y;
     u32 temp0;
-    register u32 temp1 asm("r1");
+    register u32 temp1 PIN("r1");
 
     temp1 = (u32)&gBg1YPosition;
     y = *(u16*)temp1;
@@ -1301,11 +1303,11 @@ void SpawnRoomSpritesAtCameraBoundary(u32 distance)
     temp1 >>= 6;
     minX = temp1 - distance;
     x = distance;
-    x += 15;
+    x += VIEW_SPAWN_COLUMNS;
     temp1 += x;
     maxX = temp1;
     minY = y - distance;
-    distance += 9;
+    distance += VIEW_SPAWN_ROWS;
     y += distance;
     maxY = y;
     if (minX < 0) {
@@ -1373,7 +1375,7 @@ void SpriteSpawnAsChild(u32 id, u32 roomSlot, u32 gfxSlot, u32 yPosition, u32 xP
     u32 normalizedGfx;
     u32 y;
     u32 x;
-    register u32 xWork asm("r4");
+    register u32 xWork PIN("r4");
     u32 index;
     struct PrimarySpriteData* sprites;
     u32 one;
@@ -1426,9 +1428,9 @@ void SpawnPrimarySpriteWithStatus(u32 id, u32 roomSlot, u32 gfxSlot, u32 yPositi
     u32 normalizedRoom;
     u32 normalizedGfx;
     u32 y;
-    register u32 xWork asm("r4");
+    register u32 xWork PIN("r4");
     u32 x;
-    register u32 normalizedStatus asm("r5");
+    register u32 normalizedStatus PIN("r5");
     u32 index;
     struct PrimarySpriteData* sprites;
 
@@ -1491,7 +1493,7 @@ void SpawnHighPriorityPrimarySprite(u32 id, u32 roomSlot, u32 gfxSlot, u32 yPosi
     u32 normalizedGfx;
     u32 y;
     u32 x;
-    register u32 xWork asm("r4");
+    register u32 xWork PIN("r4");
     u32 index;
     struct PrimarySpriteData* sprites;
     u32 one;

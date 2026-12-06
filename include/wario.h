@@ -8,7 +8,7 @@
 #define MAX_HEARTS (8)
 #define HEART_GAUGE_MAX (8)
 
-#define WarioRequestPose(pose) (sWarioPoseRequestFuncTable[gWarioData.reaction](pose))
+#define WarioRequestPose(pose) (GF(sWarioPoseRequestFuncTable[gWarioData.reaction])(pose))
 
 typedef u8 (*WarioPoseFunc)(void);
 typedef void (*WarioInteractionFunc)(u8);
@@ -251,7 +251,7 @@ enum WarioPoseMask {
     WPOSE_MASK_COUNT
 };
 
-struct WarioData {
+struct AGB_ALIGN WarioData {
     /* 0x00 */ u8 reaction;
     /* 0x01 */ u8 pose;
     /* 0x02 */ u8 unk_02;
@@ -274,10 +274,10 @@ struct WarioData {
     /* 0x1C */ s16 unk_1C;
     /* 0x1E */ u8 unk_1E;
     /* 0x1F */ u8 unk_1F;
-    /* 0x20 */ const u16* pOamData;
-    /* 0x24 */ u8* pObjData1;
+    /* 0x20 */ GBA_PTR(const u16*) pOamData;
+    /* 0x24 */ GBA_PTR(u8*) pObjData1;
     /* 0x28 */ u16 objData1Size;
-    /* 0x2C */ u8* pObjData2;
+    /* 0x2C */ GBA_PTR(u8*) pObjData2;
     /* 0x30 */ u16 objData2Size;
     /* 0x32 */ s16 hitboxOffsetLeft;
     /* 0x34 */ s16 hitboxOffsetTop;
@@ -287,52 +287,52 @@ struct WarioData {
     /* 0x3B */ u8 unk_3B;
 }; /* size: 0x3C */
 
-struct WarioLife {
+struct AGB_ALIGN WarioLife {
     u8 current;
     u8 filling;
     u8 unk_2;
     u8 unk_3;
 };
 
-struct WarioAfterimage {
+struct AGB_ALIGN WarioAfterimage {
     u8 unk0;
     u8 unk1;
     u8 unk2;
-    const u16* unk4;
+    GBA_PTR(const u16*) unk4;
 };
 
-struct WarioEffect {
+struct AGB_ALIGN WarioEffect {
     u8 type;
     u8 status;
     u8 animationTimer;
     u8 unk_3;
-    void* pObjData;
+    GBA_PTR(void*) pObjData;
 };
 
-struct CarriedSprite {
+struct AGB_ALIGN CarriedSprite {
     u8 state;
     u8 unk1;
     u16 xOffset;
     u16 yOffset;
 };
 
-struct WarioDustEffect {
+struct AGB_ALIGN WarioDustEffect {
     u8 unk0;
     u8 unk1;
     u8 unk2;
     u16 unk4;
     u16 unk6;
-    struct AnimationFrameU16* unk8;
+    GBA_PTR(struct AnimationFrameU16*) unk8;
 };
 
-struct WarioAfterimageData {
+struct AGB_ALIGN WarioAfterimageData {
     u16 previousXPositions[32];
     u16 previousYPositions[32];
 };
 
-struct WarioAnimation {
-    struct AnimationFrame* left;
-    struct AnimationFrame* right;
+struct AGB_ALIGN WarioAnimation {
+    GBA_PTR(struct AnimationFrame*) left;
+    GBA_PTR(struct AnimationFrame*) right;
 };
 
 extern struct WarioData gWarioData;
@@ -370,30 +370,29 @@ extern struct WarioDustEffect sEmptyDustEffect;
 extern struct WarioAnimation sUnk_82DDCD0[];
 extern u16 sWarioDefaultObjPalette[];
 extern u16 sWarioGroundPoundPalette[];
-extern WarioPoseFunc sWarioPoseHandlerTable[REACTION_COUNT];
-extern WarioInteractionFunc sWarioPoseRequestFuncTable[REACTION_COUNT];
-extern WarioInteractionFunc sUnk_82DED30[];
-extern WarioPoseFunc sWarioNormalPoseTable[WPOSE_NORMAL_COUNT];
-extern WarioPoseFunc sWarioWaterPoseTable[WPOSE_WATER_COUNT];
-extern WarioPoseFunc sFlamingWarioPoseTable[WPOSE_FLAMING_COUNT];
-extern WarioPoseFunc sFatWarioPoseTable[WPOSE_FAT_COUNT];
-extern WarioPoseFunc sFrozenWarioPoseTable[WPOSE_FROZEN_COUNT];
-extern WarioPoseFunc sZombieWarioPoseTable[WPOSE_ZOMBIE_COUNT];
-extern WarioPoseFunc sSnowmanWarioPoseTable[WPOSE_SNOWMAN_COUNT];
-extern WarioPoseFunc sBouncyWarioPoseTable[WPOSE_BOUNCY_COUNT];
-extern WarioPoseFunc sPuffyWarioPoseTable[WPOSE_PUFFY_COUNT];
-extern WarioPoseFunc sBatWarioPoseTable[WPOSE_BAT_COUNT];
-extern WarioPoseFunc sFlatWarioPoseTable[WPOSE_FLAT_COUNT];
-extern WarioPoseFunc sWarioMaskPoseTable[WPOSE_MASK_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sWarioPoseHandlerTable[REACTION_COUNT];
+extern GBA_FUNC_PTR(WarioInteractionFunc) sWarioPoseRequestFuncTable[REACTION_COUNT];
+extern GBA_FUNC_PTR(WarioInteractionFunc) sUnk_82DED30[];
+extern GBA_FUNC_PTR(WarioPoseFunc) sWarioNormalPoseTable[WPOSE_NORMAL_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sWarioWaterPoseTable[WPOSE_WATER_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sFlamingWarioPoseTable[WPOSE_FLAMING_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sFatWarioPoseTable[WPOSE_FAT_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sFrozenWarioPoseTable[WPOSE_FROZEN_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sZombieWarioPoseTable[WPOSE_ZOMBIE_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sSnowmanWarioPoseTable[WPOSE_SNOWMAN_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sBouncyWarioPoseTable[WPOSE_BOUNCY_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sPuffyWarioPoseTable[WPOSE_PUFFY_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sBatWarioPoseTable[WPOSE_BAT_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sFlatWarioPoseTable[WPOSE_FLAT_COUNT];
+extern GBA_FUNC_PTR(WarioPoseFunc) sWarioMaskPoseTable[WPOSE_MASK_COUNT];
 extern u8 sUnk_82DF094[];
 extern u16 sWarioCollisionPointTable[][3];
 extern u16 sCarriedSpriteXOffsets[];
 extern u16 sCarriedSpriteYOffsets[];
-extern WarioPoseFunc sUnk_82DECD0[];
-extern WarioPoseFunc sUnk_82DED00[];
-extern WarioInteractionFunc sUnk_82DED30[];
-extern WarioPoseFunc sUnk_82DED60[];
-extern WarioPoseFunc sUnk_82DED90[];
+extern GBA_FUNC_PTR(WarioPoseFunc) sUnk_82DECD0[];
+extern GBA_FUNC_PTR(WarioPoseFunc) sUnk_82DED00[];
+extern GBA_FUNC_PTR(WarioPoseFunc) sUnk_82DED60[];
+extern GBA_FUNC_PTR(WarioPoseFunc) sUnk_82DED90[];
 
 void PrepareWarioUpdate(void);
 void CopyWarioPalette(const void* source, int destinationIndex, int size);

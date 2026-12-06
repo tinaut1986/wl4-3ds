@@ -19,7 +19,7 @@ extern u8 gBgAnimationFrame;
 extern u8 gBgAnimationTimer;
 extern u8 gSpriteAiDynamicGraphicsTimer;
 
-extern const void *const sUnk_878F170[];
+extern GBA_PTR(const void *) const sUnk_878F170[];
 
 void UpdateBossHealthGauge(void);
 
@@ -35,7 +35,7 @@ u32 UpdateCractusGraphicsAnimation(const u8 *animation)
     u32 frame;
     volatile u32 *dma;
     const void *source;
-    register const void *const *sourceTable asm("r2");
+    register GBA_TYPEOF(const void *const *, &(sUnk_878F170)[0]) sourceTable PIN("r2");
     u32 control;
 
     data = animation;
@@ -73,19 +73,19 @@ u32 UpdateCractusGraphicsAnimation(const u8 *animation)
     value = (u32)(value + data);
     value = *((const u8 *)value + 1);
     *delay = value;
-    dma = (volatile u32 *)0x40000D4;
+    dma = (volatile u32 *)GBA_HW(0x40000D4);
     sourceTable = sUnk_878F170;
     value = frame << 2;
     value += (u32)sourceTable;
-    source = *(const void *const *)value;
+    source = GP(*(GBA_PTR(const void *) const *)value);
     dma[0] = (u32)source;
-    dma[1] = 0x6014000;
+    dma[1] = GBA_HW(0x6014000);
     control = 0x80000070;
     dma[2] = control;
     value = dma[2];
     source = (const u8 *)source + 0xE0;
     dma[0] = (u32)source;
-    dma[1] = 0x6014400;
+    dma[1] = GBA_HW(0x6014400);
     dma[2] = control;
     value = dma[2];
     return finished;
@@ -96,13 +96,13 @@ void UpdateCractusSegmentHorizontalFollow(void)
     u32 threshold;
     u32 shift;
     struct PrimarySpriteData *sprite;
-    register struct PrimarySpriteData *sprites asm("r4");
-    register u32 current asm("r5");
+    register struct PrimarySpriteData *sprites PIN("r4");
+    register u32 current PIN("r5");
     u32 target;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 speed;
-    register u32 coordinate asm("r2");
-    register u32 index asm("r2");
+    register u32 coordinate PIN("r2");
+    register u32 index PIN("r2");
 
     if (*(u8*)&gBossState == 0) {
         threshold = 4;
@@ -115,7 +115,7 @@ void UpdateCractusSegmentHorizontalFollow(void)
     sprite = &gCurrentSprite;
     value = 128;
     value <<= 2;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     target = value;
     coordinate = sprite->xPosition;
     value = target + coordinate;
@@ -193,9 +193,9 @@ void UpdateCractusSegmentVerticalFollow(void)
     u32 roomSlot;
     struct PrimarySpriteData *sprites;
     u32 current;
-    register u32 target asm("r1");
-    register u32 value asm("r0");
-    register u32 speed asm("r2");
+    register u32 target PIN("r1");
+    register u32 value PIN("r0");
+    register u32 speed PIN("r2");
     u32 index;
 
     value = *(u8*)&gBossState;
@@ -216,7 +216,7 @@ void UpdateCractusSegmentVerticalFollow(void)
     value -= speed;
     speed = 128;
     speed <<= 2;
-    asm("" : "+r"(speed));
+    ASM_BARRIER(: "+r"(speed));
     target = speed;
     value += target;
     current = (u16)value;
@@ -243,7 +243,7 @@ void UpdateCractusSegmentVerticalFollow(void)
         if (speed == 0)
             speed = 1;
     }
-    asm("" : : : "memory");
+    ASM_BARRIER(: : : "memory");
     if (current > target) {
         value = sprite->yPosition;
         value -= speed;
@@ -260,13 +260,13 @@ void UpdateCractusSegmentVerticalSpacing(void)
     u32 threshold;
     u32 shift;
     struct PrimarySpriteData *sprite;
-    register struct PrimarySpriteData *sprites asm("r4");
-    register u32 current asm("r5");
+    register struct PrimarySpriteData *sprites PIN("r4");
+    register u32 current PIN("r5");
     u32 target;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 speed;
-    register u32 coordinate asm("r2");
-    register u32 index asm("r2");
+    register u32 coordinate PIN("r2");
+    register u32 index PIN("r2");
 
     if (*(u8*)&gBossState == 0) {
         threshold = 4;
@@ -279,7 +279,7 @@ void UpdateCractusSegmentVerticalSpacing(void)
     sprite = &gCurrentSprite;
     value = 128;
     value <<= 2;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     target = value;
     coordinate = sprite->yPosition;
     value = target + coordinate;
@@ -355,11 +355,11 @@ void PositionCractusSegmentAtQuarter(void)
 {
     struct PrimarySpriteData *sprites;
     struct PrimarySpriteData *sprite;
-    register u32 firstY asm("r4");
+    register u32 firstY PIN("r4");
     u32 firstX;
     u32 secondY;
-    register u32 secondX asm("r5");
-    register u32 value asm("r0");
+    register u32 secondX PIN("r5");
+    register u32 value PIN("r0");
     u32 size;
 
     sprites = gSpriteData;
@@ -403,7 +403,7 @@ void PositionCractusSegmentAtQuarter(void)
 void PositionCractusSegmentAtOneEighth(void)
 {
     struct PrimarySpriteData *sprites;
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
     u32 firstY;
     u32 firstX;
     u32 secondY;
@@ -441,14 +441,14 @@ void PositionCractusSegmentAtOneEighth(void)
 void PositionCractusSegmentAtThreeEighths(void)
 {
     struct PrimarySpriteData *sprites;
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
     struct PrimarySpriteData *current;
     u32 firstY;
     u32 firstX;
     u32 secondY;
     u32 secondX;
-    register u32 value asm("r0");
-    register u32 delta asm("r1");
+    register u32 value PIN("r0");
+    register u32 delta PIN("r1");
     u32 size;
 
     sprites = gSpriteData;
@@ -492,14 +492,14 @@ void PositionCractusSegmentAtThreeEighths(void)
 void PositionCractusSegmentAtFiveEighths(void)
 {
     struct PrimarySpriteData *sprites;
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
     struct PrimarySpriteData *current;
     u32 firstY;
     u32 firstX;
     u32 secondY;
     u32 secondX;
-    register u32 value asm("r0");
-    register u32 delta asm("r1");
+    register u32 value PIN("r0");
+    register u32 delta PIN("r1");
     u32 size;
 
     sprites = gSpriteData;
@@ -548,8 +548,8 @@ void UpdateCractusArmAngleTowardWario(void)
     struct WarioData *wario;
     u16 spriteY;
     u16 warioY;
-    register u16 distance asm("r2");
-    register u32 value asm("r0");
+    register u16 distance PIN("r2");
+    register u32 value PIN("r0");
     u32 quarter;
     u32 spriteX;
 
@@ -621,7 +621,7 @@ storeResult:
 
 void DebugMoveCractusSprite(void)
 {
-    register u16 buttons asm("r1");
+    register u16 buttons PIN("r1");
     struct PrimarySpriteData *sprite;
     u32 value;
 
@@ -671,7 +671,7 @@ void InitCractusSpawner(void)
     sprite->hitboxExtentDown = 0;
     sprite->hitboxExtentLeft = 56;
     sprite->hitboxExtentRight = 56;
-    sprite->pOamData = sCractusSpawnerIdleOam;
+    GP_SET(sprite->pOamData, sCractusSpawnerIdleOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->pose = 1;
@@ -760,7 +760,7 @@ void InitCractusSpawnerDefeat(void)
     sprite->currentAnimationFrame = zero;
     zero2 = 0;
     sprite->animationTimer = zero;
-    sprite->pOamData = sCractusSpawnerDefeatOam;
+    GP_SET(sprite->pOamData, sCractusSpawnerDefeatOam);
     sprite->work0 = 62;
     sprite->health = zero2;
     sprite->drawPriority = zero2;
@@ -801,12 +801,12 @@ void UpdateCractusSpawnerDefeat(void)
 
 void InitCractusBoss(void)
 {
-    register struct PrimarySpriteData *sprite asm("r12");
+    register struct PrimarySpriteData *sprite PIN("r12");
     struct PrimarySpriteData *spriteR1;
-    register struct PrimarySpriteData *spriteR2 asm("r2");
+    register struct PrimarySpriteData *spriteR2 PIN("r2");
     u16 status;
-    register u16 result asm("r0");
-    register int zero asm("r3");
+    register u16 result PIN("r0");
+    register int zero PIN("r3");
     u16 zero16;
     u8 *field;
     u8 *fieldR1;
@@ -851,7 +851,7 @@ void InitCractusBoss(void)
         const struct AnimationFrame *oam;
         oam = sCractusBossInitialOam;
         spriteR2 = sprite;
-        spriteR2->pOamData = oam;
+        GP_SET(spriteR2->pOamData, oam);
     }
     *(u8 *)((u8 *)spriteR2 + 22) = zero;
     spriteR2->animationTimer = zero16;
@@ -902,7 +902,7 @@ void UpdateCractusBossPose1(void)
         sprite->yPosition = yPosition;
     }
     if (*gBossDefeatTimer == 0) {
-        sprite->pOamData = sCractusBossIntroOam;
+        GP_SET(sprite->pOamData, sCractusBossIntroOam);
         sprite->currentAnimationFrame = 0;
         sprite->animationTimer = 0;
         sprite->pose = 24;
@@ -916,7 +916,7 @@ void UpdateCractusBossPose24(void)
     u32 index;
     const s16 *table;
     const s16 *entry;
-    register u16 velocity asm("r4");
+    register u16 velocity PIN("r4");
     int signedVelocity;
     int zero;
     u32 next;
@@ -952,7 +952,7 @@ void InitCractusBossPose111(void)
 
     sprite = &gCurrentSprite;
     oam = sCractusBossReadyOam;
-    sprite->pOamData = oam;
+    GP_SET(sprite->pOamData, oam);
     zero = 0;
     sprite->currentAnimationFrame = zero;
     zero8 = 0;
@@ -998,7 +998,7 @@ void UpdateCractusBossPose113(void)
   s16 velocity;
   u8 slot;
   u8 slot219;
-  register u32 value asm("r0");
+  register u32 value PIN("r0");
   UpdateCractusGraphicsAnimation((const u8 *) sCractusBossPose113GraphicsAnimation);
   sprite = &gCurrentSprite;
   index = sprite->work3;
@@ -1022,8 +1022,8 @@ void UpdateCractusBossPose113(void)
   {
     struct PrimarySpriteData *sprites;
     u32 stride;
-    register struct PrimarySpriteData *target asm("r0");
-    register u32 offset asm("r0");
+    register struct PrimarySpriteData *target PIN("r0");
+    register u32 offset PIN("r0");
     u32 basePlus4;
     sprites = gSpriteData;
     offset = sprite->work2;
@@ -1039,7 +1039,7 @@ void UpdateCractusBossPose113(void)
     offset *= stride;
     basePlus4 = ((u32) sprites) + 4;
     offset += basePlus4;
-    *((const struct AnimationFrame **) offset) = sCractusBossArmExtendedOam;
+    GP_SET(*((GBA_PTR(const struct AnimationFrame *) *) offset), sCractusBossArmExtendedOam);
     slot = SpriteUtilFindSprite(220, 0);
     slot219 = SpriteUtilFindSprite(219, 0);
     sprite->xPosition += 256;
@@ -1100,7 +1100,7 @@ void UpdateCractusBossPose112(void)
     if (state <= 15) {
         struct PrimarySpriteData *sprites;
         u32 stride;
-        register u32 address asm("r1");
+        register u32 address PIN("r1");
         struct PrimarySpriteData *target;
 
         sprites = gSpriteData;
@@ -1121,7 +1121,7 @@ void UpdateCractusBossPose112(void)
         struct PrimarySpriteData *sprites;
         u32 stride;
         u32 address;
-        register struct PrimarySpriteData *target asm("r1");
+        register struct PrimarySpriteData *target PIN("r1");
 
         if (state > 70) {
             sprite->xPosition -= 2;
@@ -1138,7 +1138,7 @@ void UpdateCractusBossPose112(void)
             target = (struct PrimarySpriteData *)address;
             target->yPosition -= 1;
         } else if (state == 60) {
-            sprite->pOamData = sCractusBossImpactOam;
+            GP_SET(sprite->pOamData, sCractusBossImpactOam);
             sprite->currentAnimationFrame = 0;
             sprite->animationTimer = 0;
             m4aSongNumStart(SE_CRACTUS_ARM_RISE);
@@ -1158,7 +1158,7 @@ void UpdateCractusBossPose112(void)
     } else if ((u8)(state - 101) <= 62) {
         struct PrimarySpriteData *sprites;
         u32 stride;
-        register u32 address asm("r1");
+        register u32 address PIN("r1");
         struct PrimarySpriteData *target;
 
         sprite->yPosition -= 1;
@@ -1180,7 +1180,7 @@ void UpdateCractusBossPose112(void)
     } else if ((u8)(state + 91) <= 14) {
         struct PrimarySpriteData *sprites;
         u32 stride;
-        register u32 address asm("r1");
+        register u32 address PIN("r1");
         struct PrimarySpriteData *target;
 
         sprites = gSpriteData;
@@ -1200,7 +1200,7 @@ void UpdateCractusBossPose112(void)
     } else if ((u8)(state + 75) <= 18) {
         struct PrimarySpriteData *sprites;
         u32 stride;
-        register u32 address asm("r1");
+        register u32 address PIN("r1");
         struct PrimarySpriteData *target;
 
         sprites = gSpriteData;
@@ -1223,7 +1223,7 @@ void UpdateCractusBossPose112(void)
         UpdateCractusGraphicsAnimation((const u8 *)sCractusBossAttackGraphicsAnimation);
         sprite->work3 = 0;
         sprite->pose = 15;
-        sprite->pOamData = sCractusBossReadyOam;
+        GP_SET(sprite->pOamData, sCractusBossReadyOam);
         sprite->currentAnimationFrame = 0;
         sprite->animationTimer = 0;
     }
@@ -1274,9 +1274,9 @@ void UpdateCractusBossPose15(void)
     const s16 *table;
     u16 velocity;
     u32 zero;
-    register u32 savedIndex asm("r8");
+    register u32 savedIndex PIN("r8");
     struct WarioData *wario;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     s32 signedVelocity;
 
     sprite = &gCurrentSprite;
@@ -1455,13 +1455,13 @@ void UpdateCractusBossPose18(void)
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *left;
     struct PrimarySpriteData *right;
-    register u32 slot220 asm("r6");
+    register u32 slot220 PIN("r6");
     u32 slot219;
     u8 *indexPtr;
-    register u8 *indexAddress asm("r1");
+    register u8 *indexAddress PIN("r1");
     u32 indexOffset;
     u32 index;
-    register const s16 *table asm("r5");
+    register const s16 *table PIN("r5");
     u32 entryAddress;
     u16 velocity;
     s32 signedVelocity;
@@ -1469,7 +1469,7 @@ void UpdateCractusBossPose18(void)
     u32 zero;
     struct PrimarySpriteData *sprites;
     u32 stride;
-    register u32 offset asm("r0");
+    register u32 offset PIN("r0");
 
     UpdateCractusGraphicsAnimation((const u8 *)sCractusBossHurtGraphicsAnimation);
     ended = 0;
@@ -1477,7 +1477,7 @@ void UpdateCractusBossPose18(void)
     slot219 = (u8)SpriteUtilFindSprite(219, 0);
     sprite = &gCurrentSprite;
     indexOffset = 42;
-    asm("" : "+r"(indexOffset));
+    ASM_BARRIER(: "+r"(indexOffset));
     indexOffset += (u32)sprite;
     indexAddress = (u8 *)indexOffset;
     indexPtr = indexAddress;
@@ -1638,13 +1638,13 @@ void UpdateCractusBossPose19(void)
         if (value != 0xFF) {
             {
                 u32 y;
-                register u32 offset asm("r1");
-                register u32 coordinate asm("r3");
+                register u32 offset PIN("r1");
+                register u32 coordinate PIN("r3");
                 offset = 230;
                 offset <<= 2;
-                asm("" : "+r"(offset));
+                ASM_BARRIER(: "+r"(offset));
                 y = offset;
-                asm("" : "+r"(y));
+                ASM_BARRIER(: "+r"(y));
                 coordinate = sprite->yPosition;
                 y += coordinate;
                 y = (u16)y;
@@ -1656,11 +1656,11 @@ void UpdateCractusBossPose19(void)
                 u32 address;
                 u32 velocity;
                 u32 loadZero;
-                register s32 signedLoad asm("r1");
-                register s32 signedVelocity asm("r12");
-                register struct PrimarySpriteData *current asm("r1");
-                register struct PrimarySpriteData *sprites asm("r3");
-                register u32 stride asm("r2");
+                register s32 signedLoad PIN("r1");
+                register s32 signedVelocity PIN("r12");
+                register struct PrimarySpriteData *current PIN("r1");
+                register struct PrimarySpriteData *sprites PIN("r3");
+                register u32 stride PIN("r2");
                 u32 target;
 
                 index = *indexPtr;
@@ -1670,9 +1670,9 @@ void UpdateCractusBossPose19(void)
                 velocity = *(const u16 *)address;
                 loadZero = 0;
                 signedLoad = *(const s16 *)((const u8 *)address + loadZero);
-                asm("" : "+r"(signedLoad));
+                ASM_BARRIER(: "+r"(signedLoad));
                 signedVelocity = signedLoad;
-                asm("" : "+r"(signedVelocity));
+                ASM_BARRIER(: "+r"(signedVelocity));
                 if (signedVelocity == 0x7FFF) {
                     address = (index - 1) << 1;
                     address = (u32)(address + (u8 *)table);
@@ -1725,7 +1725,7 @@ void UpdateCractusBossPose19(void)
         if (gSpriteCollisionTileType != 17) {
             struct PrimarySpriteData *sprites;
             u32 stride;
-            register u32 target asm("r1");
+            register u32 target PIN("r1");
 
             sprites = gSpriteData;
             stride = sizeof(struct PrimarySpriteData);
@@ -1762,7 +1762,7 @@ be50_no_reaction:
                 sprite->work2 = 32;
                 *work3 = warioReaction;
                 sprite->pose = 114;
-                sprite->pOamData = sCractusBossDamagedOam;
+                GP_SET(sprite->pOamData, sCractusBossDamagedOam);
                 sprite->currentAnimationFrame = warioReaction;
                 clearZero = 0;
                 sprite->animationTimer = warioReaction;
@@ -1788,12 +1788,12 @@ be50_no_reaction:
                 u32 left;
                 u32 clearZero;
                 struct PrimarySpriteData *clearBase;
-                register u32 clearAddress asm("r0");
+                register u32 clearAddress PIN("r0");
 
                 sprite->work2 = 16;
                 *work3 = warioReaction;
                 sprite->pose = 20;
-                sprite->pOamData = sCractusBossDamagedOam;
+                GP_SET(sprite->pOamData, sCractusBossDamagedOam);
                 sprite->currentAnimationFrame = warioReaction;
                 sprite->animationTimer = warioReaction;
                 gCuckooCondorMoveRight = 1;
@@ -1848,7 +1848,7 @@ be50_reaction:
             *work2 = 32;
             *work3 = zero;
             sprite->pose = 116;
-            sprite->pOamData = sCractusBossDamagedOam;
+            GP_SET(sprite->pOamData, sCractusBossDamagedOam);
             sprite->currentAnimationFrame = zero;
             clearZero = 0;
             sprite->animationTimer = zero;
@@ -1905,7 +1905,7 @@ void UpdateCractusBossPose114(void)
         if (gSpriteCollisionTileType != 17) {
             struct PrimarySpriteData *sprites;
             u32 stride;
-            register u32 address asm("r1");
+            register u32 address PIN("r1");
             struct PrimarySpriteData *target;
 
             sprite->yPosition += 8;
@@ -1934,9 +1934,9 @@ void UpdateCractusBossPose114(void)
         current = &gCurrentSprite;
         work3 = &current->work3;
         {
-            register s32 maskSeed asm("r1");
+            register s32 maskSeed PIN("r1");
             maskSeed = -1;
-            asm("" : : "r"(maskSeed));
+            ASM_BARRIER(: : "r"(maskSeed));
             mask = maskSeed;
         }
         *work3 = 255;
@@ -1947,7 +1947,7 @@ void UpdateCractusBossPose114(void)
         if (gSpriteCollisionTileType != 17) {
             struct PrimarySpriteData *sprites;
             u32 stride;
-            register u32 address asm("r1");
+            register u32 address PIN("r1");
             struct PrimarySpriteData *target;
 
             sprites = gSpriteData;
@@ -1975,7 +1975,7 @@ void UpdateCractusBossPose114(void)
             if (countByte != 0) {
                 struct PrimarySpriteData *sprites;
                 u32 stride;
-                register u32 address asm("r1");
+                register u32 address PIN("r1");
                 struct PrimarySpriteData *target;
 
                 current->yPosition -= 12;
@@ -2017,7 +2017,7 @@ void UpdateCractusBossPose116(void)
         if (gSpriteCollisionTileType != 17) {
             struct PrimarySpriteData *sprites;
             u32 stride;
-            register u32 address asm("r1");
+            register u32 address PIN("r1");
             struct PrimarySpriteData *target;
 
             sprite->yPosition += 8;
@@ -2044,7 +2044,7 @@ void UpdateCractusBossPose116(void)
     if (gSpriteCollisionTileType != 17) {
         struct PrimarySpriteData *sprites;
         u32 stride;
-        register u32 address asm("r1");
+        register u32 address PIN("r1");
         struct PrimarySpriteData *target;
 
         sprites = gSpriteData;
@@ -2065,7 +2065,7 @@ void UpdateCractusBossPose116(void)
         if (gCurrentSprite.work2 != 0) {
             struct PrimarySpriteData *sprites;
             u32 stride;
-            register u32 address asm("r1");
+            register u32 address PIN("r1");
             struct PrimarySpriteData *target;
 
             gCurrentSprite.yPosition -= 12;
@@ -2105,7 +2105,7 @@ void UpdateCractusBossPose20(void)
     if (sprite->work2 != 0) {
         struct PrimarySpriteData *sprites;
         u32 stride;
-        register u32 address asm("r1");
+        register u32 address PIN("r1");
         struct PrimarySpriteData *target;
 
         sprite->work2--;
@@ -2134,7 +2134,7 @@ void UpdateCractusBossPose20(void)
     if (gSpriteCollisionTileType != 17) {
         struct PrimarySpriteData *sprites;
         u32 stride;
-        register u32 address asm("r1");
+        register u32 address PIN("r1");
         struct PrimarySpriteData *target;
 
         gCurrentSprite.yPosition += 16;
@@ -2152,7 +2152,7 @@ void UpdateCractusBossPose20(void)
         target->yPosition += 16;
     } else {
         gCurrentSprite.pose = 21;
-        gCurrentSprite.pOamData = sCractusBossImpactOam;
+        GP_SET(gCurrentSprite.pOamData, sCractusBossImpactOam);
         gCurrentSprite.currentAnimationFrame = 0;
         gCurrentSprite.animationTimer = 0;
         if (gCurrentSprite.health <= 6) {
@@ -2168,7 +2168,7 @@ void UpdateCractusBossPose20(void)
                 struct PrimarySpriteData *sprites;
                 u32 stride;
                 u32 address;
-                register u8 *work asm("r0");
+                register u8 *work PIN("r0");
                 u32 delay;
 
                 sprites = gSpriteData;
@@ -2190,7 +2190,7 @@ void UpdateCractusBossPose20(void)
                 struct PrimarySpriteData *sprites;
                 u32 stride;
                 u32 address;
-                register u8 *work asm("r0");
+                register u8 *work PIN("r0");
                 u32 delay;
 
                 sprites = gSpriteData;
@@ -2219,13 +2219,13 @@ void UpdateCractusBossPose21(void)
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *sprites;
     struct PrimarySpriteData *target;
-    register u32 slot220 asm("r6");
+    register u32 slot220 PIN("r6");
     u32 slot219;
     u8 *timer;
     u32 value;
-    register u32 speed asm("r5");
+    register u32 speed PIN("r5");
     u32 stride;
-    register u32 address asm("r1");
+    register u32 address PIN("r1");
 
     initial = &gCurrentSprite;
     if (initial->health <= 6 && (*(u32 *)&initial->animationTimer & 0xFFFFFF) == 0x10003) {
@@ -2285,7 +2285,7 @@ void UpdateCractusBossPose21(void)
 
     func_8023BFC(sprite->yPosition, sprite->xPosition - 128);
     if (gSpriteCollisionTileType == 17) {
-        sprite->pOamData = sCractusBossReadyOam;
+        GP_SET(sprite->pOamData, sCractusBossReadyOam);
         sprite->currentAnimationFrame = speed;
         {
             u32 zero;
@@ -2348,12 +2348,12 @@ void UpdateCractusBossPose22(void)
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *sprites;
     struct PrimarySpriteData *target;
-    register u32 slot220 asm("r5");
-    register u32 slot219 asm("r4");
+    register u32 slot220 PIN("r5");
+    register u32 slot219 PIN("r4");
     u32 value;
     u32 size;
     u8 *timer;
-    register u32 timerValue asm("r1");
+    register u32 timerValue PIN("r1");
 
     sprite = &gCurrentSprite;
     if (sprite->health <= 6 && (*(u32 *)&sprite->animationTimer & 0xFFFFFF) == 0x50003) {
@@ -2397,7 +2397,7 @@ void UpdateCractusBossPose49(void)
     struct PrimarySpriteData *initial;
     struct PrimarySpriteData *sprite;
     u32 zeroR1;
-    register u32 zeroR0 asm("r0");
+    register u32 zeroR0 PIN("r0");
     u32 zeroR4;
     struct PrimarySpriteData *sprites;
     u32 stride;
@@ -2407,7 +2407,7 @@ void UpdateCractusBossPose49(void)
     struct PrimarySpriteData *current;
     u32 zeroR2;
     u8 *work;
-    register u8 *global asm("r0");
+    register u8 *global PIN("r0");
     u32 health;
     u32 coordinate;
 
@@ -2431,7 +2431,7 @@ void UpdateCractusBossPose49(void)
     global = (u8*)&gBossState;
     *global = zeroR1;
     sprite = &gCurrentSprite;
-    sprite->pOamData = sCractusBossDamagedOam;
+    GP_SET(sprite->pOamData, sCractusBossDamagedOam);
     zeroR0 = 0;
     *(volatile u8 *)&sprite->currentAnimationFrame = zeroR0;
     zeroR4 = 0;
@@ -2484,13 +2484,13 @@ void HandleCractusBossDamage(void)
     u32 zero;
     u32 value;
     u32 extent;
-    register u32 health asm("r1");
-    register u8 *globalR0 asm("r0");
-    register u8 *globalR1 asm("r1");
+    register u32 health PIN("r1");
+    register u8 *globalR0 PIN("r0");
+    register u8 *globalR1 PIN("r1");
     u8 *globalR2;
     u8 *fieldR0;
-    register u8 *fieldR1 asm("r1");
-    register u32 zeroR1 asm("r1");
+    register u8 *fieldR1 PIN("r1");
+    register u32 zeroR1 PIN("r1");
 
     sprite = &gCurrentSprite;
     zero = 0;
@@ -2625,7 +2625,7 @@ void UpdateCractusBossPose50(void)
             if (collision != 0) {
                 struct PrimarySpriteData *base;
                 u32 stride;
-                register struct PrimarySpriteData *child asm("r1");
+                register struct PrimarySpriteData *child PIN("r1");
 
                 sprite->yPosition -= 2;
                 base = gSpriteData;
@@ -2661,7 +2661,7 @@ void UpdateCractusBossPose50(void)
             if (collision != 0) {
                 struct PrimarySpriteData *base;
                 u32 stride;
-                register struct PrimarySpriteData *child asm("r1");
+                register struct PrimarySpriteData *child PIN("r1");
 
                 sprite->yPosition -= 2;
                 base = gSpriteData;
@@ -2674,7 +2674,7 @@ void UpdateCractusBossPose50(void)
             {
                 struct PrimarySpriteData *base;
                 u32 stride;
-                register struct PrimarySpriteData *child asm("r1");
+                register struct PrimarySpriteData *child PIN("r1");
 
                 base = gSpriteData;
                 stride = sizeof(struct PrimarySpriteData);
@@ -2761,7 +2761,7 @@ void UpdateCractusBossPose109(void)
             if (gSpriteCollisionTileType == 0) {
                 struct PrimarySpriteData *base;
                 u32 stride;
-                register struct PrimarySpriteData *child asm("r1");
+                register struct PrimarySpriteData *child PIN("r1");
 
                 sprite->yPosition += 2;
                 base = gSpriteData;
@@ -2777,7 +2777,7 @@ void UpdateCractusBossPose109(void)
                 struct PrimarySpriteData *left;
                 struct PrimarySpriteData *right;
                 u32 zero;
-                register u8 *work asm("r0");
+                register u8 *work PIN("r0");
 
                 HandleCractusBossDamage();
                 base = gSpriteData;
@@ -2800,7 +2800,7 @@ void UpdateCractusBossPose109(void)
             if (gSpriteCollisionTileType == 0) {
                 struct PrimarySpriteData *base;
                 u32 stride;
-                register struct PrimarySpriteData *child asm("r1");
+                register struct PrimarySpriteData *child PIN("r1");
 
                 sprite->yPosition += 2;
                 base = gSpriteData;
@@ -2813,7 +2813,7 @@ void UpdateCractusBossPose109(void)
             {
                 struct PrimarySpriteData *base;
                 u32 stride;
-                register struct PrimarySpriteData *child asm("r1");
+                register struct PrimarySpriteData *child PIN("r1");
 
                 base = gSpriteData;
                 stride = sizeof(struct PrimarySpriteData);
@@ -2874,7 +2874,7 @@ void UpdateCractusBossPose122(void)
     field = &sprite->work2;
     zero = 0;
     *field = value;
-    sprite->pOamData = sCractusBossDamagedOam;
+    GP_SET(sprite->pOamData, sCractusBossDamagedOam);
     sprite->currentAnimationFrame = zero;
     sprite->animationTimer = zero;
     sprite->work0 = 0;
@@ -2912,7 +2912,7 @@ void UpdateCractusBossPose123(void)
     sprite = &gCurrentSprite;
     if (sprite->health == sprite->work2) {
         sprite->pose = 24;
-        sprite->pOamData = sCractusBossIntroOam;
+        GP_SET(sprite->pOamData, sCractusBossIntroOam);
         sprite->currentAnimationFrame = 0;
         sprite->animationTimer = 0;
         sprite->work0 = 0;
@@ -2939,17 +2939,17 @@ void InitCractusStemSegment(void)
     struct PrimarySpriteData *sprite;
     volatile u8 *bytePtr;
     volatile u8 *hitboxPtr;
-    register u32 status asm("r0");
+    register u32 status PIN("r0");
     u32 oldStatus;
-    register u32 zeroByte asm("r2");
+    register u32 zeroByte PIN("r2");
     u32 zeroHalf;
-    register u32 statusBits asm("r2");
+    register u32 statusBits PIN("r2");
     const struct AnimationFrame *animation;
 
     sprite = &gCurrentSprite;
     oldStatus = sprite->status;
     statusBits = 0x8408;
-    asm("" : "+r"(statusBits));
+    ASM_BARRIER(: "+r"(statusBits));
     status = statusBits;
     zeroByte = 0;
     zeroHalf = 0;
@@ -2990,7 +2990,7 @@ void InitCractusStemSegment(void)
         case 3: animation = sCractusStemSegment3Oam; break;
         default: animation = sCractusStemSegment4Oam; break;
     }
-    ((struct PrimarySpriteData *)bytePtr)->pOamData = animation;
+    GP_SET(((struct PrimarySpriteData *)bytePtr)->pOamData, animation);
     {
         u32 roomSlot;
 
@@ -3070,21 +3070,21 @@ end:
 
 void InitCractusArmSegmentCommon(void)
 {
-    register struct PrimarySpriteData *sprite asm("r12");
+    register struct PrimarySpriteData *sprite PIN("r12");
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 zeroByte;
-    register u32 zeroHalf asm("r3");
-    register u32 statusBits asm("r2");
-    register u8 *fieldR1 asm("r1");
+    register u32 zeroHalf PIN("r3");
+    register u32 statusBits PIN("r2");
+    register u8 *fieldR1 PIN("r1");
     u8 *fieldR0;
 
     sprite = &gCurrentSprite;
     temp = sprite->status;
     statusBits = 0x8408;
-    asm("" : "+r"(statusBits));
+    ASM_BARRIER(: "+r"(statusBits));
     value = statusBits;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zeroByte = 0;
     zeroHalf = 0;
     value |= temp;
@@ -3119,7 +3119,7 @@ void InitCractusArmSegmentCommon(void)
 
 void InitCractusArmSegmentA(void)
 {
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
     const struct AnimationFrame *animation;
 
     InitCractusArmSegmentCommon();
@@ -3127,7 +3127,7 @@ void InitCractusArmSegmentA(void)
         case 0:
             sprite = &gCurrentSprite;
             sprite->status |= 0x80;
-            sprite->pOamData = sCractusArmSegmentARootOam;
+            GP_SET(sprite->pOamData, sCractusArmSegmentARootOam);
             sprite->work0 = 224;
             goto end;
         case 1:
@@ -3141,7 +3141,7 @@ void InitCractusArmSegmentA(void)
         case 3:
             sprite = &gCurrentSprite;
             animation = sCractusArmSegmentA3Oam;
-            asm volatile("" ::: "memory");
+            ASM_BARRIER_VOLATILE(::: "memory");
             break;
         case 4:
             sprite = &gCurrentSprite;
@@ -3152,14 +3152,14 @@ void InitCractusArmSegmentA(void)
             animation = sCractusSegmentOam;
             break;
     }
-    sprite->pOamData = animation;
+    GP_SET(sprite->pOamData, animation);
 end:
     ;
 }
 
 void InitCractusArmSegmentB(void)
 {
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
     const struct AnimationFrame *animation;
 
     InitCractusArmSegmentCommon();
@@ -3167,7 +3167,7 @@ void InitCractusArmSegmentB(void)
         case 0:
             sprite = &gCurrentSprite;
             sprite->status |= 0x80;
-            sprite->pOamData = sCractusArmSegmentBRootOam;
+            GP_SET(sprite->pOamData, sCractusArmSegmentBRootOam);
             sprite->work0 = 224;
             sprite->warioCollision = 13;
             goto end;
@@ -3182,7 +3182,7 @@ void InitCractusArmSegmentB(void)
         case 3:
             sprite = &gCurrentSprite;
             animation = sCractusArmSegmentB3Oam;
-            asm volatile("" ::: "memory");
+            ASM_BARRIER_VOLATILE(::: "memory");
             break;
         case 4:
             sprite = &gCurrentSprite;
@@ -3193,7 +3193,7 @@ void InitCractusArmSegmentB(void)
             animation = sCractusSegmentOam;
             break;
     }
-    sprite->pOamData = animation;
+    GP_SET(sprite->pOamData, animation);
 end:
     ;
 }
@@ -3272,144 +3272,88 @@ void UpdateCractusArmSegmentBPose23(void)
 
 void UpdateCractusArmSegmentPose24(void)
 {
-    struct PrimarySpriteData *sprite;
     u32 slot;
-    register const s16 *table asm("r5");
-    register u8 *indexPtr asm("r12");
+    register const s16 *entry PIN("r0");
+    register const s16 *table PIN("r5");
+    u8 *indexPtr;
     u32 index;
-    register u32 velocity asm("r4");
-    s32 signedVelocity;
+    register u32 velocity PIN("r4");
+    register u32 base PIN("r0");
+    register u32 stride PIN("r1");
+    register s32 pose PIN("r2");
+    struct PrimarySpriteData *parent;
+    struct PrimarySpriteData *sprite;
 
     slot = SpriteUtilFindSpriteSlot(216);
     sprite = &gCurrentSprite;
     if (sprite->globalID == 219) {
-        u32 pointer;
-        pointer = 41;
-        asm("" : "+r"(pointer));
-        pointer += (u32)sprite;
-        indexPtr = (u8 *)pointer;
-        index = *(u8 *)pointer;
+        indexPtr = &sprite->work2;
+        index = *indexPtr;
         table = sCractusArmPose24XVelocityA;
+        entry = (const s16*)(index << 1);
+        entry = (const s16*)((u32)entry + (u32)table);
+        velocity = *(const u16*)entry;
+        if (*entry == 0x7FFF) {
+            velocity = (u16)table[0];
+            index = 0;
+        }
+        *indexPtr = index + 1;
+        sprite->xPosition += velocity;
     } else {
-        register u32 pointer asm("r7");
-        pointer = 41;
-        pointer -= -(int)sprite;
-        indexPtr = (u8 *)pointer;
-        /* Keep the byte load based directly on r7 without an intermediate copy. */
-        asm("ldrb %0, [%1, #0]" : "=r"(index) : "r"(pointer));
+        indexPtr = &sprite->work2;
+        index = *indexPtr;
         table = sCractusArmPose24XVelocityB;
+        entry = (const s16*)(index << 1);
+        entry = (const s16*)((u32)entry + (u32)table);
+        velocity = *(const u16*)entry;
+        if (*entry == 0x7FFF) {
+            velocity = (u16)table[0];
+            index = 0;
+        }
+        *indexPtr = index + 1;
+        sprite->xPosition += velocity;
+    }
+
+    base = (u32)gSpriteData;
+    stride = sizeof(struct PrimarySpriteData);
+    stride *= slot;
+    parent = (struct PrimarySpriteData*)(stride + base);
+    pose = parent->pose;
+    switch (pose) {
+    case 110:
+    case 111:
+        return;
+    case 113:
+        gCurrentSprite.yPosition = parent->yPosition + 144;
+        return;
+    case 15:
+        {
+            register u32 zero PIN("r1");
+            parent = &gCurrentSprite;
+            zero = 0;
+            parent->pose = pose;
+            gCurrentSprite.work2 = zero;
+            gCurrentSprite.work1 = zero;
+            return;
+        }
+    case 112:
+        UpdateCractusArmAngleTowardWario();
+        break;
     }
 
     {
-        u32 offset;
-        const s16 *entry;
-        s32 zero;
-        offset = index << 1;
-        offset += (u32)table;
-        entry = (const s16 *)offset;
-        velocity = *(const u16 *)entry;
-        zero = 0;
-        signedVelocity = *(const s16 *)((const u8 *)entry + zero);
-    }
-    if (signedVelocity == 0x7FFF) {
-        velocity = *(const u16 *)table;
+    register struct PrimarySpriteData *ySprite PIN("r4");
+    u32 yVelocity;
+    ySprite = &gCurrentSprite;
+    indexPtr = &ySprite->work3;
+    index = *indexPtr;
+    yVelocity = (u16)sCractusBossIntroYVelocity[index];
+    if (sCractusBossIntroYVelocity[index] == 0x7FFF) {
+        yVelocity = (u16)sCractusBossIntroYVelocity[0];
         index = 0;
     }
-    {
-        u32 nextIndex;
-        register u8 *destination asm("r1");
-        nextIndex = index + 1;
-        destination = indexPtr;
-        *destination = nextIndex;
-    }
-    sprite->xPosition += velocity;
-
-    {
-        struct PrimarySpriteData *sprites;
-        register u32 size asm("r1");
-        struct PrimarySpriteData *parent;
-        s32 pose;
-
-        sprites = gSpriteData;
-        size = sizeof(struct PrimarySpriteData);
-        size *= slot;
-        parent = (struct PrimarySpriteData *)(size + (u32)sprites);
-        pose = parent->pose;
-        switch (pose) {
-        case 110:
-        case 111:
-            return;
-        case 113:
-            {
-                struct PrimarySpriteData *current;
-                u32 position;
-                current = &gCurrentSprite;
-                position = parent->yPosition;
-                position += 144;
-                current->yPosition = position;
-            }
-            return;
-        case 15:
-            {
-                struct PrimarySpriteData *current;
-                register u32 zero asm("r1");
-                u8 *field;
-                current = &gCurrentSprite;
-                zero = 0;
-                current->pose = pose;
-                field = &current->work2;
-                *field = zero;
-                current->work1 = zero;
-            }
-            return;
-        case 112:
-            UpdateCractusArmAngleTowardWario();
-            break;
-        }
-    }
-
-    {
-        struct PrimarySpriteData *current;
-        register u8 *field asm("r6");
-        register u8 *destination;
-        const s16 *verticalTable;
-        u32 verticalIndex;
-        u32 verticalVelocity;
-        s32 signedVertical;
-        const s16 *entry;
-
-        current = &gCurrentSprite;
-        field = (u8 *)42;
-        asm("" : "+r"(field));
-        field = (u8 *)((u32)field + (u32)current);
-        destination = field;
-        verticalIndex = *field;
-        verticalTable = sCractusBossIntroYVelocity;
-        {
-            u32 offset;
-            offset = verticalIndex << 1;
-            offset += (u32)verticalTable;
-            entry = (const s16 *)offset;
-        }
-        verticalVelocity = *(const u16 *)entry;
-        {
-            u32 loadZero;
-            loadZero = 0;
-            signedVertical = *(const s16 *)((const u8 *)entry + loadZero);
-            asm("" : : "r"(field));
-        }
-        if (signedVertical == 0x7FFF) {
-            verticalVelocity = *(const u16 *)verticalTable;
-            verticalIndex = 0;
-        }
-        {
-            u32 nextIndex;
-            register u8 *target;
-            nextIndex = verticalIndex + 1;
-            target = destination;
-            *target = nextIndex;
-        }
-        current->yPosition += verticalVelocity;
+    *indexPtr = index + 1;
+    ySprite->yPosition += yVelocity;
     }
 }
 
@@ -3433,7 +3377,7 @@ void UpdateCractusArmSegmentPose15(void)
         bodyPose = sprites[bodySlot].pose;
         if (bodyPose == 116) {
         struct PrimarySpriteData *sprite;
-        register u8 *work0 asm("r1");
+        register u8 *work0 PIN("r1");
 
         sprite = &gCurrentSprite;
         (void)*(volatile u8 *)&sprite->globalID;
@@ -3560,13 +3504,13 @@ void UpdateCractusArmSegmentPose15(void)
         shifted <<= 16;
         yDelta = shifted >> 20;
         {
-            register u32 timerValue asm("r0");
+            register u32 timerValue PIN("r0");
             timerValue = gSpriteAiDynamicGraphicsTimer;
             if (yDelta > timerValue)
                 gCurrentSprite.work3 = timerValue;
             else {
                 gCurrentSprite.work3 = yDelta;
-                asm("" : : "r"(timerValue));
+                ASM_BARRIER(: : "r"(timerValue));
             }
         }
         gCurrentSprite.work1 = gBgAnimationTimer + gBgAnimationFrame;
@@ -3580,13 +3524,13 @@ void UpdateCractusArmSegmentPose15(void)
         shifted <<= 16;
         yDelta = shifted >> 20;
         {
-            register u32 timerValue asm("r0");
+            register u32 timerValue PIN("r0");
             timerValue = gSpriteAiDynamicGraphicsTimer;
             if (yDelta > timerValue)
                 gCurrentSprite.work3 = timerValue;
             else {
                 gCurrentSprite.work3 = yDelta;
-                asm("" : : "r"(timerValue));
+                ASM_BARRIER(: : "r"(timerValue));
             }
         }
         gCurrentSprite.work1 = gBgAnimationTimer + gBgAnimationFrame;
@@ -3599,8 +3543,8 @@ void UpdateCractusArmSegmentPose110(void)
 {
     u8 *sprite;
     u8 *timer;
-    register u32 value asm("r0");
-    register u32 timerValue asm("r2");
+    register u32 value PIN("r0");
+    register u32 timerValue PIN("r2");
     u8 *global;
     s32 threshold;
     u8 *divisorPtr;
@@ -3664,7 +3608,7 @@ void UpdateCractusArmSegmentPose111(void)
     u32 slot;
     struct PrimarySpriteData *sprites;
     u32 stride;
-    register struct PrimarySpriteData *target asm("r1");
+    register struct PrimarySpriteData *target PIN("r1");
     u32 zero;
     struct PrimarySpriteData *current;
     u32 pose;
@@ -3730,8 +3674,8 @@ void UpdateCractusArmSegmentPose112(void)
 {
     u8 *sprite;
     u8 *timer;
-    register u32 value asm("r0");
-    register u32 timerValue asm("r2");
+    register u32 value PIN("r0");
+    register u32 timerValue PIN("r2");
     u8 *global;
     s32 threshold;
     u8 *divisorPtr;
@@ -3792,11 +3736,11 @@ void UpdateCractusArmSegmentPose113(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 slot;
     struct PrimarySpriteData *sprites;
     u32 stride;
-    register struct PrimarySpriteData *target asm("r1");
+    register struct PrimarySpriteData *target PIN("r1");
     u32 zero;
     struct PrimarySpriteData *current;
     u32 pose;
@@ -3863,21 +3807,21 @@ update:
 
 void InitCractusStemTip(void)
 {
-    register struct PrimarySpriteData *sprite asm("r12");
+    register struct PrimarySpriteData *sprite PIN("r12");
     u32 value;
-    register u32 temp asm("r1");
+    register u32 temp PIN("r1");
     u32 zeroByte;
-    register u32 zeroHalf asm("r3");
-    register u32 statusBits asm("r2");
-    register u8 *fieldR1 asm("r1");
+    register u32 zeroHalf PIN("r3");
+    register u32 statusBits PIN("r2");
+    register u8 *fieldR1 PIN("r1");
     u8 *fieldR0;
 
     sprite = &gCurrentSprite;
     temp = sprite->status;
     statusBits = 0x8408;
-    asm("" : "+r"(statusBits));
+    ASM_BARRIER(: "+r"(statusBits));
     value = statusBits;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zeroByte = 0;
     zeroHalf = 0;
     value |= temp;
@@ -3916,7 +3860,7 @@ void UpdateCractusStemTip(void)
 {
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *sprites;
-    register u32 slot asm("r0");
+    register u32 slot PIN("r0");
     u32 size;
     u8 *workIp;
     u8 *workR4;
@@ -3943,12 +3887,12 @@ void InitCractusDefeatPiece(void)
 {
     struct PrimarySpriteData *sprite;
     u32 value;
-    register u32 temp asm("r1");
-    register u32 zeroByte asm("r2");
+    register u32 temp PIN("r1");
+    register u32 zeroByte PIN("r2");
     u32 zeroHalf;
-    register u32 statusBits asm("r2");
+    register u32 statusBits PIN("r2");
     u8 *fieldR1;
-    register u8 *fieldR0 asm("r0");
+    register u8 *fieldR0 PIN("r0");
 
     sprite = &gCurrentSprite;
     zeroHalf = 0;
@@ -3957,7 +3901,7 @@ void InitCractusDefeatPiece(void)
     fieldR1[26] = value;
     temp = *(u16 *)fieldR1;
     statusBits = 0x400;
-    asm("" : "+r"(statusBits));
+    ASM_BARRIER(: "+r"(statusBits));
     value = statusBits;
     zeroByte = 0;
     value |= temp;
@@ -4001,7 +3945,7 @@ void InitCractusDefeatPiece(void)
 void UpdateCractusDefeatPiecePose24(void)
 {
     u32 value;
-    register struct PrimarySpriteData *sprite asm("r1");
+    register struct PrimarySpriteData *sprite PIN("r1");
 
     value = gWarioData.reaction;
     if (value != 0) {
@@ -4018,7 +3962,7 @@ void UpdateCractusDefeatPiecePose16(void)
     u8 *timer;
     u8 *indexPtr;
     u32 mask;
-    register u32 timerValue asm("r1");
+    register u32 timerValue PIN("r1");
     u32 index;
     u32 velocity;
     s32 signedVelocity;
@@ -4074,7 +4018,7 @@ void UpdateCractusDefeatPiecePose18(void)
     u8 *timer;
     u8 *indexPtr;
     u32 mask;
-    register u32 timerValue asm("r1");
+    register u32 timerValue PIN("r1");
     u32 index;
     u32 velocity;
     s32 signedVelocity;
@@ -4125,12 +4069,12 @@ void UpdateCractusDefeatPiecePose18(void)
 
 void InitCractusDefeatAttachment(void)
 {
-    register struct PrimarySpriteData *sprite asm("r12");
+    register struct PrimarySpriteData *sprite PIN("r12");
     u32 value;
-    register u32 temp asm("r1");
-    register u32 collision asm("r2");
-    register u32 zeroByte asm("r3");
-    register u32 zeroHalf asm("r4");
+    register u32 temp PIN("r1");
+    register u32 collision PIN("r2");
+    register u32 zeroByte PIN("r3");
+    register u32 zeroHalf PIN("r4");
 
     sprite = &gCurrentSprite;
     zeroHalf = 0;
@@ -4139,9 +4083,9 @@ void InitCractusDefeatAttachment(void)
     ((struct PrimarySpriteData *)temp)->drawPriority = value;
     temp = *(u16 *)temp;
     collision = 0x400;
-    asm("" : "+r"(collision));
+    ASM_BARRIER(: "+r"(collision));
     value = collision;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zeroByte = 0;
     value |= temp;
     temp = 0xFFFB;
@@ -4183,7 +4127,7 @@ void UpdateCractusDefeatAttachment(void)
 {
     struct PrimarySpriteData *sprite;
     struct PrimarySpriteData *sprites;
-    register struct PrimarySpriteData *parent asm("r4");
+    register struct PrimarySpriteData *parent PIN("r4");
     u32 value;
     u32 slot;
     u32 size;
@@ -4208,18 +4152,18 @@ void UpdateCractusDefeatAttachment(void)
 void InitCractusProjectile(void)
 {
     struct PrimarySpriteData *sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 temp;
-    register u32 extent asm("r2");
-    register u32 zeroByte asm("r3");
+    register u32 extent PIN("r2");
+    register u32 zeroByte PIN("r3");
     u32 zeroHalf;
 
     sprite = &gCurrentSprite;
     temp = sprite->status;
     extent = 0x400;
-    asm("" : "+r"(extent));
+    ASM_BARRIER(: "+r"(extent));
     value = extent;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     zeroByte = 0;
     zeroHalf = 0;
     value |= temp;
@@ -4234,7 +4178,7 @@ void InitCractusProjectile(void)
     sprite->hitboxExtentDown = 8;
     sprite->hitboxExtentLeft = 8;
     sprite->hitboxExtentRight = 8;
-    sprite->pOamData = sCractusProjectileFallingOam;
+    GP_SET(sprite->pOamData, sCractusProjectileFallingOam);
     sprite->currentAnimationFrame = zeroByte;
     sprite->animationTimer = zeroHalf;
     sprite->work0 = 7;
@@ -4252,11 +4196,11 @@ void UpdateCractusProjectilePose16(void)
 {
     struct PrimarySpriteData *base;
     struct PrimarySpriteData *sprite;
-    register struct PrimarySpriteData *current asm("r4");
+    register struct PrimarySpriteData *current PIN("r4");
     u8 *timer;
     u8 *indexPtr;
-    register const s16 *table asm("r6");
-    register u32 value asm("r0");
+    register const s16 *table PIN("r6");
+    register u32 value PIN("r0");
     u32 timerValue;
     u32 index;
     u32 velocity;
@@ -4273,7 +4217,7 @@ void UpdateCractusProjectilePose16(void)
         timerValue = (u8)value;
         if (timerValue == 0) {
             value = (u32)sCractusProjectileActiveOam;
-            sprite->pOamData = (const struct AnimationFrame *)value;
+            GP_SET(sprite->pOamData, (const struct AnimationFrame *)value);
             sprite->currentAnimationFrame = timerValue;
             sprite->animationTimer = timerValue;
         }
@@ -4284,14 +4228,14 @@ void UpdateCractusProjectilePose16(void)
     velocity = value;
     value = gSpriteCollisionResult;
     if (value != 0) {
-        register u32 zeroByte asm("r1");
+        register u32 zeroByte PIN("r1");
         u32 zeroHalf;
 
         zeroByte = 0;
         zeroHalf = 0;
         current->yPosition = velocity;
         value = (u32)sCractusProjectileLandedOam;
-        current->pOamData = (const struct AnimationFrame *)value;
+        GP_SET(current->pOamData, (const struct AnimationFrame *)value);
         current->currentAnimationFrame = zeroByte;
         current->animationTimer = zeroHalf;
         {
@@ -4310,7 +4254,7 @@ void UpdateCractusProjectilePose16(void)
     }
 
     value = 42;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     value += (u32)current;
     indexPtr = (u8 *)value;
     index = *(u8 *)value;
@@ -4320,10 +4264,10 @@ void UpdateCractusProjectilePose16(void)
     velocity = *(const u16 *)value;
     zero = 0;
     signedVelocity = *(const s16 *)((const u8 *)value + zero);
-    asm("" : : "r"(sprite));
+    ASM_BARRIER(: : "r"(sprite));
     if (signedVelocity == 0x7FFF) {
         u32 offset;
-        register u32 yPosition asm("r0");
+        register u32 yPosition PIN("r0");
 
         offset = index - 1;
         offset <<= 1;
@@ -4352,7 +4296,7 @@ void InitCractusProjectileDespawn(void)
     u8 *timer;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sCractusProjectileDespawnOam;
+    GP_SET(sprite->pOamData, sCractusProjectileDespawnOam);
     value = 0;
     sprite->currentAnimationFrame = value;
     sprite->animationTimer = value;
@@ -4431,7 +4375,7 @@ void SpriteCractusBoss(void)
     u8 *globalBase;
     u32 timerValue;
     u8 *globalTimer;
-    register struct PrimarySpriteData *sprite asm("r2");
+    register struct PrimarySpriteData *sprite PIN("r2");
 
     globalBase = (u8*)&gCuckooCondorPendulumLength;
     timerValue = *globalBase;
@@ -4441,7 +4385,7 @@ void SpriteCractusBoss(void)
         if (timerValue == 60 || timerValue == 1) {
             u8 *base;
             u8 *work;
-            register u32 zero asm("r2");
+            register u32 zero PIN("r2");
 
             base = (u8 *)&gCurrentSprite;
             work = base + 39;
@@ -4704,7 +4648,7 @@ void SpriteCractusArmSegment(void)
         register struct PrimarySpriteData *sprite;
         const s16 *table;
         u8 *anglePtr;
-        register s32 trig asm("r4");
+        register s32 trig PIN("r4");
         s32 scale;
         u32 offset;
         s32 zero;
@@ -4790,13 +4734,13 @@ void SpriteCractusProjectile(void)
 
 void SpriteCractusImpactEffect(void)
 {
-    register u8 *sprite asm("r12");
+    register u8 *sprite PIN("r12");
     u32 value;
     u32 temp;
-    register u32 extent asm("r2");
-    register u32 zero asm("r3");
+    register u32 extent PIN("r2");
+    register u32 zero PIN("r3");
     u32 pose;
-    register u8 *timer asm("r1");
+    register u8 *timer PIN("r1");
 
     sprite = (u8 *)&gCurrentSprite;
     value = 1;
@@ -4807,9 +4751,9 @@ void SpriteCractusImpactEffect(void)
         temp = *(u16 *)temp;
         extent = 128;
         extent <<= 3;
-        asm("" : "+r"(extent));
+        ASM_BARRIER(: "+r"(extent));
         value = extent;
-        asm("" : "+r"(value));
+        ASM_BARRIER(: "+r"(value));
         zero = 0;
         value |= temp;
         temp = 0xFFFB;

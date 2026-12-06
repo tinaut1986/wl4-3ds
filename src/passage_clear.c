@@ -18,7 +18,7 @@ extern const u8 sPassageClearBg2Tilemap[];
 extern const u8 sPassageClearBg1Tilemap0[];
 extern const u16 sPassageClearBannerXOffsets[];
 extern const u16 sPassageClearBannerYOffsets[];
-extern const u16* const sPassageClearBannerOamFrames[];
+extern GBA_PTR(const u16*) const sPassageClearBannerOamFrames[];
 extern const u8 sPassageClearBannerFrameIndices[];
 extern const s32 sPassageClearBonusItemInitialXOffsets[];
 extern const s32 sPassageClearBonusItemInitialYOffsets[];
@@ -33,9 +33,9 @@ extern const struct AnimationFrame sPassageClearBonusItemAnimation[];
 extern const s32 sPassageClearBonusItemXVelocities[];
 extern const s32 sPassageClearBonusItemYVelocities[];
 extern const s32 sPassageClearParticleAngleSteps[];
-extern const u16* const sPassageClearSlowParticleOamFrames[];
-extern const u16* const sPassageClearMediumParticleOamFrames[];
-extern const u16* const sPassageClearFastParticleOamFrames[];
+extern GBA_PTR(const u16*) const sPassageClearSlowParticleOamFrames[];
+extern GBA_PTR(const u16*) const sPassageClearMediumParticleOamFrames[];
+extern GBA_PTR(const u16*) const sPassageClearFastParticleOamFrames[];
 
 s32 MinigameRandom(void);
 
@@ -60,7 +60,7 @@ s32 UpdatePassageClearSequence(void)
     if (timer == 56) {
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg1Tilemap1;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         (void)dma[2];
     }
@@ -68,7 +68,7 @@ s32 UpdatePassageClearSequence(void)
     if (timer == 68) {
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg1Tilemap2;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         (void)dma[2];
     }
@@ -132,7 +132,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBgPalette;
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000030;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -142,7 +142,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearObjPalette;
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         dma[2] = 0x80000100;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -152,7 +152,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBgTiles;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80002A00;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -162,7 +162,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearObjTiles;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80002800;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -172,7 +172,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg0Tilemap;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -182,7 +182,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg1Tilemap0;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -192,7 +192,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg2Tilemap;
-        dma[1] = 0x0600E000;
+        dma[1] = GBA_HW(0x0600E000);
         dma[2] = 0x80000400;
         (void)dma[2];
     }
@@ -314,8 +314,8 @@ void UpdatePassageClearBanner(void)
     const u16* xOffsets;
     u16* timer;
     const u16* yOffsets;
-    const u16** animation;
-    const u16* const* animations;
+    GBA_TYPEOF(const u16**, &gPassageClearBannerOam) animation;
+    GBA_TYPEOF(const u16* const*, &(sPassageClearBannerOamFrames)[0]) animations;
     const u8* animationIndices;
 
     state = gStageEntryMainSpriteState;
@@ -327,7 +327,7 @@ void UpdatePassageClearBanner(void)
     animation = &gPassageClearBannerOam;
     animations = sPassageClearBannerOamFrames;
     animationIndices = sPassageClearBannerFrameIndices;
-    *animation = animations[animationIndices[*timer]];
+    GP_SET(*animation, GP(animations[animationIndices[*timer]]));
 }
 
 void UpdatePassageClearBlendFade(void)
@@ -338,7 +338,7 @@ void UpdatePassageClearBlendFade(void)
     if (remainder == 0) {
         gStageTransitionBlendEvb++;
         gStageTransitionBlendEva--;
-        *(volatile u16*)0x04000052 = (gStageTransitionBlendEva << 8) | gStageTransitionBlendEvb;
+        *(volatile u16*)GBA_HW(0x04000052) = (gStageTransitionBlendEva << 8) | gStageTransitionBlendEvb;
         if (gStageTransitionBlendEvb == 16) {
             gPassageClearBlendFadeActive = remainder;
         }
@@ -357,15 +357,15 @@ void UpdatePassageClearPaletteCycle(void)
     value = *source;
     state = source;
     if (value <= 9) {
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         offset = *state - 1;
     } else {
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         value = *state;
         offset = 17 - value;
     }
     dma[0] = (u32)(sPassageClearPaletteCycleFrames + offset * 32);
-    dma[1] = 0x05000020;
+    dma[1] = GBA_HW(0x05000020);
     dma[2] = 0x80000010;
     (void)dma[2];
     if (gStageEntrySequenceTimer % 3 == 0) {
@@ -412,8 +412,8 @@ void SpawnPassageClearParticles(void)
 
 void RenderPassageClearOam(void)
 {
-    typedef union {
-        struct {
+    typedef union AGB_ALIGN {
+        struct AGB_ALIGN {
             u32 y : 8;
             u32 affineMode : 2;
             u32 objMode : 2;
@@ -435,7 +435,7 @@ void RenderPassageClearOam(void)
             u16 sign : 1;
         } split;
 
-        struct {
+        struct AGB_ALIGN {
             u16 attr0;
             u16 attr1;
             u16 attr2;
@@ -473,7 +473,7 @@ void RenderPassageClearOam(void)
             }
         }
         if (gPassageClearMainAnimationState.state == 2) {
-            src = sPassageClearMainAnimation[gPassageClearMainAnimationState.frame].oam;
+            src = GP(sPassageClearMainAnimation[gPassageClearMainAnimationState.frame].oam);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;
@@ -505,7 +505,7 @@ void RenderPassageClearOam(void)
         }
         if (gPassageClearBonusAnimationActive != 0) {
             for (i = 0; i < 6; i++) {
-                src = sPassageClearBonusItemAnimation[gPassageClearBonusAnimationFrame].oam;
+                src = GP(sPassageClearBonusItemAnimation[gPassageClearBonusAnimationFrame].oam);
                 nextSlot += *(src++);
                 if (nextSlot > 128) {
                     return;
@@ -527,7 +527,7 @@ void RenderPassageClearOam(void)
         }
     }
 
-    src = gPassageClearBannerOam;
+    src = GP(gPassageClearBannerOam);
     nextSlot += *(src++);
     if (nextSlot > 128) {
         return;
@@ -559,7 +559,7 @@ void RenderPassageClearOam(void)
             }
         }
         if (secondaryState->state != 0) {
-            src = sPassageClearSecondaryAltAnimation[secondaryState->frame].oam;
+            src = GP(sPassageClearSecondaryAltAnimation[secondaryState->frame].oam);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;
@@ -591,7 +591,7 @@ void RenderPassageClearOam(void)
             }
         }
         if (gPassageClearMainAnimationState.state == 1) {
-            src = sPassageClearSecondaryAnimation[gPassageClearMainAnimationState.frame].oam;
+            src = GP(sPassageClearSecondaryAnimation[gPassageClearMainAnimationState.frame].oam);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;
@@ -612,7 +612,7 @@ void RenderPassageClearOam(void)
 
     for (i = 0; i < 5; i++) {
         if (gPassageClearFastParticles[i].type != 0) {
-            src = sPassageClearFastParticleOamFrames[gPassageClearFastParticles[i].type - 1];
+            src = GP(sPassageClearFastParticleOamFrames[gPassageClearFastParticles[i].type - 1]);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;
@@ -640,7 +640,7 @@ void RenderPassageClearOam(void)
 
     for (i = 0; i < 5; i++) {
         if (gPassageClearMediumParticles[i].type != 0) {
-            src = sPassageClearMediumParticleOamFrames[gPassageClearMediumParticles[i].type - 1];
+            src = GP(sPassageClearMediumParticleOamFrames[gPassageClearMediumParticles[i].type - 1]);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;
@@ -668,7 +668,7 @@ void RenderPassageClearOam(void)
 
     for (i = 0; i < 5; i++) {
         if (gPassageClearSlowParticles[i].type != 0) {
-            src = sPassageClearSlowParticleOamFrames[gPassageClearSlowParticles[i].type - 1];
+            src = GP(sPassageClearSlowParticleOamFrames[gPassageClearSlowParticles[i].type - 1]);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;

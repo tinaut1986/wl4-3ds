@@ -25,7 +25,7 @@ extern u8 gUnk_3003C6E;
 extern u16 gUnk_3003C6C;
 extern u16 gUnk_3003C70;
 extern u16 gUnk_3003C78[];
-extern const struct AnimationFrame* gUnk_3003C64;
+extern GBA_PTR(const struct AnimationFrame*) gUnk_3003C64;
 extern u8 gUnk_3003C96;
 extern const u16 sUnk_864BD58[];
 extern u8 gCurrentPassage;
@@ -33,7 +33,7 @@ extern u8 gCurrentStageNumber;
 extern u8 gUnk_3003C94;
 extern u8 gStageEntryMainSpriteFalling;
 extern u16 gStageEntryMainSpriteState[];
-extern const struct AnimationFrame* gUnk_3003C40;
+extern GBA_PTR(const struct AnimationFrame*) gUnk_3003C40;
 extern u16 gUnk_3003C88[];
 extern u16 gStageEntryWindowLeft;
 extern u16 gStageEntryWindowRight;
@@ -44,9 +44,9 @@ extern const s32 sUnk_8639510[];
 extern const s32 sUnk_863951C[];
 extern const s32 sUnk_863926C[];
 extern const s32 sUnk_8639288[];
-extern const struct AnimationFrame* const sUnk_86392C0[];
+extern GBA_PTR(const struct AnimationFrame*) const sUnk_86392C0[];
 extern const s32 sUnk_8639528[];
-extern const struct AnimationFrame* gUnk_3003C68;
+extern GBA_PTR(const struct AnimationFrame*) gUnk_3003C68;
 extern u32 gStageEntryShakeMode;
 extern s16 gSoundRoomMessageTimer;
 extern const struct AnimationFrame sUnk_86404A4[];
@@ -84,7 +84,7 @@ extern const s32 sUnk_86395A4[];
 extern const struct AnimationFrame sUnk_8640B28[];
 extern const s32 sUnk_8639534[];
 extern const s32 sUnk_8639550[];
-extern const struct AnimationFrame* const sUnk_8639618[];
+extern GBA_PTR(const struct AnimationFrame*) const sUnk_8639618[];
 extern const u16 sUnk_8640A58[];
 extern const struct AnimationFrame sUnk_863FF84[];
 void VoiceSetPlay(s32 voice);
@@ -98,8 +98,8 @@ extern const u16 sUnk_864BDB8[];
 extern const u16 sUnk_864BDD8[];
 
 extern u8 gLanguage;
-extern const u16* const sFileSelectStageNameTableLanguage0[];
-extern const u16* const sFileSelectStageNameTableLanguage1[];
+extern GBA_PTR(const u16*) const sFileSelectStageNameTableLanguage0[];
+extern GBA_PTR(const u16*) const sFileSelectStageNameTableLanguage1[];
 s32 UpdateStageEntryHorizontalShake(void);
 void Shop_DrawText(const u16* text, u32 dst, u32 unused);
 
@@ -116,16 +116,16 @@ int UpdateMapScreen(void)
                 gUnk_3003C94 = 3;
             }
 
-            gUnk_3003C40 = sUnk_86392C0[gStageEntryMainSpriteFalling];
+            GP_SET(gUnk_3003C40, GP(sUnk_86392C0[gStageEntryMainSpriteFalling]));
             AdvanceMapScreenWarioAnimation();
             UpdateMapScreenTreasurePalettes();
 
             if (gStageEntryMainSpriteFalling == 1) {
-                gUnk_3003C64 = sUnk_86404A4;
+                GP_SET(gUnk_3003C64, sUnk_86404A4);
                 gUnk_3003C78[0] = 0;
                 gUnk_3003C78[1] = 0;
             } else {
-                gUnk_3003C64 = sUnk_8640394;
+                GP_SET(gUnk_3003C64, sUnk_8640394);
             }
 
             AdvanceMapScreenDoorAnimation();
@@ -166,8 +166,8 @@ void InitMapScreen(void)
     const void* bgMap3;
     const struct MusicPlayer* musicPlayers;
     const struct Song* songs;
-    register volatile u32* dma asm("r1");
-    register u32 mask asm("r2");
+    register volatile u32* dma PIN("r1");
+    register u32 mask PIN("r2");
     u32 control;
     u16 zero16;
     u8 zero8;
@@ -178,9 +178,9 @@ void InitMapScreen(void)
     gCurrentStageNumber = 6;
     InitializeVideoMemory();
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sUnk_8642958;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000100;
     control = dma[2];
     control = dma[2];
@@ -191,9 +191,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sUnk_8646358;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000100;
     control = dma[2];
     control = dma[2];
@@ -212,9 +212,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgTiles0;
-    dma[1] = 0x06000000;
+    dma[1] = GBA_HW(0x06000000);
     dma[2] = 0x80001C00;
     control = dma[2];
     control = dma[2];
@@ -225,9 +225,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)objTiles;
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80002000;
     control = dma[2];
     control = dma[2];
@@ -238,9 +238,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap0;
-    dma[1] = 0x0600C000;
+    dma[1] = GBA_HW(0x0600C000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -251,9 +251,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap1;
-    dma[1] = 0x0600D000;
+    dma[1] = GBA_HW(0x0600D000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -264,9 +264,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap2;
-    dma[1] = 0x0600E000;
+    dma[1] = GBA_HW(0x0600E000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -277,9 +277,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap3;
-    dma[1] = 0x0600F000;
+    dma[1] = GBA_HW(0x0600F000);
     dma[2] = 0x80000400;
     control = dma[2];
 
@@ -292,7 +292,7 @@ void InitMapScreen(void)
         *bgControl = 0x1E00;
     }
 
-    m4aMPlayVolumeControl(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info, 0xFFFF, 0x100);
+    m4aMPlayVolumeControl(GP(musicPlayers[*(const u16*)((const u8*)songs + 0x13FC)].info), 0xFFFF, 0x100);
     InitMinigameScoreDisplay();
 
     gSoundRoomMessageTimer = 0;
@@ -304,13 +304,13 @@ void InitMapScreen(void)
     mainState[4] = sUnk_863926C[gCurrentPassage] << 5;
     mainState[5] = sUnk_8639288[gCurrentPassage] << 5;
     gStageEntryMainSpriteFalling = zero8;
-    gUnk_3003C40 = sUnk_86392C0[0];
+    GP_SET(gUnk_3003C40, GP(sUnk_86392C0[0]));
     gUnk_3003C74[0] = zero16;
     gUnk_3003C74[1] = zero16;
     gUnk_3003C96 = zero8;
     gUnk_3003C78[0] = zero16;
     gUnk_3003C78[1] = zero16;
-    gUnk_3003C64 = sUnk_86404A4;
+    GP_SET(gUnk_3003C64, sUnk_86404A4);
     gUnk_3003C60 = 5;
     gUnk_3003C7C[0] = zero16;
     gUnk_3003C7C[1] = zero16;
@@ -340,7 +340,7 @@ void InitMapScreen(void)
             *modeZero = zero8;
             mapMode = modeZero;
         } else {
-            register u8* modeStore asm("r1");
+            register u8* modeStore PIN("r1");
             u32 modeValue;
 
             if (((collection[40] & 0x20) != 0) && ((collection[64] & 0x20) != 0) && ((collection[88] & 0x20) != 0) &&
@@ -360,14 +360,14 @@ void InitMapScreen(void)
     gUnk_3003C88[3] = 0;
     gUnk_3003C88[0] = sUnk_8639510[*mapMode] << 4;
     gUnk_3003C88[1] = sUnk_863951C[*mapMode] << 4;
-    gUnk_3003C68 = (const struct AnimationFrame*)sUnk_8639528[*mapMode];
+    GP_SET(gUnk_3003C68, (const struct AnimationFrame*)sUnk_8639528[*mapMode]);
 
     {
         vu16* scroll;
         register u16 zero;
         vu16* bg23;
 
-        scroll = (vu16*)0x04000012;
+        scroll = (vu16*)GBA_HW(0x04000012);
         bgVertical = (s16)gUnk_3003C6C >> 4;
         zero = 0;
         *scroll = bgVertical;
@@ -380,7 +380,7 @@ void InitMapScreen(void)
         scroll += 3;
         *scroll = bgVertical;
 
-        bg23 = (vu16*)0x04000018;
+        bg23 = (vu16*)GBA_HW(0x04000018);
         *bg23 = zero;
         bg23 += 3;
         *bg23 = zero;
@@ -401,15 +401,15 @@ void InitMapScreen(void)
         gStageEntryWindowRight = 240;
     }
 
-    *(vu16*)0x04000040 = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
-    *(vu16*)0x04000044 = 160;
-    *(vu16*)0x04000048 = 63;
-    *(vu16*)0x0400004A = 8;
+    *(vu16*)GBA_HW(0x04000040) = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
+    *(vu16*)GBA_HW(0x04000044) = 160;
+    *(vu16*)GBA_HW(0x04000048) = 63;
+    *(vu16*)GBA_HW(0x0400004A) = 8;
     {
         vu16* blendReg;
-        register u16 blendValue asm("r0");
-        blendReg = (vu16*)0x04000052;
-        asm("" : "=r"(blendValue) : "0"(0x0A0A), "r"(blendReg));
+        register u16 blendValue PIN("r0");
+        blendReg = (vu16*)GBA_HW(0x04000052);
+        ASM_BARRIER(: "=r"(blendValue) : "0"(0x0A0A), "r"(blendReg));
         *blendReg = blendValue;
     }
 }
@@ -453,10 +453,10 @@ void StartMapScreenIntroSequence(void)
     gUnk_3003C6C = 0;
     InitMapScreen();
     gUnk_3003C94 = 1;
-    gUnk_3003C64 = sUnk_8640404;
+    GP_SET(gUnk_3003C64, sUnk_8640404);
     gStageEntryMainSpriteState[4] = 0xF00;
     gStageEntryMainSpriteState[5] = 0x1900;
-    gUnk_3003C40 = sUnk_8640900;
+    GP_SET(gUnk_3003C40, sUnk_8640900);
 }
 
 void StartMapScreenFinalPassageIntro(void)
@@ -482,10 +482,10 @@ void StartMapScreenFinalPassageIntro(void)
     value = table[5] + 42;
     position[5] = value << 5;
 
-    gUnk_3003C40 = sUnk_86392C0[1];
+    GP_SET(gUnk_3003C40, GP(sUnk_86392C0[1]));
     gUnk_3003C88[0] = sUnk_8639510[1] << 4;
     gUnk_3003C88[1] = sUnk_863951C[1] << 4;
-    gUnk_3003C68 = sUnk_8639528[1];
+    GP_SET(gUnk_3003C68, GBA_AS(GP(gUnk_3003C68), sUnk_8639528[1]));
     gStageEntryShakeMode = 2;
     m4aSongNumStart(0x1AB);
 }
@@ -513,15 +513,15 @@ void StartMapScreenBossUnlockSequence(void)
 
 int UpdateMapScreenPassageInput(void)
 {
-    register u32 directionOrPrevious asm("r5");
+    register u32 directionOrPrevious PIN("r5");
     u32 fallingOrDestination;
-    register u32 mapModeOrDurationTable asm("r8");
-    register u32 transitionPointer asm("r9");
+    register u32 mapModeOrDurationTable PIN("r8");
+    register u32 transitionPointer PIN("r9");
     u32 passageTableOrXSpeed;
-    register s32 passageOrTransition asm("r4");
+    register s32 passageOrTransition PIN("r4");
     u32 directionOffset;
     u8* fallingSource;
-    register u16 buttons asm("r2");
+    register u16 buttons PIN("r2");
     u8* currentPassagePointer;
     u32 previousFalling;
     u32 pressed;
@@ -563,13 +563,13 @@ int UpdateMapScreenPassageInput(void)
     passageOrTransition = *currentPassagePointer;
 
     {
-        register u32 byteOffset asm("r1");
+        register u32 byteOffset PIN("r1");
         u32 mode;
         s32 tableValue;
 
         byteOffset = directionOffset + (passageOrTransition << 4);
         {
-            register u8* mapModePointer asm("r2");
+            register u8* mapModePointer PIN("r2");
             mapModePointer = &gUnk_3003C95;
             mapModeOrDurationTable = (u32)mapModePointer;
             mode = *mapModePointer;
@@ -586,25 +586,25 @@ int UpdateMapScreenPassageInput(void)
             {
                 u8* transitionInit;
                 transitionInit = &gUnk_3003C6E;
-                asm("" : : "r"(transitionInit));
+                ASM_BARRIER(: : "r"(transitionInit));
                 transitionPointer = (u32)transitionInit;
             }
             {
                 const s32* transitionTable;
                 u32 transitionAddress;
                 transitionTable = sUnk_8639420;
-                asm("" : : "r"(transitionTable));
+                ASM_BARRIER(: : "r"(transitionTable));
                 transitionAddress = directionOffset + ((*currentPassagePointer) << 4);
                 transitionAddress += (u32)transitionTable;
                 passageOrTransition = *(const s32*)transitionAddress;
             }
             {
-                register u8* transitionStore asm("r1");
+                register u8* transitionStore PIN("r1");
                 transitionStore = (u8*)transitionPointer;
                 *transitionStore = passageOrTransition;
             }
             {
-                register u8* transitionRead asm("r2");
+                register u8* transitionRead PIN("r2");
                 const s32* fallingTable;
                 fallingTable = sUnk_8639490;
                 transitionRead = (u8*)transitionPointer;
@@ -627,14 +627,14 @@ int UpdateMapScreenPassageInput(void)
                 numerator = (sUnk_86392A4[*currentPassagePointer] - sUnk_86392A4[*(u8*)directionOrPrevious]) << 4;
                 mapModeOrDurationTable = (u32)sUnk_86394C8;
                 {
-                    register u8* transitionRead asm("r2");
+                    register u8* transitionRead PIN("r2");
                     transitionRead = (u8*)transitionPointer;
                     *(u16*)fallingOrDestination = numerator / ((const s32*)mapModeOrDurationTable)[*transitionRead];
                 }
             }
 
             {
-                register u8* transitionRead asm("r2");
+                register u8* transitionRead PIN("r2");
                 s32 denominator;
                 s32 numerator;
 
@@ -644,8 +644,8 @@ int UpdateMapScreenPassageInput(void)
                 passageTableOrXSpeed = numerator / denominator;
             }
             {
-                register u32 xValue asm("r1");
-                register u16* xDestination asm("r0");
+                register u32 xValue PIN("r1");
+                register u16* xDestination PIN("r0");
                 xValue = passageTableOrXSpeed;
                 xDestination = &gUnk_3003C46;
                 *xDestination = xValue;
@@ -653,7 +653,7 @@ int UpdateMapScreenPassageInput(void)
 
             fallingOrDestination = (u32)&gUnk_3003C48;
             {
-                register u8* transitionRead asm("r2");
+                register u8* transitionRead PIN("r2");
                 s32 denominator;
                 s32 numerator;
 
@@ -669,7 +669,7 @@ int UpdateMapScreenPassageInput(void)
                 u16* xDestination;
 
                 const s32* curveBase;
-                register u8* transitionRead asm("r2");
+                register u8* transitionRead PIN("r2");
                 curveBase = sUnk_8639500;
                 transitionRead = (u8*)transitionPointer;
                 transitionOffset = (*transitionRead) << 2;
@@ -692,18 +692,18 @@ int UpdateMapScreenPassageInput(void)
 }
 void UpdateMapScreenBackgroundsAndText(void)
 {
-    register s32 scroll asm("r1");
+    register s32 scroll PIN("r1");
     vu16* reg;
     vu16* hOffset;
     const u16* text;
     u32 language;
 
     scroll = UpdateStageEntryHorizontalShake();
-    hOffset = (vu16*)0x04000012;
+    hOffset = (vu16*)GBA_HW(0x04000012);
     scroll = ((s16)gUnk_3003C6C >> 4) + scroll;
     *hOffset = scroll;
 
-    reg = (vu16*)0x04000010;
+    reg = (vu16*)GBA_HW(0x04000010);
     *reg = 0;
     reg += 3;
     *reg = scroll;
@@ -717,18 +717,18 @@ void UpdateMapScreenBackgroundsAndText(void)
     language = gLanguage;
     switch (language) {
         case 0:
-            text = sFileSelectStageNameTableLanguage0[gCurrentPassage];
+            text = GP(sFileSelectStageNameTableLanguage0[gCurrentPassage]);
             Shop_DrawText(text, 0x7800, 26);
             break;
 
         case 1:
-            text = sFileSelectStageNameTableLanguage1[gCurrentPassage];
+            text = GP(sFileSelectStageNameTableLanguage1[gCurrentPassage]);
             Shop_DrawText(text, 0x7800, 26);
             break;
     }
 
-    *(vu16*)0x04000040 = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
-    *(vu16*)0x04000044 = 160;
+    *(vu16*)GBA_HW(0x04000040) = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
+    *(vu16*)GBA_HW(0x04000044) = 160;
 }
 
 void ApplyMapScreenScrollVelocity(void)
@@ -750,7 +750,7 @@ void UpdateMapScreenPassageTransition(void)
 
     transitionIndex = &gUnk_3003C6E;
     transition = *transitionIndex;
-    asm("" : "+r"(transition) : : "memory");
+    ASM_BARRIER(: "+r"(transition) : : "memory");
     durationTable = sUnk_86394C8;
     xVelocity = &gUnk_3003C46;
 
@@ -797,12 +797,12 @@ void UpdateMapScreenIntroSequence(void)
                 m4aSongNumStart(0x1B2);
             }
             gUnk_3003C78[0]++;
-            if (gUnk_3003C64[gUnk_3003C78[1]].time < gUnk_3003C78[0]) {
+            if (GP(gUnk_3003C64)[gUnk_3003C78[1]].time < gUnk_3003C78[0]) {
                 gUnk_3003C78[0] = 1;
                 gUnk_3003C78[1]++;
-                if (gUnk_3003C64[gUnk_3003C78[1]].time == 0) {
+                if (GP(gUnk_3003C64)[gUnk_3003C78[1]].time == 0) {
                     gStageEntrySequenceStep++;
-                    gUnk_3003C64 = sUnk_8640454;
+                    GP_SET(gUnk_3003C64, sUnk_8640454);
                     gUnk_3003C78[0] = 0;
                     gUnk_3003C78[1] = 0;
                     gStageEntryMainSpriteState[5] = 0x400;
@@ -826,7 +826,7 @@ void UpdateMapScreenIntroSequence(void)
                 gStageEntryShakeMode = 4;
                 gStageEntryMainSpriteState[1] = 0;
                 gStageEntryMainSpriteState[0] = 0;
-                gUnk_3003C40 = sUnk_86409E0;
+                GP_SET(gUnk_3003C40, sUnk_86409E0);
                 VoiceSetPlay(4);
                 m4aSongNumStart(0x1B4);
                 gStageEntrySequenceStep++;
@@ -835,13 +835,13 @@ void UpdateMapScreenIntroSequence(void)
 
         case 2:
             gStageEntryMainSpriteState[0]++;
-            if (gUnk_3003C40[gStageEntryMainSpriteState[1]].time < gStageEntryMainSpriteState[0]) {
+            if (GP(gUnk_3003C40)[gStageEntryMainSpriteState[1]].time < gStageEntryMainSpriteState[0]) {
                 gStageEntryMainSpriteState[0] = 1;
                 gStageEntryMainSpriteState[1]++;
-                if (gUnk_3003C40[gStageEntryMainSpriteState[1]].time == 0) {
+                if (GP(gUnk_3003C40)[gStageEntryMainSpriteState[1]].time == 0) {
                     gStageEntryShakeMode = 0;
                     gStageEntryShakeTimer = 0;
-                    gUnk_3003C40 = sUnk_8640960;
+                    GP_SET(gUnk_3003C40, sUnk_8640960);
                     gStageEntrySequenceStep++;
                     gStageEntryMainSpriteState[0] = 0;
                     gStageEntryMainSpriteState[1] = 0;
@@ -851,28 +851,28 @@ void UpdateMapScreenIntroSequence(void)
 
         case 3:
             gUnk_3003C78[0]++;
-            if (gUnk_3003C64[gUnk_3003C78[1]].time < gUnk_3003C78[0]) {
+            if (GP(gUnk_3003C64)[gUnk_3003C78[1]].time < gUnk_3003C78[0]) {
                 gUnk_3003C78[0] = 1;
                 gUnk_3003C78[1]++;
-                if ((gUnk_3003C78[1] == 1) && (gUnk_3003C64 != sUnk_86404A4)) {
+                if ((gUnk_3003C78[1] == 1) && (GP(gUnk_3003C64) != sUnk_86404A4)) {
                     m4aSongNumStart(0x1B2);
                 }
-                if (gUnk_3003C64[gUnk_3003C78[1]].time == 0) {
-                    gUnk_3003C64 = sUnk_86404A4;
+                if (GP(gUnk_3003C64)[gUnk_3003C78[1]].time == 0) {
+                    GP_SET(gUnk_3003C64, sUnk_86404A4);
                     gUnk_3003C78[0] = 0;
                     gUnk_3003C78[1] = 0;
                 }
             }
 
             gStageEntryMainSpriteState[0]++;
-            if (gUnk_3003C40[gStageEntryMainSpriteState[1]].time < gStageEntryMainSpriteState[0]) {
+            if (GP(gUnk_3003C40)[gStageEntryMainSpriteState[1]].time < gStageEntryMainSpriteState[0]) {
                 gStageEntryMainSpriteState[0] = 1;
                 gStageEntryMainSpriteState[1]++;
                 if ((gStageEntryMainSpriteState[1] == 1) || (gStageEntryMainSpriteState[1] == 3)) {
                     m4aSongNumStart(8);
                 }
-                if (gUnk_3003C40[gStageEntryMainSpriteState[1]].time == 0) {
-                    gUnk_3003C40 = sUnk_8640858;
+                if (GP(gUnk_3003C40)[gStageEntryMainSpriteState[1]].time == 0) {
+                    GP_SET(gUnk_3003C40, sUnk_8640858);
                     gUnk_3003C94 = 0;
                     gStageEntrySequenceStep = 0;
                     gUnk_3003C78[0] = 0;
@@ -886,7 +886,7 @@ void UpdateMapScreenIntroSequence(void)
 }
 void UpdateMapScreenBossUnlockSequence(void)
 {
-    register u32 phase asm("r3");
+    register u32 phase PIN("r3");
 
     switch (gStageEntrySequenceStep) {
         case 0:
@@ -907,7 +907,7 @@ void UpdateMapScreenBossUnlockSequence(void)
                 gStageEntryShakeMode = 2;
                 gStageEntryMainSpriteFalling = 1;
                 m4aSongNumStart(8);
-                gUnk_3003C40 = sUnk_86392C0[gStageEntryMainSpriteFalling];
+                GP_SET(gUnk_3003C40, GP(sUnk_86392C0[gStageEntryMainSpriteFalling]));
             }
             break;
 
@@ -963,8 +963,8 @@ void UpdateMapScreenBossUnlockSequence(void)
 
 void UpdateMapScreenFinalPassageSequence(void)
 {
-    register u32 phase asm("r3");
-    register s32 velocity asm("r2");
+    register u32 phase PIN("r3");
+    register s32 velocity PIN("r2");
 
     switch (gStageEntrySequenceStep) {
         case 0:
@@ -1001,7 +1001,7 @@ void UpdateMapScreenFinalPassageSequence(void)
                 gStageEntrySequenceStep++;
                 gStageEntryShakeTimer = zero1;
                 *shakeMode = 1;
-                gUnk_3003C68 = sUnk_863FD1C;
+                GP_SET(gUnk_3003C68, sUnk_863FD1C);
                 gUnk_3003C88[2] = zero2;
                 gUnk_3003C88[3] = zero2;
                 m4aSongNumStart(0x1C9);
@@ -1011,24 +1011,24 @@ void UpdateMapScreenFinalPassageSequence(void)
 
         case 2:
             gUnk_3003C88[2]++;
-            if (gUnk_3003C68[gUnk_3003C88[3]].time < gUnk_3003C88[2]) {
+            if (GP(gUnk_3003C68)[gUnk_3003C88[3]].time < gUnk_3003C88[2]) {
                 gUnk_3003C88[2] = 1;
                 gUnk_3003C88[3]++;
                 if (gUnk_3003C88[3] == 3) {
                     gStageEntryShakeMode = 1;
                 }
-                if (gUnk_3003C68[gUnk_3003C88[3]].time == 0) {
+                if (GP(gUnk_3003C68)[gUnk_3003C88[3]].time == 0) {
                     gUnk_3003C88[3] = 0;
-                    gUnk_3003C68 = sUnk_8639528[2];
+                    GP_SET(gUnk_3003C68, GBA_AS(GP(gUnk_3003C68), sUnk_8639528[2]));
                     gStageEntrySequenceStep++;
                     {
                         u16* velocityPtr;
-                        register s32 storedVelocity asm("r0");
+                        register s32 storedVelocity PIN("r0");
 
                         velocityPtr = &gUnk_3003C48;
                         velocity = 33;
                         velocity = -velocity;
-                        asm("" : "+r"(velocity));
+                        ASM_BARRIER(: "+r"(velocity));
                         storedVelocity = velocity;
                         *velocityPtr = storedVelocity;
                     }
@@ -1038,12 +1038,12 @@ void UpdateMapScreenFinalPassageSequence(void)
             break;
 
         case 3: {
-            register u32 yPosition asm("r1");
+            register u32 yPosition PIN("r1");
 
             gStageEntryMainSpriteState[5] += gUnk_3003C48;
-            asm("" : "=r"(yPosition));
+            ASM_BARRIER(: "=r"(yPosition));
             gUnk_3003C6C += gUnk_3003C70;
-            asm("" : : "r"(yPosition));
+            ASM_BARRIER(: : "r"(yPosition));
         }
             gStageEntrySequenceTimer++;
             if (gStageEntrySequenceTimer == 40) {
@@ -1064,7 +1064,7 @@ int UpdateMapScreenStageStartTransition(void)
     switch (gStageEntrySequenceStep) {
         case 0:
             gStageEntryMainSpriteFalling = sUnk_86395FC[gCurrentPassage];
-            gUnk_3003C40 = sUnk_86392C0[gStageEntryMainSpriteFalling];
+            GP_SET(gUnk_3003C40, GP(sUnk_86392C0[gStageEntryMainSpriteFalling]));
 
             velocity = &gUnk_3003C46;
             *velocity = ((sUnk_86395C4[gCurrentPassage] - sUnk_863926C[gCurrentPassage]) << 5) / 12;
@@ -1093,7 +1093,7 @@ void AdvanceMapScreenWarioAnimation(void)
 {
     u16* state;
     const struct AnimationFrame* animation;
-    register u32 timer asm("r0");
+    register u32 timer PIN("r0");
     u32 frame;
 
     state = gStageEntryMainSpriteState;
@@ -1101,7 +1101,7 @@ void AdvanceMapScreenWarioAnimation(void)
     timer += 1;
     state[0] = timer;
     frame = state[1];
-    animation = gUnk_3003C40;
+    animation = GP(gUnk_3003C40);
     frame <<= 3;
     frame += (u32)animation;
     frame = *(u8*)(frame + 4);
@@ -1128,7 +1128,7 @@ void AdvanceMapScreenWarioAnimation(void)
 
             state2 = gStageEntryMainSpriteState;
             timer = state2[1];
-            animation2 = gUnk_3003C40;
+            animation2 = GP(gUnk_3003C40);
             timer <<= 3;
             timer += (u32)animation2;
             timer = *(u8*)(timer + 4);
@@ -1143,7 +1143,7 @@ void AdvanceMapScreenDoorAnimation(void)
 {
     u16* state;
     const struct AnimationFrame* animation;
-    register u32 timer asm("r0");
+    register u32 timer PIN("r0");
     u32 duration;
     u32 frame;
 
@@ -1152,7 +1152,7 @@ void AdvanceMapScreenDoorAnimation(void)
     timer += 1;
     state[0] = timer;
     frame = state[1];
-    animation = gUnk_3003C64;
+    animation = GP(gUnk_3003C64);
     duration = animation[frame].time;
 
     if (duration < (u16)timer) {
@@ -1171,7 +1171,7 @@ void AdvanceMapScreenDoorAnimation(void)
 void UpdateMapScreenPaletteCycle(void)
 {
     volatile u8* ptr;
-    register u32 index asm("r0");
+    register u32 index PIN("r0");
     vu32* dma;
     u32 temp;
 
@@ -1191,10 +1191,10 @@ void UpdateMapScreenPaletteCycle(void)
         index = *ptr;
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     index <<= 3;
     dma[0] = (u32)((u8*)sUnk_864BD58 + index);
-    dma[1] = 0x05000012;
+    dma[1] = GBA_HW(0x05000012);
     dma[2] = 0x80000004;
     dma[2];
 }
@@ -1202,12 +1202,12 @@ void UpdateMapScreenPaletteCycle(void)
 void UpdateMapScreenTreasurePalettes(void)
 {
     u16* timerPtr;
-    register s32 phase asm("r3");
-    register u8* collection asm("r4");
+    register s32 phase PIN("r3");
+    register u8* collection PIN("r4");
     vu32* dma;
-    register u32 mask asm("r5");
+    register u32 mask PIN("r5");
     u32 test;
-    register u32 byte asm("r1");
+    register u32 byte PIN("r1");
 
     timerPtr = &gStageTransitionPaletteCycleTimer;
     test = *timerPtr;
@@ -1235,12 +1235,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureGoldenPaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x050000DC;
+        test = GBA_HW(0x050000DC);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;
@@ -1252,12 +1252,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureSapphirePaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x050000FC;
+        test = GBA_HW(0x050000FC);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;
@@ -1269,12 +1269,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureEmeraldPaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x0500011C;
+        test = GBA_HW(0x0500011C);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;
@@ -1286,12 +1286,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureRubyPaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x0500013C;
+        test = GBA_HW(0x0500013C);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;
@@ -1306,7 +1306,7 @@ void DrawMapScreenSprites(void)
     u16* copyRaw;
     OamData* screenDst;
     s32 drawn;
-    register s32 used asm("r6");
+    register s32 used PIN("r6");
     s32 count;
     u16* attr2Ptr;
     s32 remaining;
@@ -1321,12 +1321,12 @@ void DrawMapScreenSprites(void)
 
     drawn = 0;
     {
-        register u8* slotsRead asm("r4") = &gOamSlotsUsed;
+        register u8* slotsRead PIN("r4") = &gOamSlotsUsed;
         u32 oamByteOffset;
         used = *(volatile u8*)slotsRead;
         oamByteOffset = (u32)used << 3;
         {
-            register OamData* oamStart asm("r0") = gOamBuffer;
+            register OamData* oamStart PIN("r0") = gOamBuffer;
             copyRaw = (u16*)(oamByteOffset + (u32)oamStart);
         }
     }
@@ -1345,7 +1345,7 @@ void DrawMapScreenSprites(void)
     {
         u16* frameState;
         frameState = gUnk_3003C74;
-        frame = sUnk_863FFAC[frameState[1]].oam;
+        frame = GP(sUnk_863FFAC[frameState[1]].oam);
     }
     do {
         count = *frame;
@@ -1384,8 +1384,8 @@ void DrawMapScreenSprites(void)
                 *(copyRaw++) = attr2;
                 frame++;
                 {
-                    register u32 oldAttrByte asm("r1");
-                    register u32 maskedByte asm("r0");
+                    register u32 oldAttrByte PIN("r1");
+                    register u32 maskedByte PIN("r0");
                     oldAttrByte = ((u8*)(&screenDst->all.attr2))[1];
                     maskedByte = modeMask;
                     maskedByte &= oldAttrByte;
@@ -1401,7 +1401,7 @@ void DrawMapScreenSprites(void)
     } while (0);
     if (*((s16*)&gUnk_3003C6C) != 0) {
         u16* mainState;
-        frame = gUnk_3003C40[gStageEntryMainSpriteState[1]].oam;
+        frame = GP(GP(gUnk_3003C40)[gStageEntryMainSpriteState[1]].oam);
         do {
             count = *frame;
             used += count;
@@ -1434,8 +1434,8 @@ void DrawMapScreenSprites(void)
                     *(copyRaw++) = attr2;
                     frame++;
                     {
-                        register u32 attrByteLocal asm("r1");
-                        register u32 modeValue asm("r0");
+                        register u32 attrByteLocal PIN("r1");
+                        register u32 modeValue PIN("r0");
                         attrByteLocal = ((u8*)(&screenDst->all.attr2))[1];
                         modeValue = (u32)modeMask;
                         modeValue &= attrByteLocal;
@@ -1459,7 +1459,7 @@ void DrawMapScreenSprites(void)
                 gUnk_3003C84[1] = 0;
             }
         }
-        frame = sUnk_8640C68[gUnk_3003C84[1]].oam;
+        frame = GP(sUnk_8640C68[gUnk_3003C84[1]].oam);
         do {
             count = *frame;
             used += count;
@@ -1496,8 +1496,8 @@ void DrawMapScreenSprites(void)
                     *(copyRaw++) = attr2;
                     frame++;
                     {
-                        register u32 attrByteLocal asm("r1");
-                        register u32 modeValue asm("r0");
+                        register u32 attrByteLocal PIN("r1");
+                        register u32 modeValue PIN("r0");
                         attrByteLocal = ((u8*)(&screenDst->all.attr2))[1];
                         modeValue = (u32)modeMask;
                         modeValue &= attrByteLocal;
@@ -1530,7 +1530,7 @@ void DrawMapScreenSprites(void)
                 i = indexInit;
             }
             do {
-                frame = sUnk_8641070[gUnk_3003C80[1]].oam;
+                frame = GP(sUnk_8641070[gUnk_3003C80[1]].oam);
                 do {
                     count = *frame;
                     used += count;
@@ -1539,10 +1539,10 @@ void DrawMapScreenSprites(void)
                         goto overflow;
                     }
                     if (drawn < used) {
-                        register s32 mask asm("r0");
-                        register u32 yValue asm("r8");
-                        register u32 xValue asm("r12");
-                        register u32 lowLocal asm("r1");
+                        register s32 mask PIN("r0");
+                        register u32 yValue PIN("r8");
+                        register u32 xValue PIN("r12");
+                        register u32 lowLocal PIN("r1");
                         {
                             const u32* yTable;
                             u32 tableOffset;
@@ -1551,7 +1551,7 @@ void DrawMapScreenSprites(void)
                             yValue = *(const u32*)((const u8*)yTable + tableOffset);
                             {
                                 u32 oamOffset;
-                                register OamData* oamBaseLocal asm("r2");
+                                register OamData* oamBaseLocal PIN("r2");
                                 oamOffset = drawn << 3;
                                 oamBaseLocal = gOamBuffer;
                                 screenDst = (OamData*)(oamOffset - -(int)oamBaseLocal);
@@ -1597,10 +1597,10 @@ void DrawMapScreenSprites(void)
     }
     if ((gUnk_3003C94 != 4) || (gStageEntrySequenceStep != 2)) {
         gUnk_3003C88[2]++;
-        if (gUnk_3003C68[gUnk_3003C88[3]].time < gUnk_3003C88[2]) {
+        if (GP(gUnk_3003C68)[gUnk_3003C88[3]].time < gUnk_3003C88[2]) {
             gUnk_3003C88[2] = 1;
             gUnk_3003C88[3]++;
-            if (gUnk_3003C68[gUnk_3003C88[3]].time == 0) {
+            if (GP(gUnk_3003C68)[gUnk_3003C88[3]].time == 0) {
                 gUnk_3003C88[3] = 0;
             }
         }
@@ -1608,7 +1608,7 @@ void DrawMapScreenSprites(void)
     if (gUnk_3003C95 != 0) {
         u16* spriteState;
         spriteState = gUnk_3003C88;
-        frame = gUnk_3003C68[spriteState[3]].oam;
+        frame = GP(GP(gUnk_3003C68)[spriteState[3]].oam);
         do {
             count = *frame;
             used += count;
@@ -1637,8 +1637,8 @@ void DrawMapScreenSprites(void)
                     *(copyRaw++) = attr1;
                     low = (attr1 + (spritePos[0] >> 4)) & xMask;
                     {
-                        register u16 oldAttr1Local asm("r2");
-                        register u32 mergedAttr1Local asm("r0");
+                        register u16 oldAttr1Local PIN("r2");
+                        register u32 mergedAttr1Local PIN("r0");
                         oldAttr1Local = screenDst->all.attr1;
                         mergedAttr1Local = highMask;
                         mergedAttr1Local &= oldAttr1Local;
@@ -1659,7 +1659,7 @@ void DrawMapScreenSprites(void)
     }
     if (*((s16*)&gUnk_3003C6C) == 0) {
         u16* mainStateZero;
-        frame = gUnk_3003C40[gStageEntryMainSpriteState[1]].oam;
+        frame = GP(GP(gUnk_3003C40)[gStageEntryMainSpriteState[1]].oam);
         do {
             count = *frame;
             used += count;
@@ -1685,7 +1685,7 @@ void DrawMapScreenSprites(void)
                     *(copyRaw++) = attr1;
                     low = (attr1 + (((s16)mainStateZero[4]) >> 5)) & xMask;
                     {
-                        register u16 oldAttr1Zero asm("r2");
+                        register u16 oldAttr1Zero PIN("r2");
                         s32 mergedAttr1;
                         oldAttr1Zero = screenDst->all.attr1;
                         mergedAttr1 = (oldAttr1Zero & highMask) | low;
@@ -1704,12 +1704,12 @@ void DrawMapScreenSprites(void)
         } while (0);
     }
     {
-        register u8* stageSelectPtr asm("r2");
+        register u8* stageSelectPtr PIN("r2");
         stageSelectPtr = &gUnk_3003C60;
         if (*stageSelectPtr <= 2) {
             state = gUnk_3003C7C;
             {
-                register u16 nextTime asm("r1");
+                register u16 nextTime PIN("r1");
                 nextTime = state[0];
                 nextTime++;
                 state[0] = nextTime;
@@ -1722,7 +1722,7 @@ void DrawMapScreenSprites(void)
                     }
                 }
             }
-            frame = animation[state[1]].oam;
+            frame = GP(animation[state[1]].oam);
             do {
                 count = *frame;
                 used += count;
@@ -1732,9 +1732,9 @@ void DrawMapScreenSprites(void)
                 }
                 if (drawn < used) {
                     u8* stagePtrLocal;
-                    register const u32* xTableLocal asm("sl");
-                    register u32 xMask asm("r9");
-                    register u32 highMask asm("r12");
+                    register const u32* xTableLocal PIN("sl");
+                    register u32 xMask PIN("r9");
+                    register u32 highMask PIN("r12");
                     OamData* oamBaseLe;
                     s32 modeMask;
                     oamBaseLe = gOamBuffer;
@@ -1758,15 +1758,15 @@ void DrawMapScreenSprites(void)
                         *(copyRaw++) = attr1;
                         {
                             u8* stageReadX;
-                            register const u32* xEntry asm("r0");
+                            register const u32* xEntry PIN("r0");
                             u16 oldAttr1Local;
-                            register u32 merged asm("r0");
+                            register u32 merged PIN("r0");
                             stageReadX = stagePtrLocal;
                             xEntry = xTableLocal + *stageReadX;
                             low = attr1 + *xEntry;
                             low &= xMask;
                             oldAttr1Local = screenDst->all.attr1;
-                            asm("" : : "r"(xEntry));
+                            ASM_BARRIER(: : "r"(xEntry));
                             merged = highMask;
                             merged &= oldAttr1Local;
                             merged |= low;
@@ -1784,7 +1784,7 @@ void DrawMapScreenSprites(void)
                 }
             } while (0);
         } else {
-            animation = sUnk_8639618[*stageSelectPtr - 3];
+            animation = GP(sUnk_8639618[*stageSelectPtr - 3]);
             state = gUnk_3003C7C;
             state[0]++;
             if (animation[state[1]].time < state[0]) {
@@ -1794,7 +1794,7 @@ void DrawMapScreenSprites(void)
                     state[1] = 0;
                 }
             }
-            frame = animation[state[1]].oam;
+            frame = GP(animation[state[1]].oam);
             do {
                 count = *frame;
                 used += count;
@@ -1804,7 +1804,7 @@ void DrawMapScreenSprites(void)
                 }
                 if (drawn < used) {
                     OamData* oamBaseLate;
-                    register u32 highMask asm("sl");
+                    register u32 highMask PIN("sl");
                     s32 modeMask;
                     u8* stagePtrLate;
                     const u32* yTableLate;
@@ -1839,8 +1839,8 @@ void DrawMapScreenSprites(void)
                             low = lowLocal;
                         }
                         {
-                            register u16 oldAttr1Local asm("r2");
-                            register u32 mergedAttr1Local asm("r0");
+                            register u16 oldAttr1Local PIN("r2");
+                            register u32 mergedAttr1Local PIN("r0");
                             oldAttr1Local = screenDst->all.attr1;
                             mergedAttr1Local = highMask;
                             mergedAttr1Local &= oldAttr1Local;
@@ -1863,7 +1863,7 @@ void DrawMapScreenSprites(void)
         u8* modePtrCheck;
         modePtrCheck = &gUnk_3003C94;
         if (*modePtrCheck <= 3) {
-            frame = gUnk_3003C64[gUnk_3003C78[1]].oam;
+            frame = GP(GP(gUnk_3003C64)[gUnk_3003C78[1]].oam);
             do {
                 count = *frame;
                 used += count;
@@ -1899,8 +1899,8 @@ void DrawMapScreenSprites(void)
                         *(copyRaw++) = attr1;
                         low = (attr1 + 120) & xMask;
                         {
-                            register u16 oldAttr1Local asm("r2");
-                            register u32 merged asm("r0");
+                            register u16 oldAttr1Local PIN("r2");
+                            register u32 merged PIN("r0");
                             oldAttr1Local = screenDst->all.attr1;
                             merged = highMask;
                             merged &= oldAttr1Local;
@@ -1973,9 +1973,9 @@ void DrawMapScreenSprites(void)
         } while (0);
     }
     {
-        register const struct AnimationFrame* finalAnimation asm("r0");
+        register const struct AnimationFrame* finalAnimation PIN("r0");
         finalAnimation = sUnk_863FF84;
-        frame = finalAnimation[gUnk_3003C74[1]].oam;
+        frame = GP(finalAnimation[gUnk_3003C74[1]].oam);
     }
     do {
         count = *frame;

@@ -12,12 +12,13 @@ extern s16 gHBlankScrollPhase;
 extern s16 gHBlankLineOffsets[];
 extern u8 gHBlankWavePhase;
 
-struct Dma3Regs_HBlankCallbackCopy {
-    void* src;
-    void* dst;
+struct AGB_ALIGN Dma3Regs_HBlankCallbackCopy {
+    GBA_PTR(void*) src;
+    GBA_PTR(void*) dst;
     u32 control;
 };
 
+#ifndef PORTABLE
 static const u8 sHBlankSineWave128[128] = {
     0x00, 0x06, 0x0C, 0x13, 0x19, 0x1F, 0x25, 0x2B, 0x31, 0x36, 0x3C, 0x41, 0x47, 0x4C, 0x51, 0x55, 0x5A, 0x5E, 0x62,
     0x66, 0x6A, 0x6D, 0x70, 0x73, 0x75, 0x78, 0x7A, 0x7B, 0x7D, 0x7E, 0x7E, 0x7F, 0x7F, 0x7F, 0x7E, 0x7E, 0x7D, 0x7B,
@@ -205,6 +206,17 @@ static const u8 sHBlankTinyRipple16[16] = {
     0xFF,
     0x00,
 };
+#else
+extern const u8 sHBlankSineWave128[128];
+extern const u8 sHBlankSmallRipple16[16];
+extern const u8 sHBlankMediumRipple32[32];
+extern const u8 sHBlankEscapeRipple32[32];
+extern const u8 sHBlankMediumRipple32Alt[32];
+extern const u8 sHBlankEscapeWaveGrowthTable[2080];
+extern const u8 sHBlankBg0Ripple64[64];
+extern const u8 sHBlankFineRipple32[32];
+extern const u8 sHBlankTinyRipple16[16];
+#endif
 
 void InitRoomHBlank(void)
 {
@@ -255,6 +267,11 @@ void SetHBlankMode(u32 arg0)
         gHBlankMode = mode;
     }
     enableInterrupts = 0;
+#ifdef PORTABLE
+    // Mode 0 (a room without a raster effect) takes none of the cases below and leaves callback
+    // as the register the caller left: 0, from InitRoomHBlank. The GBA then copies open bus.
+    callback = NULL;
+#endif
     switchValue = gHBlankMode - 1;
     switch (switchValue) {
         case 0:
@@ -322,14 +339,21 @@ void SetHBlankMode(u32 arg0)
             break;
     }
 
-    ((volatile struct Dma3Regs_HBlankCallbackCopy*)0x040000D4)->src = callback;
-    ((volatile struct Dma3Regs_HBlankCallbackCopy*)0x040000D4)->dst = &gHBlankCallbackTrampoline;
-    ((volatile struct Dma3Regs_HBlankCallbackCopy*)0x040000D4)->control = 0x80000100;
-    ((volatile struct Dma3Regs_HBlankCallbackCopy*)0x040000D4)->control;
+#ifdef PORTABLE
+    // The GBA copies the callback's code into IWRAM and runs the copy. The port copies the same
+    // bytes from the ROM, so that memory matches, and runs the native callback for the copy.
+    ((volatile struct Dma3Regs_HBlankCallbackCopy*)GBA_HW(0x040000D4))->src.a = PortNativeFunctionToGba(callback);
+    PortSetRamFunction((u32)&gHBlankCallbackTrampoline, callback);
+#else
+    GP_SET(((volatile struct Dma3Regs_HBlankCallbackCopy*)GBA_HW(0x040000D4))->src, callback);
+#endif
+    GP_SET(((volatile struct Dma3Regs_HBlankCallbackCopy*)GBA_HW(0x040000D4))->dst, &gHBlankCallbackTrampoline);
+    ((volatile struct Dma3Regs_HBlankCallbackCopy*)GBA_HW(0x040000D4))->control = 0x80000100;
+    ((volatile struct Dma3Regs_HBlankCallbackCopy*)GBA_HW(0x040000D4))->control;
     InterruptCallbackSetHBlank((void (*)())(1 | ((s32)(&gHBlankCallbackTrampoline))));
     if (enableInterrupts != 0) {
-        *((u16*)0x04000200) |= 2;
-        *((u16*)0x04000004) |= 0x10;
+        *((u16*)GBA_HW(0x04000200)) |= 2;
+        *((u16*)GBA_HW(0x04000004)) |= 0x10;
     }
 }
 
@@ -397,8 +421,8 @@ void HBlankCopyBg3HOffsetFromLineOffsets(void)
     struct BackgroundScroll* var_r2;
     volatile u16* var_r3;
 
-    var_r0 = *((volatile u16*)0x04000006);
-    var_r3 = (volatile u16*)0x0400001C;
+    var_r0 = *((volatile u16*)GBA_HW(0x04000006));
+    var_r3 = (volatile u16*)GBA_HW(0x0400001C);
     var_r2 = &gBackgroundScroll;
     var_r1 = gHBlankLineOffsets;
     var_r0 = var_r1[var_r0];
@@ -411,11 +435,11 @@ void HBlankCopyBg3HOffsetFromLineValues(void)
 {
     u32 var_r0;
     u16* var_r1;
-    register u32 var_r2 asm("r2");
+    register u32 var_r2 PIN("r2");
     volatile u16* var_r3;
 
-    var_r0 = *(volatile u16*)0x04000006;
-    var_r3 = (volatile u16*)0x0400001C;
+    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
+    var_r3 = (volatile u16*)GBA_HW(0x0400001C);
     var_r2 = (u32)&gBackgroundScroll;
     var_r1 = gHBlankLineValues;
     var_r0 = var_r1[var_r0];
@@ -428,11 +452,11 @@ void HBlankCopyBg0HOffsetFromLineValues(void)
 {
     u32 var_r0;
     u16* var_r1;
-    register u32 var_r2 asm("r2");
+    register u32 var_r2 PIN("r2");
     volatile u16* var_r3;
 
-    var_r0 = *(volatile u16*)0x04000006;
-    var_r3 = (volatile u16*)0x04000010;
+    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
+    var_r3 = (volatile u16*)GBA_HW(0x04000010);
     var_r2 = (u32)&gBackgroundScroll;
     var_r1 = gHBlankLineValues;
     var_r0 = var_r1[var_r0];
@@ -445,10 +469,10 @@ void HBlankApplyLineOffsetToAllBgX(void)
 {
     u32 var_r0;
     s32 var_r1;
-    register s32 var_r2 asm("r2");
-    register volatile s16* var_r3 asm("r3");
+    register s32 var_r2 PIN("r2");
+    register volatile s16* var_r3 PIN("r3");
 
-    var_r0 = *(volatile u16*)0x04000006;
+    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
     var_r1 = (s32)gHBlankLineOffsets;
 
     var_r0 <<= 1;
@@ -457,7 +481,7 @@ void HBlankApplyLineOffsetToAllBgX(void)
     var_r1 = 0;
     var_r2 = *(s16*)(var_r0 + var_r1);
 
-    var_r3 = (volatile s16*)0x0400001C;
+    var_r3 = (volatile s16*)GBA_HW(0x0400001C);
     var_r1 = (s32)&gBackgroundScroll;
 
     var_r0 = ((struct BackgroundScroll*)var_r1)->bg3Horizontal;
@@ -473,7 +497,7 @@ void HBlankApplyLineOffsetToAllBgX(void)
     var_r0 = ((struct BackgroundScroll*)var_r1)->bg1Horizontal;
     var_r2 += var_r0;
 
-    var_r0 = 0x04000014;
+    var_r0 = GBA_HW(0x04000014);
     *(volatile s16*)var_r0 = var_r2;
 
     var_r0 += 4;
@@ -484,10 +508,10 @@ void HBlankApplyLineOffsetToAllBgXAlt(void)
 {
     u32 var_r0;
     s32 var_r1;
-    register volatile s16* var_r2 asm("r2");
-    register s32 var_r3 asm("r3");
+    register volatile s16* var_r2 PIN("r2");
+    register s32 var_r3 PIN("r3");
 
-    var_r0 = *(volatile u16*)0x04000006;
+    var_r0 = *(volatile u16*)GBA_HW(0x04000006);
     var_r1 = (s32)gHBlankLineOffsets;
 
     var_r0 <<= 1;
@@ -496,7 +520,7 @@ void HBlankApplyLineOffsetToAllBgXAlt(void)
     var_r1 = 0;
     var_r3 = *(s16*)(var_r0 + var_r1);
 
-    var_r2 = (volatile s16*)0x04000010;
+    var_r2 = (volatile s16*)GBA_HW(0x04000010);
     var_r1 = (s32)&gBackgroundScroll;
 
     var_r0 = ((struct BackgroundScroll*)var_r1)->bg0Horizontal;
@@ -525,15 +549,15 @@ void HBlankApplyLineOffsetToAllBgXAlt(void)
 void HBlankApplyDualBgHorizontalOffsets(void)
 {
     u32 var_r0;
-    register u32 var_r1 asm("r1");
-    register volatile u16* var_r2 asm("r2");
-    register u32 var_r3 asm("r3");
-    register u32 var_r4 asm("r4");
+    register u32 var_r1 PIN("r1");
+    register volatile u16* var_r2 PIN("r2");
+    register u32 var_r3 PIN("r3");
+    register u32 var_r4 PIN("r4");
 
-    var_r0 = 0x04000006;
+    var_r0 = GBA_HW(0x04000006);
     var_r1 = *(volatile u16*)var_r0;
 
-    var_r2 = (volatile u16*)0x0400001C;
+    var_r2 = (volatile u16*)GBA_HW(0x0400001C);
     var_r3 = (u32)&gBackgroundScroll;
     var_r0 = (u32)gHBlankLineOffsets;
 
@@ -561,15 +585,15 @@ void HBlankApplyDualBgHorizontalOffsets(void)
 void HBlankApplyBg3XYLineValues(void)
 {
     u32 var_r0;
-    register u32 var_r1 asm("r1");
-    register u32 var_r2 asm("r2");
-    register struct BackgroundScroll* var_r3 asm("r3");
-    register u32 var_r4 asm("r4");
+    register u32 var_r1 PIN("r1");
+    register u32 var_r2 PIN("r2");
+    register struct BackgroundScroll* var_r3 PIN("r3");
+    register u32 var_r4 PIN("r4");
 
-    var_r0 = 0x04000006;
+    var_r0 = GBA_HW(0x04000006);
     var_r1 = *(u16*)var_r0;
 
-    var_r2 = 0x0400001C;
+    var_r2 = GBA_HW(0x0400001C);
     var_r3 = &gBackgroundScroll;
     var_r0 = (u32)gHBlankLineOffsets;
 
@@ -588,7 +612,7 @@ void HBlankApplyBg3XYLineValues(void)
     var_r0 = *(u16*)var_r1;
 
     {
-        register u32 bg3Vertical asm("r3");
+        register u32 bg3Vertical PIN("r3");
 
         bg3Vertical = var_r3->bg3Vertical;
         var_r0 += bg3Vertical;
@@ -601,10 +625,10 @@ void HBlankApplyLineOffsetToBg0AndBg3XY(void)
 {
     u32 var_r0;
     struct BackgroundScroll* var_r1;
-    register u32 var_r2 asm("r2");
-    register s32 var_r3 asm("r3");
+    register u32 var_r2 PIN("r2");
+    register s32 var_r3 PIN("r3");
 
-    var_r0 = 0x04000006;
+    var_r0 = GBA_HW(0x04000006);
     var_r0 = *(volatile u16*)var_r0;
     var_r1 = (struct BackgroundScroll*)gHBlankLineOffsets;
     var_r0 <<= 1;
@@ -612,7 +636,7 @@ void HBlankApplyLineOffsetToBg0AndBg3XY(void)
 
     var_r1 = (struct BackgroundScroll*)0;
     var_r3 = *(s16*)(var_r0 + (u32)var_r1);
-    var_r2 = 0x0400001C;
+    var_r2 = GBA_HW(0x0400001C);
     var_r1 = &gBackgroundScroll;
 
     var_r0 = var_r1->bg3Horizontal;
@@ -644,26 +668,26 @@ void HBlankApplyBg1ScrollFromBg3Tables(void)
     struct BackgroundScroll* new_var;
     u16 new_var2;
 
-    line = *((u16*)0x04000006);
-    dst = (u16*)0x04000014;
+    line = *((u16*)GBA_HW(0x04000006));
+    dst = (u16*)GBA_HW(0x04000014);
     scroll = &gBackgroundScroll;
     new_var2 = scroll->bg3Horizontal;
     dst[0] = gHBlankLineOffsets[line] + new_var2;
     new_var = &(*scroll);
     new_var3 = (*new_var).bg3Vertical;
-    ((u16*)0x04000014)[1] = gHBlankLineValues[line] + new_var3;
+    ((u16*)GBA_HW(0x04000014))[1] = gHBlankLineValues[line] + new_var3;
 }
 
 void HBlankApplyPaletteLineValue(void)
 {
-    *(u16*)0x05000000 = gHBlankLineValues[*(u16*)0x04000006];
+    *(u16*)GBA_HW(0x05000000) = gHBlankLineValues[*(u16*)GBA_HW(0x04000006)];
 }
 
 void HBlankApplyBg3VerticalLineOffset()
 {
     u16 value;
-    value = *(u16*)0x04000006;
-    *(s16*)0x0400001E = gBackgroundScroll.bg3Vertical + gHBlankLineOffsets[value];
+    value = *(u16*)GBA_HW(0x04000006);
+    *(s16*)GBA_HW(0x0400001E) = gBackgroundScroll.bg3Vertical + gHBlankLineOffsets[value];
 }
 
 void UpdateHBlankEffect(void)
@@ -847,11 +871,11 @@ void UpdateWaterSplitHBlank(u8 arg0)
 
 void UpdateEscapeRippleHBlank(u8 arg0)
 {
-    u32 arg_r5;
+    register u32 arg_r5 PIN("r5");
     u8* state_r2;
-    register s32 index_r1 asm("r1");
-    u8* table_r4;
-    u32 temp_r0;
+    register s32 index_r1 PIN("r1");
+    register u8* table_r4 PIN("r4");
+    register u32 temp_r0 PIN("r0");
 
     arg_r5 = arg0;
     state_r2 = gHBlankPrimaryState;
@@ -869,7 +893,8 @@ void UpdateEscapeRippleHBlank(u8 arg0)
         }
 
         index_r1 <<= 5;
-        table_r4 = &sHBlankEscapeRipple32[index_r1];
+        temp_r0 = (u32)sHBlankEscapeRipple32;
+        table_r4 = (u8*)(index_r1 + temp_r0);
 
         state_r2[0x3] = zero_r3;
 
@@ -883,16 +908,16 @@ void UpdateEscapeRippleHBlank(u8 arg0)
     }
 
     {
-        register u8* phase_r3 asm("r3");
+        register u8* phase_r3 PIN("r3");
 
         phase_r3 = &gHBlankWavePhase;
         phase_r3[0] += state_r2[3];
 
         if (arg_r5 == 0) {
             s32 i_r1;
-            u8* phase_r6;
-            struct BackgroundScroll* scroll_r5;
-            register s32 mask_r3 asm("r3");
+            register u8* phase_r6 PIN("r6");
+            register struct BackgroundScroll* scroll_r5 PIN("r5");
+            register s32 mask_r3 PIN("r3");
             s16* dst_r2;
 
             i_r1 = 0;
@@ -907,12 +932,12 @@ void UpdateEscapeRippleHBlank(u8 arg0)
                 i_r1++;
             } while (i_r1 <= 0x9F);
         } else {
-            register s32 i_r1 asm("r1");
-            register u8* phase_ip asm("r12");
-            register struct BackgroundScroll* scroll_r8 asm("r8");
-            s16* dst_r3;
-            s32 mask_r5;
-            u16* src_r2;
+            register s32 i_r1 PIN("r1");
+            register u8* phase_ip PIN("r12");
+            register struct BackgroundScroll* scroll_r8 PIN("r8");
+            register s16* dst_r3 PIN("r3");
+            register s32 mask_r5 PIN("r5");
+            register u16* src_r2 PIN("r2");
 
             i_r1 = 0;
             phase_ip = phase_r3;
@@ -922,23 +947,17 @@ void UpdateEscapeRippleHBlank(u8 arg0)
             src_r2 = gHBlankLineValues;
 
             do {
-                register struct BackgroundScroll* scroll_r6 asm("r6");
-                register u32 phaseval_r7 asm("r7");
-                s32 idx;
+                register struct BackgroundScroll* scroll_r6 PIN("r6");
+                register u32 phase_r7 PIN("r7");
+                register u32 idx_r0 PIN("r0");
 
                 scroll_r6 = scroll_r8;
-                idx = scroll_r6->bg3Vertical + i_r1;
-
-                // agbcc compiler boundary
-                {
-                    register u8* phaseBase asm("r7") = phase_ip;
-                    asm("ldrb r7, [r7]" : "=r"(phaseval_r7) : "r"(phaseBase));
-                }
-
-                idx += phaseval_r7;
-                idx &= mask_r5;
-
-                *dst_r3 = (s8)table_r4[idx] + *src_r2;
+                idx_r0 = scroll_r6->bg3Vertical;
+                idx_r0 += i_r1;
+                phase_r7 = *phase_ip;
+                idx_r0 += phase_r7;
+                idx_r0 &= mask_r5;
+                *dst_r3 = (s8)table_r4[idx_r0] + *src_r2;
 
                 dst_r3++;
                 src_r2++;
@@ -951,8 +970,8 @@ void UpdateEscapeRippleHBlank(u8 arg0)
 void UpdateGrowingEscapeWaveHBlank(void)
 {
     u8* state_r1;
-    register s32 zero_r2 asm("r2");
-    register u32 temp_r0 asm("r0");
+    register s32 zero_r2 PIN("r2");
+    register u32 temp_r0 PIN("r0");
     u8* state_r3;
     u8* table_r6;
 
@@ -1045,7 +1064,7 @@ void UpdateBg0RippleHBlank(void)
     u8* state_r2;
     s32 zero_r1;
     u8* table_r6;
-    register u32 temp_r0 asm("r0");
+    register u32 temp_r0 PIN("r0");
 
     state_r2 = gHBlankSecondaryState;
     zero_r1 = 0;
@@ -1108,9 +1127,9 @@ void UpdateDualRippleHBlank(void)
 {
     s32 line_r3;
     u8* state_r1;
-    register u8* table32_r8 asm("r8");
+    register u8* table32_r8 PIN("r8");
     u8* table16_ip;
-    register u32 temp_r0 asm("r0");
+    register u32 temp_r0 PIN("r0");
     u8* phase_r2;
 
     line_r3 = 0;
@@ -1146,13 +1165,13 @@ void UpdateDualRippleHBlank(void)
 
     if (gCurrentRoomHeader.raster == 5 || gCurrentRoomHeader.raster == 9) {
         s16* dst342E_r9;
-        register u8* phase_sl asm("r10");
+        register u8* phase_sl PIN("r10");
         u16* dst35F6_r4;
-        register struct BackgroundScroll* scroll_r6 asm("r6");
-        register s32 mask_r5 asm("r5");
+        register struct BackgroundScroll* scroll_r6 PIN("r6");
+        register s32 mask_r5 PIN("r5");
 
         {
-            register s16* tmp_r7 asm("r7");
+            register s16* tmp_r7 PIN("r7");
 
             tmp_r7 = gHBlankLineOffsets;
             dst342E_r9 = tmp_r7;
@@ -1165,12 +1184,12 @@ void UpdateDualRippleHBlank(void)
 
         do {
             u32 temp2_r2;
-            register u32 off_r1 asm("r1");
-            register u32 work_r0 asm("r0");
+            register u32 off_r1 PIN("r1");
+            register u32 work_r0 PIN("r0");
 
             work_r0 = scroll_r6->bg3Vertical;
             work_r0 += line_r3;
-            asm("" : "+r"(work_r0));
+            ASM_BARRIER(: "+r"(work_r0));
 
             temp2_r2 = work_r0;
             off_r1 = phase_sl[0];
@@ -1204,11 +1223,11 @@ void UpdateDualRippleHBlank(void)
             line_r3++;
         } while (line_r3 <= 0x9F);
     } else {
-        register u16* dst35F6_r9 asm("r9");
-        register u8* phase_sl asm("r10");
+        register u16* dst35F6_r9 PIN("r9");
+        register u8* phase_sl PIN("r10");
         s16* dst342E_r4;
-        register struct BackgroundScroll* scroll_r6 asm("r6");
-        register s32 mask_r5 asm("r5");
+        register struct BackgroundScroll* scroll_r6 PIN("r6");
+        register s32 mask_r5 PIN("r5");
 
         {
             u16* tmp_r0;
@@ -1224,12 +1243,12 @@ void UpdateDualRippleHBlank(void)
 
         do {
             u32 temp2_r2;
-            register u32 off_r1 asm("r1");
-            register u32 work_r0 asm("r0");
+            register u32 off_r1 PIN("r1");
+            register u32 work_r0 PIN("r0");
 
             work_r0 = scroll_r6->bg3Vertical;
             work_r0 += line_r3;
-            asm("" : "+r"(work_r0));
+            ASM_BARRIER(: "+r"(work_r0));
 
             temp2_r2 = work_r0;
             off_r1 = phase_sl[0];
@@ -1306,15 +1325,15 @@ void UpdateSineWaveHBlank(void)
 void UpdatePaletteFadeHBlankTable(void)
 {
     u32 work_r0;
-    register u32 work_r1 asm("r1");
-    register u32 work_r2 asm("r2");
+    register u32 work_r1 PIN("r1");
+    register u32 work_r2 PIN("r2");
     s32 fade_r3;
     u32 color_r4;
-    register u32 red_r5 asm("r5");
+    register u32 red_r5 PIN("r5");
     s32 line_r6;
     u16* dst_r9;
-    register u32 greenMask_r8 asm("r8");
-    register u32 blueMask_ip asm("r12");
+    register u32 greenMask_r8 PIN("r8");
+    register u32 blueMask_ip PIN("r12");
 
     gHBlankPaletteFadeColors[2] = (u16)gHBlankPaletteFadeColors[0];
 
@@ -1324,7 +1343,7 @@ void UpdatePaletteFadeHBlankTable(void)
         line_r6 = 0;
 
         work_r2 = (u32)gHBlankLineValues;
-        asm("" : "+r"(work_r2));
+        ASM_BARRIER(: "+r"(work_r2));
         dst_r9 = (u16*)work_r2;
 
         greenMask_r8 = 0x3E0;
@@ -1354,10 +1373,10 @@ void UpdatePaletteFadeHBlankTable(void)
             work_r1 -= work_r0;
 
             work_r2 = 0xFFFF83E0;
-            asm("" : "+r"(work_r2));
+            ASM_BARRIER(: "+r"(work_r2));
 
             work_r0 = work_r2;
-            asm("" : "+r"(work_r0));
+            ASM_BARRIER(: "+r"(work_r0));
 
             work_r1 &= work_r0;
             work_r1 <<= 16;
@@ -1393,11 +1412,11 @@ void UpdatePaletteFadeHBlankTable(void)
 
 void UpdateGoldenBossTransitionHBlank(void)
 {
-    register s32 line_r3 asm("r3");
+    register s32 line_r3 PIN("r3");
     u8* state_r1;
-    register u32 work_r0 asm("r0");
+    register u32 work_r0 PIN("r0");
     u8* table_ip;
-    register s32 mask_r6 asm("r6");
+    register s32 mask_r6 PIN("r6");
 
     line_r3 = 0;
     state_r1 = gHBlankPrimaryState;
@@ -1423,7 +1442,7 @@ void UpdateGoldenBossTransitionHBlank(void)
     }
 
     {
-        register u8* phase_r0 asm("r0");
+        register u8* phase_r0 PIN("r0");
         u32 stateInc_r1;
         u32 phaseVal_r2;
 

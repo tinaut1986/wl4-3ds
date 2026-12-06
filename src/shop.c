@@ -18,9 +18,9 @@ extern u16 gStageEntryWindowBottom;
 extern u8 gCurrentShopItem;
 extern u8 gItemShopMessageId;
 extern u16 gItemShopShopkeeperAnimationState[2];
-extern const struct AnimationFrame* gItemShopShopkeeperAnimation;
+extern GBA_PTR(const struct AnimationFrame*) gItemShopShopkeeperAnimation;
 extern struct ItemShopCursorState gItemShopCursor;
-extern const struct AnimationFrame* gItemShopCursorAnimation;
+extern GBA_PTR(const struct AnimationFrame*) gItemShopCursorAnimation;
 extern struct ItemShopAnimationState gItemShopItemIconAnimationState;
 extern u8 gItemShopItemAvailability[10];
 extern u16 gItemShopTargetMedalCount;
@@ -56,7 +56,11 @@ extern const u8 sUnk_8738A18[];
 extern const u8 sFileSelectBackgroundTiles[];
 extern const u8 sUnk_873D438[];
 
+#ifdef PORTABLE
+void VoiceSetPlay(s32 voice);
+#else
 void VoiceSetPlay(u16 voice);
+#endif
 
 u32 ItemShopSubroutine(void)
 {
@@ -158,7 +162,7 @@ void InitializeItemShop(void)
     int i;
     int new_var2;
     int new_var;
-    register const u16(*prices)[9] asm("r6");
+    register const u16(*prices)[9] PIN("r6");
     const void* gfx0;
     u32 priceOffset;
     const void* gfx1;
@@ -166,20 +170,20 @@ void InitializeItemShop(void)
     u16* timerPtr;
     u8* messagePtr;
     struct ColorFading* fadePtr;
-    *((vu16*)0x04000200) ^= 1;
+    *((vu16*)GBA_HW(0x04000200)) ^= 1;
     InitializeVideoMemory();
-    interruptMasterEnable = (vu16*)0x04000208;
+    interruptMasterEnable = (vu16*)GBA_HW(0x04000208);
     *interruptMasterEnable = 0;
     new_var3 = (u32)(sUnk_8731858 + 0x800);
-    displayStatus = (vu16*)0x04000004;
+    displayStatus = (vu16*)GBA_HW(0x04000004);
     *displayStatus &= 0xFFEF;
-    *((vu16*)0x04000200) &= 0xFFFD;
+    *((vu16*)GBA_HW(0x04000200)) &= 0xFFFD;
     *interruptMasterEnable = 1;
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8735258;
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -187,22 +191,22 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8732858;
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
         }
     }
-    *((vu16*)0x05000000) = 0;
+    *((vu16*)GBA_HW(0x05000000)) = 0;
     gfx0 = sUnk_8732A58;
     gfx1 = sUnk_8735458;
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)gfx0;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80001400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -210,9 +214,9 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)gfx1;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80002000;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -221,9 +225,9 @@ void InitializeItemShop(void)
     new_var2 = 0x1800;
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)((sUnk_8735458 + 0x29C0) + (gDifficulty << 10));
-        dma[1] = 0x06011140;
+        dma[1] = GBA_HW(0x06011140);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -231,9 +235,9 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)(sUnk_8738A18 + (gDifficulty << 10));
-        dma[1] = 0x06012540;
+        dma[1] = GBA_HW(0x06012540);
         dma[2] = 0x80000100;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -241,23 +245,23 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8730858;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
         }
     }
-    asm("" : : "X"(0));
-    asm("" : : "X"(0));
-    asm("" : : "X"(0));
-    asm("" : : "X"(0));
+    ASM_BARRIER(: : "X"(0));
+    ASM_BARRIER(: : "X"(0));
+    ASM_BARRIER(: : "X"(0));
+    ASM_BARRIER(: : "X"(0));
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8731058;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
@@ -265,38 +269,38 @@ void InitializeItemShop(void)
     }
     {
         vu32* dma;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sUnk_8731858;
-        dma[1] = 0x0600E000;
+        dma[1] = GBA_HW(0x0600E000);
         dma[2] = 0x80000400;
         dma[2];
         while ((dma[2] & 0x80000000) != 0) {
         }
     }
     {
-        register vu32* dma asm("r1");
+        register vu32* dma PIN("r1");
         vu16* backgroundControl;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = new_var3;
-        dma[1] = 0x0600F000;
+        dma[1] = GBA_HW(0x0600F000);
         dma[2] = 0x80000400;
         dma[2];
         backgroundControl = (vu16*)(((u32)dma) - 0xCC);
         {
             u32 bgValue;
-            asm("" : : "l"(0x1800));
+            ASM_BARRIER_ARM(: : "l"(0x1800));
             bgValue = 0x1800;
             *backgroundControl = bgValue;
             backgroundControl++;
-            asm("" : : "l"(0x1A01));
+            ASM_BARRIER_ARM(: : "l"(0x1A01));
             bgValue = 0x1A01;
             *backgroundControl = bgValue;
             backgroundControl++;
-            asm("" : : "l"(0x1C02), "r"(bgValue));
+            ASM_BARRIER_ARM(: : "l"(0x1C02), "r"(bgValue));
             bgValue = 0x1C02;
             *backgroundControl = bgValue;
             backgroundControl++;
-            asm("" : : "l"(0x1E03));
+            ASM_BARRIER_ARM(: : "l"(0x1E03));
             bgValue = 0x1E03;
             *backgroundControl = bgValue;
         }
@@ -306,7 +310,7 @@ void InitializeItemShop(void)
     gItemShopTimer = 0;
     gItemShopShopkeeperAnimationState[0] = 0;
     gItemShopShopkeeperAnimationState[1] = 0;
-    gItemShopShopkeeperAnimation = sItemShopShopkeeperIdleAnimation;
+    GP_SET(gItemShopShopkeeperAnimation, sItemShopShopkeeperIdleAnimation);
     gItemShopCursor.animationTimer = 0;
     gItemShopCursor.animationFrame = 0;
     gItemShopCursor.item = 0;
@@ -317,7 +321,7 @@ void InitializeItemShop(void)
         gItemShopCursor.x = *((const u16*)sUnk_872FEE4);
         gItemShopCursor.y = *((const u16*)sUnk_872FEF8);
     }
-    gItemShopCursorAnimation = sItemShopCursorIdleAnimation;
+    GP_SET(gItemShopCursorAnimation, sItemShopCursorIdleAnimation);
     gItemShopItemIconAnimationState.animationTimer = 0;
     gItemShopItemIconAnimationState.animationFrame = 0;
     i = 0;
@@ -326,7 +330,7 @@ void InitializeItemShop(void)
     fadePtr = &gColorFading;
     availabilityAlias = gItemShopItemAvailability;
     {
-        register u16* medalHint asm("r7") = &gMedalCount;
+        register u16* medalHint PIN("r7") = &gMedalCount;
         (void)medalHint;
     }
     prices = (const u16(*)[9])sUnk_872FF64;
@@ -349,28 +353,28 @@ void InitializeItemShop(void)
     fadePtr->uploadFlags = 3;
     fadePtr->type = 2;
     FillColorFadePalettes();
-    *((vu16*)0x04000054) = 0;
+    *((vu16*)GBA_HW(0x04000054)) = 0;
     gUnk_3000C37 = 0;
     m4aSongNumStart(0x2AA);
-    *((vu16*)0x04000000) = 0x1F00;
+    *((vu16*)GBA_HW(0x04000000)) = 0x1F00;
     gStageEntryWindowLeft = 120;
     gStageEntryWindowRight = 120;
     gStageEntryWindowTop = 0;
     gStageEntryWindowBottom = 160;
-    *((vu16*)0x04000000) |= 0x2000;
-    *((vu16*)0x04000048) = 0x3F;
-    *((vu16*)0x0400004A) = 0;
-    *((vu16*)0x04000050) = 0x1844;
-    *((vu16*)0x04000052) = 0x040C;
-    *((vu16*)0x04000012) = 0;
-    *((vu16*)0x04000010) = 0;
-    *((vu16*)0x04000016) = 0;
-    *((vu16*)0x04000014) = 0;
-    *((vu16*)0x0400001A) = 0;
-    *((vu16*)0x04000018) = 0;
-    *((vu16*)0x0400001E) = 0;
-    *((vu16*)0x0400001C) = 0;
-    *((vu16*)0x04000200) |= 1;
+    *((vu16*)GBA_HW(0x04000000)) |= 0x2000;
+    *((vu16*)GBA_HW(0x04000048)) = 0x3F;
+    *((vu16*)GBA_HW(0x0400004A)) = 0;
+    *((vu16*)GBA_HW(0x04000050)) = 0x1844;
+    *((vu16*)GBA_HW(0x04000052)) = 0x040C;
+    *((vu16*)GBA_HW(0x04000012)) = 0;
+    *((vu16*)GBA_HW(0x04000010)) = 0;
+    *((vu16*)GBA_HW(0x04000016)) = 0;
+    *((vu16*)GBA_HW(0x04000014)) = 0;
+    *((vu16*)GBA_HW(0x0400001A)) = 0;
+    *((vu16*)GBA_HW(0x04000018)) = 0;
+    *((vu16*)GBA_HW(0x0400001E)) = 0;
+    *((vu16*)GBA_HW(0x0400001C)) = 0;
+    *((vu16*)GBA_HW(0x04000200)) |= 1;
 }
 
 void SetItemShopVBlankCallback(void)
@@ -382,31 +386,31 @@ void ItemShopVBlank(void)
 {
     vu32* dma;
     vu16* window;
-    const u8* const* table;
+    GBA_PTR(const u8*) const * table;
     u32 index;
 
     m4aSoundVSync();
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
 
-    window = (vu16*)0x04000040;
+    window = (vu16*)GBA_HW(0x04000040);
     window[0] = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
     window += 2;
     window[0] = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
 
     switch (gLanguage) {
         case 0:
-            table = (const u8* const*)sUnk_8730150;
+            table = (GBA_TYPEOF(const u8* const*, table))sUnk_8730150;
             index = gItemShopMessageId;
-            Shop_DrawText(table[index], 0x7800, 26);
+            Shop_DrawText(GP(table[index]), 0x7800, 26);
             break;
         case 1:
-            table = (const u8* const*)sUnk_8730114;
+            table = (GBA_TYPEOF(const u8* const*, table))sUnk_8730114;
             index = gItemShopMessageId;
-            Shop_DrawText(table[index], 0x7800, 26);
+            Shop_DrawText(GP(table[index]), 0x7800, 26);
             break;
     }
 }
@@ -458,14 +462,14 @@ u32 HandleItemShopInput(void)
 
             gSoundRoomMessageTimer = direction;
             gItemShopMessageId = 14;
-            gItemShopShopkeeperAnimation = sItemShopShopkeeperVoiceAnimation;
+            GP_SET(gItemShopShopkeeperAnimation, sItemShopShopkeeperVoiceAnimation);
             gItemShopShopkeeperAnimationState[1] = direction;
             gItemShopShopkeeperAnimationState[0] = direction;
             goto done;
         purchase:
             m4aSongNumStart(0x125);
 
-            gItemShopCursorAnimation = sItemShopCursorPurchaseAnimation;
+            GP_SET(gItemShopCursorAnimation, sItemShopCursorPurchaseAnimation);
             gItemShopCursor.animationFrame = direction;
             gItemShopCursor.animationTimer = direction;
             gCurrentShopItem = GetPreviousShopIndex(gItemShopCursor.item);
@@ -530,7 +534,7 @@ done:
 void MoveItemShopCursor(u32 inputDirection)
 {
     u32 direction = inputDirection;
-    register u32 zero asm("r5");
+    register u32 zero PIN("r5");
     u8* passage;
 
     {
@@ -555,7 +559,7 @@ void MoveItemShopCursor(u32 inputDirection)
         value = (u32)&gCurrentPassage;
         {
             u32 passageValue = *(u8*)value;
-            register const u32* movementTable asm("r2");
+            register const u32* movementTable PIN("r2");
             passage = (u8*)value;
             if (passageValue == 0) {
                 movementTable = (const u32*)sUnk_87300B4;
@@ -575,11 +579,11 @@ void MoveItemShopCursor(u32 inputDirection)
     }
 
     {
-        register u8* cursor asm("r1") = (u8*)&gItemShopCursor;
+        register u8* cursor PIN("r1") = (u8*)&gItemShopCursor;
         u32 value = 0;
         u8* message;
         u8* availability;
-        register u8* cursorLong asm("r4");
+        register u8* cursorLong PIN("r4");
 
         *(u16*)(cursor + 0) = value;
         *(u16*)(cursor + 2) = value;
@@ -599,7 +603,7 @@ void MoveItemShopCursor(u32 inputDirection)
                 u16* medalCount = &gMedalCount;
                 const u8* priceTable = sUnk_872FF64;
                 u8* difficulty = &gDifficulty;
-                register u32 difficultyValue asm("r1") = *difficulty;
+                register u32 difficultyValue PIN("r1") = *difficulty;
                 u32 priceAddress = difficultyValue << 3;
                 priceAddress += difficultyValue;
                 priceAddress <<= 1;
@@ -676,21 +680,21 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
     timerPtr = timerBase;
 
     if (timer == 0) {
-        register s32 index asm("r3") = 0;
-        register s32 limit asm("r4") = count << 1;
+        register s32 index PIN("r3") = 0;
+        register s32 limit PIN("r4") = count << 1;
 
         if (index < limit) {
-            vu32* dma = (vu32*)0x040000D4;
+            vu32* dma = (vu32*)GBA_HW(0x040000D4);
             const u8* blank = sUnk_873D438;
 
             do {
                 u32 value;
-                register u32 busy asm("r1");
-                register s32 next asm("r5");
+                register u32 busy PIN("r1");
+                register s32 next PIN("r5");
 
                 dma[0] = (u32)blank;
                 value = index << 5;
-                busy = 0x06000000;
+                busy = GBA_HW(0x06000000);
                 value += busy;
                 value = (destinationBase) - (-(value));
                 dma[1] = value;
@@ -718,19 +722,19 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
             s32 index = 0;
 
             if (index < (s32)count) {
-                vu32* dma = (vu32*)0x040000D4;
-                register u32 tempR4 asm("r4") = 0x06000000;
-                register u32 vramBase asm("sl") = tempR4;
-                register u32 tempR5 asm("r5") = 0x80000010;
-                register u32 control asm("r9") = tempR5;
+                vu32* dma = (vu32*)GBA_HW(0x040000D4);
+                register u32 tempR4 PIN("r4") = GBA_HW(0x06000000);
+                register u32 vramBase PIN("sl") = tempR4;
+                register u32 tempR5 PIN("r5") = 0x80000010;
+                register u32 control PIN("r9") = tempR5;
                 u32 tempR0 = 0x80000000;
                 u32 busy = tempR0;
 
-                asm("" : : "r"(tempR4), "r"(tempR5));
+                ASM_BARRIER(: : "r"(tempR4), "r"(tempR5));
                 do {
-                    register u32 character asm("r4");
+                    register u32 character PIN("r4");
                     u32 r1Value;
-                    register u32 r0Value asm("r0");
+                    register u32 r0Value PIN("r0");
                     s32 next;
                     u32 status;
 
@@ -787,7 +791,7 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
                         r1Value = busy;
                         status &= r1Value;
                         if (status != 0) {
-                            register u32 busyLoop asm("r1") = 0x80000000;
+                            register u32 busyLoop PIN("r1") = 0x80000000;
                             do {
                                 status = dmaCopy[2];
                                 status &= busyLoop;
@@ -827,17 +831,17 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
         address = *timerPtr;
         if ((s32)address < limit) {
             u32 character;
-            register vu32* dma asm("r2");
+            register vu32* dma PIN("r2");
             u32 sourceOffset;
             u32 sourceHigh;
-            register u32 sourceBase asm("r3");
+            register u32 sourceBase PIN("r3");
             u32 status;
             u32 busy;
 
             address += (u32)textPtr;
             address--;
             character = *(const u8*)address;
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             sourceOffset = character << 5;
             sourceHigh = character >> 5;
             sourceHigh <<= 10;
@@ -864,14 +868,14 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
                 } while (status != 0);
             }
 
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             sourceOffset = character << 5;
             sourceHigh = character >> 5;
             sourceHigh <<= 10;
             sourceHigh += sourceBase;
             sourceOffset += sourceHigh;
             character = 0x400;
-            asm("" : "+r"(character));
+            ASM_BARRIER(: "+r"(character));
             sourceOffset += character;
             dma[0] = sourceOffset;
 
@@ -898,14 +902,14 @@ void Shop_DrawText(const u8* text, u32 destination, u32 length)
 
 void DrawItemShopSprites(void)
 {
-    register long slot asm("r8");
+    register long slot PIN("r8");
     long used;
     u16* rawDestination;
-    register const u16* frameData asm("r4");
+    register const u16* frameData PIN("r4");
 
     slot = 0;
     {
-        register u8* slots asm("r1") = &gOamSlotsUsed;
+        register u8* slots PIN("r1") = &gOamSlotsUsed;
         used = *slots;
     }
     {
@@ -916,29 +920,29 @@ void DrawItemShopSprites(void)
 
     {
         u16* state = gItemShopShopkeeperAnimationState;
-        const struct AnimationFrame** animationPointer;
-        register const struct AnimationFrame* loadedAnimation asm("r5");
-        register const struct AnimationFrame* animation asm("r12");
+        GBA_TYPEOF(const struct AnimationFrame**, &gItemShopShopkeeperAnimation) animationPointer;
+        register const struct AnimationFrame* loadedAnimation PIN("r5");
+        register const struct AnimationFrame* animation PIN("r12");
 
         {
-            register u16 timer asm("r1") = state[0];
+            register u16 timer PIN("r1") = state[0];
             u16 animationFrame;
             timer++;
             state[0] = timer;
             animationFrame = state[1];
             animationPointer = &gItemShopShopkeeperAnimation;
-            loadedAnimation = *animationPointer;
-            asm("" : "+r"(loadedAnimation));
+            loadedAnimation = GP(*animationPointer);
+            ASM_BARRIER(: "+r"(loadedAnimation));
             animation = loadedAnimation;
             if (animation[animationFrame].time < timer) {
-                register u16 zeroTimer asm("r0") = slot;
+                register u16 zeroTimer PIN("r0") = slot;
                 state[0] = zeroTimer;
                 state[1]++;
                 if (animation[state[1]].time == 0) {
-                    register u16 zeroFrame asm("r1") = slot;
+                    register u16 zeroFrame PIN("r1") = slot;
                     state[1] = zeroFrame;
                     if (animation == sItemShopShopkeeperVoiceAnimation) {
-                        *animationPointer = sItemShopShopkeeperIdleAnimation;
+                        GP_SET(*animationPointer, sItemShopShopkeeperIdleAnimation);
                     }
                 }
             }
@@ -946,8 +950,8 @@ void DrawItemShopSprites(void)
 
         {
             u16 finalFrame = state[1];
-            const struct AnimationFrame* finalAnimation = *animationPointer;
-            frameData = finalAnimation[finalFrame].oam;
+            const struct AnimationFrame* finalAnimation = GP(*animationPointer);
+            frameData = GP(finalAnimation[finalFrame].oam);
         }
     }
 
@@ -962,7 +966,7 @@ void DrawItemShopSprites(void)
         if (slot < used) {
             OamData* oamBase = gOamBuffer;
             u32 lowMask;
-            register u32 highMask asm("r12");
+            register u32 highMask PIN("r12");
             s32 byteMask;
             {
                 u32 lowLoad = 0x1FF;
@@ -977,8 +981,8 @@ void DrawItemShopSprites(void)
                 destination = (OamData*)((slot << 3) + (u32)oamBase);
                 slot = used - slot;
                 do {
-                    register u32 attr asm("r2");
-                    register u32 temp0 asm("r0");
+                    register u32 attr PIN("r2");
+                    register u32 temp0 PIN("r0");
                     u32 temp1;
 
                     attr = *frameData++;
@@ -1023,21 +1027,21 @@ void DrawItemShopSprites(void)
         }
 
         {
-            const struct AnimationFrame** animationPointer;
+            GBA_TYPEOF(const struct AnimationFrame**, &gItemShopCursorAnimation) animationPointer;
             const struct AnimationFrame* animation;
             u16 animationFrame;
 
             {
-                register u16 timer asm("r0") = cursor->animationTimer;
+                register u16 timer PIN("r0") = cursor->animationTimer;
                 u16 frame;
-                const struct AnimationFrame** ap;
+                GBA_TYPEOF(const struct AnimationFrame**, &gItemShopCursorAnimation) ap;
                 timer++;
                 cursor->animationTimer = timer;
                 frame = cursor->animationFrame;
                 animationFrame = frame;
                 ap = &gItemShopCursorAnimation;
                 animationPointer = ap;
-                animation = *ap;
+                animation = GP(*ap);
                 if (animation[frame].time < timer) {
                     cursor->animationTimer = 0;
                     cursor->animationFrame++;
@@ -1052,9 +1056,9 @@ void DrawItemShopSprites(void)
 
             {
                 u16 finalFrame = cursor->animationFrame;
-                const struct AnimationFrame** finalPointer = &gItemShopCursorAnimation;
-                const struct AnimationFrame* finalAnimation = *finalPointer;
-                frameData = finalAnimation[finalFrame].oam;
+                GBA_TYPEOF(const struct AnimationFrame**, &gItemShopCursorAnimation) finalPointer = &gItemShopCursorAnimation;
+                const struct AnimationFrame* finalAnimation = GP(*finalPointer);
+                frameData = GP(finalAnimation[finalFrame].oam);
             }
         }
 
@@ -1065,9 +1069,9 @@ void DrawItemShopSprites(void)
 
         if (slot < used) {
             OamData* oamBase = gOamBuffer;
-            register u32 lowMask asm("r10");
-            register u32 highMask asm("r12");
-            register s32 byteMask asm("r9");
+            register u32 lowMask PIN("r10");
+            register u32 highMask PIN("r12");
+            register s32 byteMask PIN("r9");
             {
                 u32 lowLoad = 0x1FF;
                 u32 highLoad = 0xFFFFFE00;
@@ -1087,7 +1091,7 @@ void DrawItemShopSprites(void)
                 }
                 do {
                     u32 attr;
-                    register u32 temp0 asm("r0");
+                    register u32 temp0 PIN("r0");
                     u32 temp1;
 
                     attr = *frameData++;
@@ -1134,10 +1138,10 @@ void DrawItemShopSprites(void)
     }
 
     {
-        const struct AnimationFrame* const* animationTable;
-        register s32 nextIndex asm("r12");
+        GBA_PTR(const struct AnimationFrame*) const * animationTable;
+        register s32 nextIndex PIN("r12");
 
-        animationTable = (const struct AnimationFrame* const*)sUnk_872FF9C;
+        animationTable = (GBA_TYPEOF(const struct AnimationFrame* const*, animationTable))sUnk_872FF9C;
         {
             u32 zero = 0;
             nextIndex = zero;
@@ -1147,8 +1151,8 @@ void DrawItemShopSprites(void)
             u32 offset;
             u32 savedNextIndex;
             {
-                register u32 i asm("r12") = nextIndex;
-                register const struct AnimationFrame* animation asm("r3");
+                register u32 i PIN("r12") = nextIndex;
+                register const struct AnimationFrame* animation PIN("r3");
 
                 {
                     u32 itemState;
@@ -1159,13 +1163,13 @@ void DrawItemShopSprites(void)
                     indexBytes = i << 1;
                     tableIndex = indexBytes + i;
                     tableIndex += itemState;
-                    animation = animationTable[tableIndex];
+                    animation = GP(animationTable[tableIndex]);
                     offset = indexBytes;
                 }
                 if (state == 1) {
                     struct ItemShopAnimationState* iconState = &gItemShopItemIconAnimationState;
                     {
-                        register u16 timer asm("r1") = iconState->animationTimer;
+                        register u16 timer PIN("r1") = iconState->animationTimer;
                         u16 frame;
                         timer++;
                         iconState->animationTimer = timer;
@@ -1178,9 +1182,9 @@ void DrawItemShopSprites(void)
                             }
                         }
                     }
-                    frameData = animation[iconState->animationFrame].oam;
+                    frameData = GP(animation[iconState->animationFrame].oam);
                 } else {
-                    frameData = animation[0].oam;
+                    frameData = GP(animation[0].oam);
                 }
 
                 used += *frameData++;
@@ -1191,28 +1195,28 @@ void DrawItemShopSprites(void)
             }
 
             if (slot < used) {
-                register const u16* yPosition0 asm("r10") = (const u16*)(sUnk_872FF58 + offset);
-                register const u16* xPosition0 asm("r9") = (const u16*)(sUnk_872FF4C + offset);
-                register const u16* yPosition1 asm("r12") = (const u16*)(sUnk_872FF38 + offset);
+                register const u16* yPosition0 PIN("r10") = (const u16*)(sUnk_872FF58 + offset);
+                register const u16* xPosition0 PIN("r9") = (const u16*)(sUnk_872FF4C + offset);
+                register const u16* yPosition1 PIN("r12") = (const u16*)(sUnk_872FF38 + offset);
                 const u16* xPosition1 = (const u16*)(sUnk_872FF24 + offset);
 
                 do {
-                    register u32 yOffset asm("r0");
+                    register u32 yOffset PIN("r0");
                     u32 xOffset;
-                    register u32 attr asm("r2");
+                    register u32 attr PIN("r2");
                     OamData* destination;
 
                     if (gCurrentPassage == 0) {
                         {
-                            register const u16* yp asm("r2") = yPosition0;
+                            register const u16* yp PIN("r2") = yPosition0;
                             yOffset = *yp;
                         }
                         {
-                            register const u16* xp asm("r3") = xPosition0;
+                            register const u16* xp PIN("r3") = xPosition0;
                             xOffset = *xp;
                         }
                     } else {
-                        register const u16* yp asm("r5") = yPosition1;
+                        register const u16* yp PIN("r5") = yPosition1;
                         const u16* xp = xPosition1;
                         yOffset = *yp;
                         xOffset = *xp;
@@ -1238,7 +1242,7 @@ void DrawItemShopSprites(void)
                     }
                     {
                         u32 value = *frameData;
-                        register u32 byteValue asm("r1");
+                        register u32 byteValue PIN("r1");
                         *rawDestination = value;
                         frameData++;
                         byteValue = ((u8*)destination)[5];
@@ -1262,7 +1266,7 @@ void DrawItemShopSprites(void)
     }
 
     {
-        register u8* slots asm("r2") = &gOamSlotsUsed;
+        register u8* slots PIN("r2") = &gOamSlotsUsed;
         *slots = used;
     }
 finish:

@@ -43,7 +43,7 @@ void InitBowler(void)
 
 void BowlerStartWalking(void)
 {
-    gCurrentSprite.pOamData = sBowlerWalkingOam;
+    GP_SET(gCurrentSprite.pOamData, sBowlerWalkingOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 16;
@@ -54,7 +54,7 @@ void BowlerWalking(void)
     struct PrimarySpriteData* sprite;
     u8* work1Pointer;
     u8* work0Pointer;
-    register int oldTimer asm("r5");
+    register int oldTimer PIN("r5");
     int mask;
     int value;
 
@@ -109,7 +109,7 @@ setAttackPose:
             return;
         }
         *work1Pointer = oldTimer;
-        asm("");
+        ASM_BARRIER();
         goto setWalkPose;
     }
 
@@ -144,7 +144,7 @@ storePosition:
 
 void BowlerStartTurning(void)
 {
-    gCurrentSprite.pOamData = sBowlerTurningOam;
+    GP_SET(gCurrentSprite.pOamData, sBowlerTurningOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 18;
@@ -168,13 +168,13 @@ void BowlerTurning(void)
     if (zero == 0) {
         if (sprite->pose == 18) {
             sprite->status ^= SPRITE_STATUS_FACING_RIGHT;
-            sprite->pOamData = sBowlerTurnAroundOam;
+            GP_SET(sprite->pOamData, sBowlerTurnAroundOam);
             sprite->currentAnimationFrame = 0;
             sprite->animationTimer = zero;
             sprite->pose = 20;
             value = 5;
         } else {
-            sprite->pOamData = sBowlerWalkingOam;
+            GP_SET(sprite->pOamData, sBowlerWalkingOam);
             sprite->currentAnimationFrame = zero;
             sprite->animationTimer = zero;
             sprite->pose = 16;
@@ -189,7 +189,7 @@ void BowlerStartDying(void)
     struct PrimarySpriteData* sprite;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sBowlerDyingOam;
+    GP_SET(sprite->pOamData, sBowlerDyingOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->pose = 50;
@@ -201,7 +201,7 @@ void BowlerStartDying(void)
 
 void BowlerStartIdle(void)
 {
-    gCurrentSprite.pOamData = sBowlerIdleOam;
+    GP_SET(gCurrentSprite.pOamData, sBowlerIdleOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 24;
@@ -243,24 +243,24 @@ void BowlerStartKnockbackForward(void)
 {
     BowlerStartKnockback();
     if (gCurrentSprite.status & SPRITE_STATUS_FACING_RIGHT)
-        gCurrentSprite.pOamData = sBowlerKnockbackRightOam;
+        GP_SET(gCurrentSprite.pOamData, sBowlerKnockbackRightOam);
     else
-        gCurrentSprite.pOamData = sBowlerKnockbackLeftOam;
+        GP_SET(gCurrentSprite.pOamData, sBowlerKnockbackLeftOam);
 }
 
 void BowlerStartKnockbackBackward(void)
 {
     BowlerStartKnockback();
     if (gCurrentSprite.status & SPRITE_STATUS_FACING_RIGHT)
-        gCurrentSprite.pOamData = sBowlerKnockbackLeftOam;
+        GP_SET(gCurrentSprite.pOamData, sBowlerKnockbackLeftOam);
     else
-        gCurrentSprite.pOamData = sBowlerKnockbackRightOam;
+        GP_SET(gCurrentSprite.pOamData, sBowlerKnockbackRightOam);
 }
 
 void BowlerStartKnockbackUp(void)
 {
     BowlerStartKnockback();
-    gCurrentSprite.pOamData = sBowlerKnockbackUpOam;
+    GP_SET(gCurrentSprite.pOamData, sBowlerKnockbackUpOam);
 }
 
 void BowlerKnockback(void)
@@ -279,7 +279,7 @@ void BowlerStartThrowingBall(void)
     u32 oldStatus;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sBowlerThrowOam;
+    GP_SET(sprite->pOamData, sBowlerThrowOam);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->pose = 111;
@@ -326,7 +326,7 @@ void BowlerThrowingBall(void)
 
 void BowlerStartTransformingIntoYeti(void)
 {
-    gCurrentSprite.pOamData = sBowlerTransformOam;
+    GP_SET(gCurrentSprite.pOamData, sBowlerTransformOam);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 113;
@@ -359,9 +359,9 @@ void BowlerTransformingIntoYeti(void)
 void InitBowlerBall(void)
 {
     struct PrimarySpriteData* sprite;
-    register u32 status asm("r0");
+    register u32 status PIN("r0");
     u32 oldStatus;
-    register int value asm("r2");
+    register int value PIN("r2");
     int zero16;
     u8* field;
     const struct AnimationFrame* oam;
@@ -370,7 +370,7 @@ void InitBowlerBall(void)
     sprite = &gCurrentSprite;
     oldStatus = sprite->status;
     value = SPRITE_STATUS_IGNORE_SPRITE_COLLISION;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     status = value;
     value = 0;
     zero16 = 0;
@@ -394,7 +394,7 @@ void InitBowlerBall(void)
 
     oam = sBowlerBallOam;
     data = sprite;
-    data->pOamData = oam;
+    GP_SET(data->pOamData, oam);
     *((u8*)data + 22) = value;
     data->animationTimer = zero16;
     data->warioCollision = 58;
@@ -599,7 +599,7 @@ void SpriteBowlerBall(void)
     struct PrimarySpriteData* sprite;
     const s16* table;
     u8* anglePointer;
-    register s32 value asm("r4");
+    register s32 value PIN("r4");
     s32 fixedOne;
     int affine;
     u32 index;
@@ -696,7 +696,7 @@ void SpriteBowlerBall(void)
             sprite->work1 -= 5;
         table = sSinCosTable;
         /* Keep the sprite base live while invalidating the prior temporary work pointer. */
-        asm("" : "+r"(sprite) : : "r1");
+        ASM_BARRIER_ARM(: "+r"(sprite) : : "r1");
         anglePointer = (u8*)sprite;
         anglePointer += 40;
         index = *anglePointer;

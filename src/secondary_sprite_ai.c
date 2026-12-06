@@ -150,7 +150,7 @@ extern const u16 sBugleNote10OamFrame[];
 void ApplySecondarySpriteVerticalMotionTable(void)
 {
     u32 valueOrEntry;
-    register u32 table asm("r1");
+    register u32 table PIN("r1");
     struct SecondarySprite* sprite;
     u32 timer;
     u16 movement;
@@ -177,8 +177,8 @@ void ApplySecondarySpriteVerticalMotionTable(void)
 void ApplySecondarySpriteScaleMotionTableA(void)
 {
     s32 tableOrValue;
-    register s16* destination asm("r5");
-    register s32 cosine asm("r6");
+    register s16* destination PIN("r5");
+    register s32 cosine PIN("r6");
     struct SecondarySprite* sprite;
     u32 timer;
     s32 scale;
@@ -215,8 +215,8 @@ void ApplySecondarySpriteScaleMotionTableA(void)
 void ApplySecondarySpriteScaleMotionTableB(void)
 {
     s32 tableOrValue;
-    register s16* destination asm("r5");
-    register s32 cosine asm("r6");
+    register s16* destination PIN("r5");
+    register s32 cosine PIN("r6");
     struct SecondarySprite* sprite;
     u32 timer;
     s32 scale;
@@ -252,16 +252,16 @@ void ApplySecondarySpriteScaleMotionTableB(void)
 }
 void UpdateSecondarySpriteRisingScaleTrail(void)
 {
-    register u32 scale asm("r5");
+    register u32 scale PIN("r5");
     s32 xOrDestination;
-    register s32 cosine asm("r8");
+    register s32 cosine PIN("r8");
     u32 timer;
 
     {
-        register struct SecondarySprite* sprite asm("r4");
+        register struct SecondarySprite* sprite PIN("r4");
         const s16* xTable;
         u32 offsetOrScaleAddress;
-        register s32 scaleTableOrSignedX asm("r1");
+        register s32 scaleTableOrSignedX PIN("r1");
 
         sprite = &gCurrentSecondarySprite;
         sprite->status |= 2;
@@ -320,15 +320,15 @@ void UpdateSecondarySpriteRisingScaleTrail(void)
 void UpdateWarioCenteredScaleEffectSecondarySprite(void)
 {
     s32 tableOrSine;
-    register s16* destination asm("r5");
-    register s32 cosine asm("r6");
+    register s16* destination PIN("r5");
+    register s32 cosine PIN("r6");
     struct SecondarySprite* sprite;
     u32 timer;
     s32 scale;
 
     sprite = &gCurrentSecondarySprite;
     sprite->status |= 2;
-    gCurrentSecondarySpriteOamData = sWarioCenteredScaleEffectOam;
+    GP_SET(gCurrentSecondarySpriteOamData, sWarioCenteredScaleEffectOam);
     timer = sprite->timer;
     scale = sUnk_8416774[timer];
 
@@ -359,15 +359,15 @@ void UpdateWarioCenteredScaleEffectSecondarySprite(void)
 void UpdateLittleHeartPopSecondarySprite(void)
 {
     s32 tableOrSine;
-    register s16* destination asm("r5");
-    register s32 cosine asm("r6");
+    register s16* destination PIN("r5");
+    register s32 cosine PIN("r6");
     struct SecondarySprite* sprite;
     u32 timer;
     s32 scale;
 
     sprite = &gCurrentSecondarySprite;
     sprite->status |= 2;
-    gCurrentSecondarySpriteOamData = sLittleHeartOam_Frame1;
+    GP_SET(gCurrentSecondarySpriteOamData, sLittleHeartOam_Frame1);
     timer = sprite->timer;
     scale = sUnk_8416774[timer];
 
@@ -614,7 +614,7 @@ u32 UpdateBugleNoteDriftMotion(void)
     struct SecondarySprite* sprite;
     u32 value;
     u32 timer;
-    register u16 xVelocity asm("r4");
+    register u16 xVelocity PIN("r4");
 
     valueOrDirection = (u32)sUnk_8416AA4;
     sprite = &gCurrentSecondarySprite;
@@ -654,16 +654,17 @@ u32 UpdateBugleNoteDriftMotion(void)
     value = sprite->yPosition;
     value -= 2;
     sprite->yPosition = value;
+    RETURN_NO_VALUE(0);
 }
 u32 ApplyBugleNoteRotatingAffine(u8 angle)
 {
-    register struct SecondarySprite* sprite asm("r8");
+    register struct SecondarySprite* sprite PIN("r8");
     u32 scale;
-    register s16* destination asm("r6");
+    register s16* destination PIN("r6");
     const s16* table;
-    register s32 trigValue asm("r4");
+    register s32 trigValue PIN("r4");
     struct SecondarySprite* current;
-    register u32 status asm("r2");
+    register u32 status PIN("r2");
     u32 value;
 
     if (angle <= 59) {
@@ -714,12 +715,13 @@ u32 ApplyBugleNoteRotatingAffine(u8 angle)
     value += (u32)table;
     trigValue = *(const s16*)value;
     *destination = FixedMul(trigValue, FixedInverse(scale));
+    RETURN_NO_VALUE(0);
 }
 u32 ApplyBugleNotePulseAffine(u8 angle)
 {
     u32 scale;
-    register s16* destination asm("r5");
-    register s32 tableOrSine asm("r4");
+    register s16* destination PIN("r5");
+    register s32 tableOrSine PIN("r4");
     s32 cosine;
 
     if (angle <= 59) {
@@ -762,6 +764,7 @@ u32 ApplyBugleNotePulseAffine(u8 angle)
 
     tableOrSine = (s32)&gSecondarySpriteAffinePD;
     *(s16*)tableOrSine = FixedMul(cosine, FixedInverse(scale));
+    RETURN_NO_VALUE(0);
 }
 void UpdateBugleNote6SecondarySprite(void)
 {
@@ -781,7 +784,7 @@ void UpdateBugleNote6SecondarySprite(void)
     } else {
         ApplyBugleNoteRotatingAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote6OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote6OamFrame);
     }
 }
 
@@ -803,7 +806,7 @@ void UpdateBugleNote1SecondarySprite(void)
     } else {
         ApplyBugleNotePulseAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote1OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote1OamFrame);
     }
 }
 
@@ -825,7 +828,7 @@ void UpdateBugleNote10SecondarySprite(void)
     } else {
         ApplyBugleNoteRotatingAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote10OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote10OamFrame);
     }
 }
 
@@ -847,7 +850,7 @@ void UpdateBugleNote2SecondarySprite(void)
     } else {
         ApplyBugleNotePulseAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote2OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote2OamFrame);
     }
 }
 
@@ -869,7 +872,7 @@ void UpdateBugleNote9SecondarySprite(void)
     } else {
         ApplyBugleNoteRotatingAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote9OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote9OamFrame);
     }
 }
 
@@ -891,7 +894,7 @@ void UpdateBugleNote3SecondarySprite(void)
     } else {
         ApplyBugleNotePulseAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote3OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote3OamFrame);
     }
 }
 
@@ -913,7 +916,7 @@ void UpdateBugleNote8SecondarySprite(void)
     } else {
         ApplyBugleNoteRotatingAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote8OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote8OamFrame);
     }
 }
 
@@ -935,7 +938,7 @@ void UpdateBugleNote4SecondarySprite(void)
     } else {
         ApplyBugleNotePulseAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote4OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote4OamFrame);
     }
 }
 
@@ -957,7 +960,7 @@ void UpdateBugleNote7SecondarySprite(void)
     } else {
         ApplyBugleNoteRotatingAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote7OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote7OamFrame);
     }
 }
 
@@ -979,7 +982,7 @@ void UpdateBugleNote5SecondarySprite(void)
     } else {
         ApplyBugleNotePulseAffine(timer);
         UpdateBugleNoteDriftMotion();
-        gCurrentSecondarySpriteOamData = sBugleNote5OamFrame;
+        GP_SET(gCurrentSecondarySpriteOamData, sBugleNote5OamFrame);
     }
 }
 
@@ -1734,7 +1737,7 @@ void UpdateTimeUpSecondarySprite(void)
     switch (pose) {
         case 0: {
             u32 entry;
-            register u32 table asm("r1");
+            register u32 table PIN("r1");
             struct SecondarySprite* sprite;
             u32 timer;
             u32 signedZero;
@@ -1742,7 +1745,7 @@ void UpdateTimeUpSecondarySprite(void)
 
             sprite = &gCurrentSecondarySprite;
             sprite->status |= 6;
-            gCurrentSecondarySpriteOamData = sUnk_840F1C8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F1C8);
             table = (u32)sUnk_84168B4;
             timer = sprite->timer;
             entry = timer << 1;
@@ -1763,7 +1766,7 @@ void UpdateTimeUpSecondarySprite(void)
 
         case 1:
             gCurrentSecondarySprite.status |= 6;
-            gCurrentSecondarySpriteOamData = sUnk_840F1C8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F1C8);
 
             if ((gCurrentSecondarySprite.yPosition >> 2) > 2) {
                 gCurrentSecondarySprite.yPosition -= 16;
@@ -1775,7 +1778,7 @@ void UpdateTimeUpSecondarySprite(void)
 
         case 2:
             gCurrentSecondarySprite.status |= 6;
-            gCurrentSecondarySpriteOamData = sUnk_840F1C8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F1C8);
 
             if (gTimerState == 2) {
                 gCurrentSecondarySprite.pose = 3;
@@ -1799,21 +1802,21 @@ void UpdateTimeUpSecondarySprite(void)
 
         case 3: {
             struct SecondarySprite* sprite;
-            const u16** animationDestination;
+            GBA_TYPEOF(const u16**, &gCurrentSecondarySpriteOamData) animationDestination;
             u32 oldStatus;
-            register u32 flag asm("r1");
+            register u32 flag PIN("r1");
             u32 status;
-            register u32 timerOrPosition asm("r0");
+            register u32 timerOrPosition PIN("r0");
 
             sprite = &gCurrentSecondarySprite;
             oldStatus = sprite->status;
             flag = 6;
-            asm("" : "+r"(flag) : "r"(oldStatus));
+            ASM_BARRIER(: "+r"(flag) : "r"(oldStatus));
             status = flag;
             status |= oldStatus;
             sprite->status = status;
             animationDestination = &gCurrentSecondarySpriteOamData;
-            *animationDestination = sUnk_840F1C8;
+            GP_SET(*animationDestination, sUnk_840F1C8);
             timerOrPosition = sprite->timer;
 
             if (timerOrPosition != 0) {
@@ -1829,7 +1832,7 @@ void UpdateTimeUpSecondarySprite(void)
                     sprite->yPosition = 24;
                     sprite->xPosition = 828;
                     sprite->pose = 4;
-                    *animationDestination = sUnk_840F200;
+                    GP_SET(*animationDestination, sUnk_840F200);
                     timerOrPosition = 0xFD;
                     status &= timerOrPosition;
                     sprite->status = status;
@@ -1841,36 +1844,36 @@ void UpdateTimeUpSecondarySprite(void)
 
         case 4: {
             struct SecondarySprite* sprite;
-            const u16** animationDestination;
+            GBA_TYPEOF(const u16**, &gCurrentSecondarySpriteOamData) animationDestination;
             u32 oldStatus;
-            register u32 flagOrPosition asm("r0");
-            register u32 status asm("r2");
-            register u32 zero asm("r5");
+            register u32 flagOrPosition PIN("r0");
+            register u32 status PIN("r2");
+            register u32 zero PIN("r5");
 
             sprite = &gCurrentSecondarySprite;
             oldStatus = sprite->status;
             flagOrPosition = 4;
             zero = 0;
-            asm("" : "+r"(flagOrPosition) : "r"(zero));
+            ASM_BARRIER(: "+r"(flagOrPosition) : "r"(zero));
             status = flagOrPosition;
             status |= oldStatus;
             flagOrPosition = 0xFD;
             status &= flagOrPosition;
             sprite->status = status;
             animationDestination = &gCurrentSecondarySpriteOamData;
-            *animationDestination = sUnk_840F200;
+            GP_SET(*animationDestination, sUnk_840F200);
             flagOrPosition = sprite->xPosition;
             flagOrPosition -= 16;
             sprite->xPosition = flagOrPosition;
             flagOrPosition <<= 16;
 
             if (flagOrPosition <= 0x025F0000) {
-                register u32 bit asm("r1");
-                register u32 newStatus asm("r0");
+                register u32 bit PIN("r1");
+                register u32 newStatus PIN("r0");
 
                 sprite->xPosition = 608;
                 sprite->pose = 5;
-                *animationDestination = sUnk_840F214;
+                GP_SET(*animationDestination, sUnk_840F214);
                 bit = 2;
                 newStatus = status;
                 newStatus |= bit;
@@ -1885,7 +1888,7 @@ void UpdateTimeUpSecondarySprite(void)
 
             sprite = &gCurrentSecondarySprite;
             sprite->status |= 6;
-            gCurrentSecondarySpriteOamData = sUnk_840F214;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F214);
 
             if (gTimerState != 4) {
                 if (gStageScore != 0) {
@@ -1905,17 +1908,17 @@ void UpdateTimeUpSecondarySprite(void)
 
         case 6: {
             struct SecondarySprite* sprite;
-            register u32 timerOrPosition asm("r0");
+            register u32 timerOrPosition PIN("r0");
 
             sprite = &gCurrentSecondarySprite;
             sprite->status |= 6;
-            gCurrentSecondarySpriteOamData = sUnk_840F1C8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F1C8);
             goto state_6_7_movement;
 
             case 7:
                 sprite = &gCurrentSecondarySprite;
                 sprite->status |= 6;
-                gCurrentSecondarySpriteOamData = sUnk_840F214;
+                GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F214);
 
             state_6_7_movement:
                 timerOrPosition = sprite->timer;
@@ -1946,49 +1949,49 @@ void UpdateTimeUpSecondarySprite(void)
             u32 offset;
 
             /* The original object stores through an absolute IWRAM literal here. */
-            *(volatile u8*)0x03000047 = 5;
+            *(volatile u8*)GBA_HW(0x03000047) = 5;
             gDisableWario = 1;
             sprite = &gCurrentSecondarySprite;
             sprite->status &= 0xFB;
-            dmaReg = (volatile u32*)0x040000D4;
+            dmaReg = (volatile u32*)GBA_HW(0x040000D4);
             dmaReg[0] = (u32)sTimeUpTextPal;
-            dmaReg[1] = 0x05000240;
+            dmaReg[1] = GBA_HW(0x05000240);
             dmaControlSmall = 0x80000010;
             dmaReg[2] = dmaControlSmall;
             dmaReg[2];
 
             dmaSourceA = (u32)sTimeUpTextGfx;
             dmaReg[0] = dmaSourceA;
-            dmaReg[1] = 0x06010380;
+            dmaReg[1] = GBA_HW(0x06010380);
             dmaReg[2] = 0x80000080;
             dmaReg[2];
 
             dmaSourceB = (u32)sTimeUpWarioGfx;
             dmaReg[0] = dmaSourceB;
-            dmaReg[1] = 0x06010780;
+            dmaReg[1] = GBA_HW(0x06010780);
             dmaReg[2] = 0x80000080;
             dmaReg[2];
 
             offset = (u32)-0x300;
             dmaSourceA += offset;
             dmaReg[0] = dmaSourceA;
-            dmaReg[1] = 0x06010800;
+            dmaReg[1] = GBA_HW(0x06010800);
             dmaControlLarge = 0x80000200;
             dmaReg[2] = dmaControlLarge;
             dmaReg[2];
 
             dmaSourceB += offset;
             dmaReg[0] = dmaSourceB;
-            dmaReg[1] = 0x06010C00;
+            dmaReg[1] = GBA_HW(0x06010C00);
             dmaReg[2] = dmaControlLarge;
             dmaReg[2];
 
-            gCurrentSecondarySpriteOamData = sUnk_8411AFC;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411AFC);
             scale = 16;
             sprite->pose = 11;
 
             dmaReg[0] = (u32)sTimeUpWarioPal;
-            dmaReg[1] = 0x05000200;
+            dmaReg[1] = GBA_HW(0x05000200);
             dmaReg[2] = dmaControlSmall;
             dmaReg[2];
 
@@ -2004,121 +2007,121 @@ void UpdateTimeUpSecondarySprite(void)
             if (gTimerState == 6) {
                 gCurrentSecondarySprite.yPosition = 320;
                 gCurrentSecondarySprite.xPosition = 480;
-                gCurrentSecondarySpriteOamData = sUnk_8411B48;
+                GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411B48);
                 scale = 32;
                 gCurrentSecondarySprite.pose++;
                 ConvertObjPaletteBankToGrayscale(8);
             } else {
-                gCurrentSecondarySpriteOamData = sUnk_8411AFC;
+                GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411AFC);
                 scale = 16;
             }
             break;
 
         case 12:
-            gCurrentSecondarySpriteOamData = sUnk_8411B94;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411B94);
             scale = 64;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 13:
-            gCurrentSecondarySpriteOamData = sUnk_8411BE0;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411BE0);
             scale = 96;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 14:
-            gCurrentSecondarySpriteOamData = sUnk_8411C2C;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411C2C);
             scale = 128;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 15:
-            gCurrentSecondarySpriteOamData = sUnk_8411C78;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411C78);
             scale = 160;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 16:
-            gCurrentSecondarySpriteOamData = sUnk_8411CC4;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411CC4);
             scale = 192;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 17:
-            gCurrentSecondarySpriteOamData = sUnk_8411D10;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411D10);
             scale = 224;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 18:
-            gCurrentSecondarySpriteOamData = sUnk_8411D5C;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411D5C);
             scale = 256;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 19:
-            gCurrentSecondarySpriteOamData = sUnk_8411DA8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411DA8);
             scale = 288;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 20:
-            gCurrentSecondarySpriteOamData = sUnk_8411DF4;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411DF4);
             scale = 320;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 21:
-            gCurrentSecondarySpriteOamData = sUnk_8411E40;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411E40);
             scale = 352;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 22:
-            gCurrentSecondarySpriteOamData = sUnk_8411E8C;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411E8C);
             scale = 384;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 23:
-            gCurrentSecondarySpriteOamData = sUnk_8411ED8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411ED8);
             scale = 416;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 25:
-            gCurrentSecondarySpriteOamData = sUnk_8411F70;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411F70);
             scale = 480;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 26:
             gTimerState = 7;
-            gCurrentSecondarySpriteOamData = sUnk_8411FBC;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FBC);
             scale = 512;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 27:
-            gCurrentSecondarySpriteOamData = sUnk_8411F70;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411F70);
             scale = 480;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 29:
-            gCurrentSecondarySpriteOamData = sUnk_8411ED8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411ED8);
             scale = 416;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 30:
-            gCurrentSecondarySpriteOamData = sUnk_8411E8C;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411E8C);
             scale = 384;
             gCurrentSecondarySprite.pose = 39;
             break;
 
         case 39:
-            gCurrentSecondarySpriteOamData = sUnk_8411ED8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411ED8);
             scale = 416;
             gCurrentSecondarySprite.pose++;
             break;
@@ -2126,13 +2129,13 @@ void UpdateTimeUpSecondarySprite(void)
         case 24:
         case 28:
         case 40:
-            gCurrentSecondarySpriteOamData = sUnk_8411F24;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411F24);
             scale = 448;
             gCurrentSecondarySprite.pose++;
             break;
 
         case 41:
-            gCurrentSecondarySpriteOamData = sUnk_8411F70;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411F70);
             scale = 480;
             gCurrentSecondarySprite.pose++;
             gCurrentSecondarySprite.timer = 120;
@@ -2140,7 +2143,7 @@ void UpdateTimeUpSecondarySprite(void)
             break;
 
         case 42:
-            gCurrentSecondarySpriteOamData = sUnk_8411FBC;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FBC);
             scale = 512;
 
             if (gCurrentSecondarySprite.timer == 50) {
@@ -2166,17 +2169,17 @@ void UpdateTimeUpSecondarySprite(void)
             break;
 
         case 43:
-            gCurrentSecondarySpriteOamData = sUnk_8411FBC;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FBC);
             scale = 512;
             break;
 
         case 44: {
             struct SecondarySprite* sprite;
-            register u32 timerOrPosition asm("r0");
+            register u32 timerOrPosition PIN("r0");
 
             sprite = &gCurrentSecondarySprite;
             sprite->status |= 6;
-            gCurrentSecondarySpriteOamData = sUnk_840F1C8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F1C8);
             timerOrPosition = sprite->timer;
 
             if (timerOrPosition != 0) {
@@ -2198,13 +2201,13 @@ void UpdateTimeUpSecondarySprite(void)
         default:
             gCurrentSecondarySprite.status &= 0xFD;
             gCurrentSecondarySprite.status &= 0xFB;
-            gCurrentSecondarySpriteOamData = sUnk_840F1C8;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_840F1C8);
             break;
     }
 
     if (gCurrentSecondarySprite.status & 2) {
-        register s16* destination asm("r6");
-        register s32 tableOrSine asm("r4");
+        register s16* destination PIN("r6");
+        register s32 tableOrSine PIN("r4");
         s32 fixedScale;
 
         destination = &gSecondarySpriteAffinePA;
@@ -2229,8 +2232,8 @@ void UpdateCDIconSecondarySprite(void)
 {
     s32 stepOrSine;
     u32 scale;
-    register u32 countOrDestination asm("r6");
-    register s32 cosine asm("r8");
+    register u32 countOrDestination PIN("r6");
+    register s32 cosine PIN("r8");
     struct SecondarySprite* sprite;
     u32 angle;
     u32 pose;
@@ -2274,12 +2277,12 @@ void UpdateCDIconSecondarySprite(void)
 
             angle = gCurrentSecondarySprite.timer;
             gCurrentSecondarySprite.status |= 2;
-            gCurrentSecondarySpriteOamData = sUnk_8411994;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411994);
             break;
         }
 
         case 1: {
-            register u32 value asm("r0");
+            register u32 value PIN("r0");
             u32 temporary;
 
             stepOrSine = 2;
@@ -2323,7 +2326,7 @@ void UpdateCDIconSecondarySprite(void)
 
             scale = 0x200;
             gCurrentSecondarySprite.status |= 2;
-            gCurrentSecondarySpriteOamData = sUnk_8411994;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411994);
             break;
         }
 
@@ -2334,7 +2337,7 @@ void UpdateCDIconSecondarySprite(void)
             scale = 0x200;
             sprite = &gCurrentSecondarySprite;
             sprite->status |= 2;
-            gCurrentSecondarySpriteOamData = sUnk_8411994;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411994);
             value = sprite->timer;
             value--;
             sprite->timer = value;
@@ -2347,11 +2350,11 @@ void UpdateCDIconSecondarySprite(void)
         }
 
         case 3: {
-            register u32 temporary asm("r1");
+            register u32 temporary PIN("r1");
             u32 value;
 
             angle = 0;
-            gCurrentSecondarySpriteOamData = sUnk_8411994;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411994);
             sprite = &gCurrentSecondarySprite;
             value = sprite->timer;
             value -= 16;
@@ -2363,14 +2366,14 @@ void UpdateCDIconSecondarySprite(void)
                 sprite->yPosition--;
                 sprite->xPosition--;
                 {
-                    register u32 mask asm("r0");
+                    register u32 mask PIN("r0");
 
                     scale = sprite->timer;
                     temporary = 0x80;
                     temporary <<= 1;
-                    asm("" : "+r"(temporary));
+                    ASM_BARRIER(: "+r"(temporary));
                     mask = temporary;
-                    asm("" : "+r"(mask));
+                    ASM_BARRIER(: "+r"(mask));
                     scale |= mask;
                 }
             } else {
@@ -2385,7 +2388,7 @@ void UpdateCDIconSecondarySprite(void)
         case 4:
             sprite = &gCurrentSecondarySprite;
             sprite->status &= 0xFD;
-            gCurrentSecondarySpriteOamData = sUnk_8411A4CFrame0;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411A4CFrame0);
 
             if (gWarioPauseTimer == 0) {
                 sprite->pose = 5;
@@ -2393,7 +2396,7 @@ void UpdateCDIconSecondarySprite(void)
             break;
 
         case 6: {
-            register struct SecondarySprite* current asm("r4");
+            register struct SecondarySprite* current PIN("r4");
             u8 timer;
             u32 position;
 
@@ -2472,8 +2475,8 @@ void PlayAllJewelPiecesCollectedJingle(void)
 void ApplyJewelPieceIconAffine(void)
 {
     s16* destination;
-    register s32 tableOrSine asm("r4");
-    register s32 cosine asm("r8");
+    register s32 tableOrSine PIN("r4");
+    register s32 cosine PIN("r8");
     s32 scale;
 
     destination = &gSecondarySpriteAffinePA;
@@ -2500,7 +2503,7 @@ void UpdateJewelPieceIconSecondarySprite(void)
 {
     struct SecondarySprite* current;
     struct SecondarySprite* sprite;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
     u32 status;
     u32 neState;
     u32 seState;
@@ -2515,7 +2518,7 @@ void UpdateJewelPieceIconSecondarySprite(void)
     value = 4;
     value |= status;
     current->status = value;
-    gCurrentSecondarySpriteOamData = sUnk_8414A54;
+    GP_SET(gCurrentSecondarySpriteOamData, sUnk_8414A54);
     value = current->pose;
     sprite = current;
 
@@ -2601,9 +2604,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNEGfx;
-                    dma[1] = 0x06011C20;
+                    dma[1] = GBA_HW(0x06011C20);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2623,9 +2626,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSEGfx;
-                    dma[1] = 0x06012020;
+                    dma[1] = GBA_HW(0x06012020);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2645,9 +2648,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSWGfx;
-                    dma[1] = 0x06012000;
+                    dma[1] = GBA_HW(0x06012000);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2667,9 +2670,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNWGfx;
-                    dma[1] = 0x06011C00;
+                    dma[1] = GBA_HW(0x06011C00);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2698,27 +2701,27 @@ void UpdateJewelPieceIconSecondarySprite(void)
                 sprite->status &= 0xFD;
             } else {
                 if (timer == 20) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNEGfx;
-                    dma[1] = 0x06011C20;
+                    dma[1] = GBA_HW(0x06011C20);
                     dma[2] = 0x80000010;
                     dma[2];
                 } else if (timer == 40) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSEGfx;
-                    dma[1] = 0x06012020;
+                    dma[1] = GBA_HW(0x06012020);
                     dma[2] = 0x80000010;
                     dma[2];
                 } else if (timer == 60) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSWGfx;
-                    dma[1] = 0x06012000;
+                    dma[1] = GBA_HW(0x06012000);
                     dma[2] = 0x80000010;
                     dma[2];
                 } else if (timer == 80) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNWGfx;
-                    dma[1] = 0x06011C00;
+                    dma[1] = GBA_HW(0x06011C00);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2732,20 +2735,20 @@ void UpdateCollectedCDSecondarySprite(void)
 {
     struct SecondarySprite* sprite;
     s32 pose;
-    register s32 status asm("r2");
+    register s32 status PIN("r2");
     u8* collectedCD;
     volatile u32* dma;
     u32 timer;
-    register u32 value asm("r0");
+    register u32 value PIN("r0");
 
     sprite = &gCurrentSecondarySprite;
     pose = sprite->status;
     value = 4;
-    asm("" : "+r"(value));
+    ASM_BARRIER(: "+r"(value));
     status = value;
     status |= pose;
     sprite->status = status;
-    gCurrentSecondarySpriteOamData = sUnk_8414A4C;
+    GP_SET(gCurrentSecondarySpriteOamData, sUnk_8414A4C);
     pose = sprite->pose;
 
     switch (pose) {
@@ -2782,9 +2785,9 @@ void UpdateCollectedCDSecondarySprite(void)
                 sprite->xPosition += 16;
             } else {
                 if (timer == 20) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sCDIconPartialGfx;
-                    dma[1] = 0x060114C0;
+                    dma[1] = GBA_HW(0x060114C0);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2802,9 +2805,9 @@ void UpdateCollectedCDSecondarySprite(void)
                 sprite->status = status;
             } else {
                 if (timer == 20) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sCDIconPartialGfx;
-                    dma[1] = 0x060114C0;
+                    dma[1] = GBA_HW(0x060114C0);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2849,12 +2852,12 @@ void UpdateTreasureExitSecondarySprite(void)
     switch (pose) {
         case 0: {
             u32 stateFlags;
-            register u32 condition asm("r0");
+            register u32 condition PIN("r0");
 
             sprite->work0 += 16;
             angle = sprite->work0;
             scale = 0x100;
-            gCurrentSecondarySpriteOamData = sUnk_8411FE2;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FE2);
             stateFlags = sprite->timer;
             condition = 1;
             condition &= stateFlags;
@@ -2863,7 +2866,7 @@ void UpdateTreasureExitSecondarySprite(void)
             if (condition == 0) {
                 u32 mask;
                 u32 background;
-                register u32 backgroundPosition asm("r4");
+                register u32 backgroundPosition PIN("r4");
                 volatile u16* backgroundAddress;
                 u32 difference;
                 u32 scaleCopy;
@@ -2899,7 +2902,7 @@ void UpdateTreasureExitSecondarySprite(void)
             }
 
             {
-                register struct SecondarySprite* xSprite asm("r4");
+                register struct SecondarySprite* xSprite PIN("r4");
                 u32 xFlags;
 
                 xSprite = sprite;
@@ -2910,7 +2913,7 @@ void UpdateTreasureExitSecondarySprite(void)
                 if (condition == 0) {
                     u32 mask;
                     u32 background;
-                    register u32 backgroundPosition asm("r6");
+                    register u32 backgroundPosition PIN("r6");
                     u32 difference;
                     volatile u16* backgroundAddress;
 
@@ -2945,13 +2948,13 @@ void UpdateTreasureExitSecondarySprite(void)
 
             if (gCurrentSecondarySprite.timer == 3 && angle == 0) {
                 const u16* animation;
-                const u16** animationDestination;
+                GBA_PTR(const u16*) * animationDestination;
 
                 gCurrentSecondarySprite.pose++;
                 gTimerState = 6;
                 animation = sUnk_8411FEA;
-                animationDestination = (const u16**)cosine;
-                *animationDestination = animation;
+                animationDestination = (GBA_TYPEOF(const u16**, animationDestination))cosine;
+                GP_SET(*animationDestination, animation);
                 VoiceSetPlay(11);
             }
             break;
@@ -2963,78 +2966,78 @@ void UpdateTreasureExitSecondarySprite(void)
             if (gTimerState == 7) {
                 volatile u32* dmaReg;
                 u32 dmaValue;
-                register u32 dmaControl asm("r2");
+                register u32 dmaControl PIN("r2");
 
-                dmaReg = (volatile u32*)0x040000D4;
+                dmaReg = (volatile u32*)GBA_HW(0x040000D4);
                 dmaValue = (u32)sTimeUpEffect0Gfx;
                 dmaReg[0] = dmaValue;
-                dmaValue = 0x06010B00;
+                dmaValue = GBA_HW(0x06010B00);
                 dmaReg[1] = dmaValue;
                 dmaControl = 0x80000080;
                 dmaReg[2] = dmaControl;
                 dmaValue = dmaReg[2];
                 dmaValue = (u32)sTimeUpEffect1Gfx;
                 dmaReg[0] = dmaValue;
-                dmaValue = 0x06010F00;
+                dmaValue = GBA_HW(0x06010F00);
                 dmaReg[1] = dmaValue;
                 dmaReg[2] = dmaControl;
                 dmaReg[2];
                 scale += 32;
-                gCurrentSecondarySpriteOamData = sUnk_8411FF8;
+                GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FF8);
                 gCurrentSecondarySprite.pose++;
             } else {
-                gCurrentSecondarySpriteOamData = sUnk_8411FEA;
+                GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FEA);
             }
             break;
 
         case 2:
             scale = 0x140;
-            gCurrentSecondarySpriteOamData = sUnk_8412006;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8412006);
             gCurrentSecondarySprite.pose++;
             break;
 
         case 3:
             scale = 0x160;
-            gCurrentSecondarySpriteOamData = sUnk_8412014;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8412014);
             gCurrentSecondarySprite.pose++;
             break;
 
         case 4:
             scale = 0x180;
-            gCurrentSecondarySpriteOamData = sUnk_8412022;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8412022);
             gCurrentSecondarySprite.pose++;
             break;
 
         case 5:
             scale = 0x1A0;
-            gCurrentSecondarySpriteOamData = sUnk_8412030;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8412030);
             gCurrentSecondarySprite.pose++;
             break;
 
         case 6:
             scale = 0x1C0;
-            gCurrentSecondarySpriteOamData = sUnk_841203E;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_841203E);
             gCurrentSecondarySprite.pose++;
             break;
 
         case 7: {
             volatile u32* dmaReg;
             u32 dmaValue;
-            register u32 dmaControl asm("r2");
+            register u32 dmaControl PIN("r2");
 
             scale = 0x1E0;
-            gCurrentSecondarySpriteOamData = sUnk_841204C;
-            dmaReg = (volatile u32*)0x040000D4;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_841204C);
+            dmaReg = (volatile u32*)GBA_HW(0x040000D4);
             dmaValue = (u32)sTimeUpEffect2Gfx;
             dmaReg[0] = dmaValue;
-            dmaValue = 0x06010B00;
+            dmaValue = GBA_HW(0x06010B00);
             dmaReg[1] = dmaValue;
             dmaControl = 0x80000080;
             dmaReg[2] = dmaControl;
             dmaValue = dmaReg[2];
             dmaValue = (u32)sTimeUpEffect3Gfx;
             dmaReg[0] = dmaValue;
-            dmaValue = 0x06010F00;
+            dmaValue = GBA_HW(0x06010F00);
             dmaReg[1] = dmaValue;
             dmaReg[2] = dmaControl;
             dmaReg[2];
@@ -3046,7 +3049,7 @@ void UpdateTreasureExitSecondarySprite(void)
 
         case 8:
             scale = 0x200;
-            gCurrentSecondarySpriteOamData = sUnk_841205A;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_841205A);
             gCurrentSecondarySprite.timer--;
 
             if (gCurrentSecondarySprite.timer == 0) {
@@ -3061,7 +3064,7 @@ void UpdateTreasureExitSecondarySprite(void)
             s16 signedMovement;
 
             scale = 0x200;
-            gCurrentSecondarySpriteOamData = sUnk_841205A;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_841205A);
             timer = gCurrentSecondarySprite.timer;
             movement = (u16)sUnk_8416A46[timer];
             signedMovement = sUnk_8416A46[timer];
@@ -3081,7 +3084,7 @@ void UpdateTreasureExitSecondarySprite(void)
 
         case 10:
             scale = 0x200;
-            gCurrentSecondarySpriteOamData = sUnk_841205A;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_841205A);
             position = gCurrentSecondarySprite.yPosition;
             position += 6;
             gCurrentSecondarySprite.yPosition = position;
@@ -3094,14 +3097,14 @@ void UpdateTreasureExitSecondarySprite(void)
         default:
             flags &= 0xFD;
             current->status = flags;
-            gCurrentSecondarySpriteOamData = sUnk_841205A;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_841205A);
             break;
     }
 
     if (gCurrentSecondarySprite.status & 2) {
         s16* destination;
         s32 tableOrSine;
-        register s32 fixedScale asm("r5");
+        register s32 fixedScale PIN("r5");
 
         destination = &gSecondarySpriteAffinePA;
         tableOrSine = (s32)sSinCosTable;
@@ -3123,9 +3126,9 @@ void UpdateTreasureExitSecondarySprite(void)
 }
 void UpdateStageExitVortexSecondarySprite(void)
 {
-    register s32 scale asm("sl");
-    register u32 angle asm("r9");
-    register s32 cosine asm("r8");
+    register s32 scale PIN("sl");
+    register u32 angle PIN("r9");
+    register s32 cosine PIN("r8");
     struct SecondarySprite* current;
     struct SecondarySprite* sprite;
     s32 pose;
@@ -3144,7 +3147,7 @@ void UpdateStageExitVortexSecondarySprite(void)
         newStatus = 6;
         unusedZero = 0;
         /* Preserve the original agbcc low-register pressure and scheduling. */
-        asm volatile("" : "+l"(unusedZero) : "r"(oldStatus), "r"(newStatus), "r"(current) : "r3", "r4", "r5", "r6");
+        ASM_BARRIER_ARM_VOLATILE(: "+l"(unusedZero) : "r"(oldStatus), "r"(newStatus), "r"(current) : "r3", "r4", "r5", "r6");
         newStatus |= oldStatus;
         current->status = newStatus;
     }
@@ -3153,12 +3156,12 @@ void UpdateStageExitVortexSecondarySprite(void)
 
     switch (pose) {
         case 0: {
-            register u32 stateFlags asm("r6");
+            register u32 stateFlags PIN("r6");
             u32 condition;
 
             current->work0 += 16;
             angle = current->work0;
-            gCurrentSecondarySpriteOamData = sUnk_8411FE2;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FE2);
             stateFlags = current->timer;
             condition = 1;
             condition &= stateFlags;
@@ -3200,7 +3203,7 @@ void UpdateStageExitVortexSecondarySprite(void)
             }
 
             {
-                register struct SecondarySprite* xSprite asm("r3");
+                register struct SecondarySprite* xSprite PIN("r3");
 
                 xSprite = sprite;
                 stateFlags = xSprite->timer;
@@ -3255,7 +3258,7 @@ void UpdateStageExitVortexSecondarySprite(void)
 
                         animation = sUnk_8411FEA;
                         sprite = (struct SecondarySprite*)cosine;
-                        *(const u16**)sprite = animation;
+                        GP_SET(*(GBA_PTR(const u16*) *)sprite, animation);
                     }
                     ((struct SecondarySprite*)relative)->timer = 30;
                     m4aSongNumStart(23);
@@ -3267,14 +3270,14 @@ void UpdateStageExitVortexSecondarySprite(void)
         case 1: {
             u32 value;
 
-            gCurrentSecondarySpriteOamData = sUnk_8411FEA;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FEA);
             value = current->timer;
             value--;
             current->timer = value;
             value <<= 24;
 
             if (value == 0) {
-                register u32 zero asm("r0");
+                register u32 zero PIN("r0");
 
                 zero = angle;
                 current->timer = zero;
@@ -3291,7 +3294,7 @@ void UpdateStageExitVortexSecondarySprite(void)
             u32 tableAddress;
             s16 signedMovement;
 
-            gCurrentSecondarySpriteOamData = sUnk_8411FEA;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FEA);
             timer = current->timer;
             relative = (u32)sUnk_8416A88;
             tableAddress = timer << 1;
@@ -3314,7 +3317,7 @@ void UpdateStageExitVortexSecondarySprite(void)
             u32 noValue;
             u32 statePosition;
 
-            gCurrentSecondarySpriteOamData = sUnk_8411FEA;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FEA);
             statePosition = current->yPosition;
             statePosition += 16;
             noValue = 0;
@@ -3337,13 +3340,13 @@ void UpdateStageExitVortexSecondarySprite(void)
         }
 
         default:
-            gCurrentSecondarySpriteOamData = sUnk_8411FEA;
+            GP_SET(gCurrentSecondarySpriteOamData, sUnk_8411FEA);
             break;
     }
 
     if (gCurrentSecondarySprite.status & 2) {
         s16* destination;
-        register s32 tableOrSine asm("r4");
+        register s32 tableOrSine PIN("r4");
         s32 fixedScale;
 
         destination = &gSecondarySpriteAffinePA;
@@ -3365,7 +3368,7 @@ void UpdateStageExitVortexSecondarySprite(void)
     }
 
     /* Keep the zero temporary live so agbcc reserves r7 through the function. */
-    asm("" : : "r"(unusedZero));
+    ASM_BARRIER(: : "r"(unusedZero));
 }
 void ClampFallingSecondarySpriteAtBottom(u16 xVelocity)
 {

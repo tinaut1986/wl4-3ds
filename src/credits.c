@@ -7,6 +7,9 @@
 #include "interrupt_callbacks.h"
 #include "main.h"
 #include "score.h"
+#ifdef PORTABLE
+#include "port/gba_io.h"
+#endif
 
 extern const struct AnimationFrame sCreditsBackgroundStripAnimation[];
 extern const struct AnimationFrame sCreditsBannerAnimation[];
@@ -31,11 +34,11 @@ extern const struct AnimationFrame sCreditsTreasureSparkleAnimation[];
 extern const u16 sCreditsTreasureAnimXOffsets[];
 extern const u16 sCreditsTreasureAnimYOffsets[];
 extern const u16 sCreditsTreasureDropYTable[];
-extern const u8* const sCreditsTreasureFrameGfxPointers[];
-extern const u8* const sCreditsGoldenTreasureGfxPointers[];
-extern const u8* const sCreditsCaptionTilemaps[];
-extern const u8* const sCreditsScenePalettes[];
-extern const u8* const sCreditsSceneTilemaps[];
+extern GBA_PTR(const u8*) const sCreditsTreasureFrameGfxPointers[];
+extern GBA_PTR(const u8*) const sCreditsGoldenTreasureGfxPointers[];
+extern GBA_PTR(const u8*) const sCreditsCaptionTilemaps[];
+extern GBA_PTR(const u8*) const sCreditsScenePalettes[];
+extern GBA_PTR(const u8*) const sCreditsSceneTilemaps[];
 extern const u8 sCreditsBackgroundPalette[];
 extern const u8 sCreditsBackgroundTilemap[];
 extern const u8 sCreditsBackgroundTiles[];
@@ -124,7 +127,7 @@ void CreditsVBlankMain(void)
     m4aSoundVSync();
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
 
@@ -148,28 +151,28 @@ void CreditsVBlankMain(void)
 void CreditsVBlankTreasureDma(void)
 {
     vu32* dma;
-    const u8* const* frames;
+    GBA_TYPEOF(const u8* const*, &(sCreditsTreasureFrameGfxPointers)[0]) frames;
     u8* state;
 
     m4aSoundVSync();
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
 
     frames = sCreditsTreasureFrameGfxPointers;
     state = (u8*)&gCreditsTreasureState;
-    dma[0] = (u32)frames[state[4]];
-    dma[1] = 0x06010720;
+    dma[0] = (u32)GP(frames[state[4]]);
+    dma[1] = GBA_HW(0x06010720);
     dma[2] = 0x80000030;
     dma[2];
-    dma[0] = (u32)(frames[state[4]] + 0x60);
-    dma[1] = 0x06010b20;
+    dma[0] = (u32)(GP(frames[state[4]]) + 0x60);
+    dma[1] = GBA_HW(0x06010b20);
     dma[2] = 0x80000030;
     dma[2];
-    dma[0] = (u32)(frames[state[4]] + 0xc0);
-    dma[1] = 0x06010f20;
+    dma[0] = (u32)(GP(frames[state[4]]) + 0xc0);
+    dma[1] = GBA_HW(0x06010f20);
     dma[2] = 0x80000030;
     dma[2];
 
@@ -192,9 +195,14 @@ void CreditsVBlankTreasureDma(void)
 
 void CreditsVCountUpdateBgOffset(void)
 {
-    while ((*(vu16*)0x04000004 & 2) == 0) {
+    while ((*(vu16*)GBA_HW(0x04000004) & 2) == 0) {
+#ifdef PORTABLE
+        // The GBA display keeps scanning while this IRQ waits for HBlank.
+        // Native I/O advances on explicit events, so advance this wait here.
+        PortIoAdvance();
+#endif
     }
-    *(vu16*)0x04000014 = gBg0XPosition;
+    *(vu16*)GBA_HW(0x04000014) = gBg0XPosition;
 }
 
 void InitializeCredits(void)
@@ -220,84 +228,84 @@ void InitializeCredits(void)
 
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)sCreditsObjTiles;
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80002400;
     dma[2];
     dma[0] = (u32)sCreditsBackgroundTiles;
-    dma[1] = 0x06003C00;
+    dma[1] = GBA_HW(0x06003C00);
     dma[2] = 0x80001200;
     dma[2];
     dma[0] = (u32)sCreditsBackgroundTilemap;
-    dma[1] = 0x06006800;
+    dma[1] = GBA_HW(0x06006800);
     dma[2] = 0x800009A0;
     dma[2];
     dma[0] = (u32)sCreditsObjPalette;
-    paletteDest = 0x05000200;
+    paletteDest = GBA_HW(0x05000200);
     dma[1] = paletteDest;
     dma[2] = 0x80000100;
     dma[2];
     dma[0] = (u32)sCreditsBackgroundPalette;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000100;
     dma[2];
     dma[0] = (u32)sCreditsForegroundTiles;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x80000400;
     dma[2];
     dma[0] = (u32)sCreditsForegroundTilemap;
-    dma[1] = 0x06008800;
+    dma[1] = GBA_HW(0x06008800);
     dma[2] = 0x80000800;
     dma[2];
     dma[0] = (u32)sCreditsOverlayTiles;
-    dma[1] = 0x06009800;
+    dma[1] = GBA_HW(0x06009800);
     dma[2] = 0x80000400;
     dma[2];
 
     if (gDifficulty == 1) {
         dma[0] = (u32)sCreditsNormalDifficultyObjTiles;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsNormalDifficultyObjTiles + 0x2E0);
-        dma[1] = 0x06010400;
+        dma[1] = GBA_HW(0x06010400);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsNormalDifficultyObjTiles + 0x5C0);
-        dma[1] = 0x06010800;
+        dma[1] = GBA_HW(0x06010800);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsNormalDifficultyObjTiles + 0x8A0);
-        dma[1] = 0x06010C00;
+        dma[1] = GBA_HW(0x06010C00);
         dma[2] = 0x80000170;
         dma[2];
         {
-            register const u8* gfxBase asm("r2");
+            register const u8* gfxBase PIN("r2");
             u32 smallDmaCount;
-            register u32 gfxOffset asm("r5");
+            register u32 gfxOffset PIN("r5");
             u32 dmaSource;
 
             gfxBase = sCreditsNormalDifficultyExtraTiles;
             dma[0] = (u32)gfxBase;
-            dma[1] = 0x06010380;
+            dma[1] = GBA_HW(0x06010380);
             smallDmaCount = 0x80000040;
             dma[2] = smallDmaCount;
             dma[2];
             dmaSource = (u32)gfxBase;
             dmaSource += 0x80;
             dma[0] = dmaSource;
-            dma[1] = 0x06010780;
+            dma[1] = GBA_HW(0x06010780);
             dma[2] = smallDmaCount;
             dma[2];
             gfxOffset = 0x100;
             dmaSource = (u32)gfxBase + gfxOffset;
             dma[0] = dmaSource;
-            dma[1] = 0x06010B80;
+            dma[1] = GBA_HW(0x06010B80);
             dma[2] = smallDmaCount;
             dma[2];
             gfxOffset += 0x80;
             dmaSource = (u32)gfxBase + gfxOffset;
             dma[0] = dmaSource;
-            dma[1] = 0x06010F80;
+            dma[1] = GBA_HW(0x06010F80);
             dma[2] = smallDmaCount;
             dma[2];
         }
@@ -307,19 +315,19 @@ void InitializeCredits(void)
         dma[2];
     } else if (gDifficulty > 1) {
         dma[0] = (u32)sCreditsHardDifficultyObjTiles;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsHardDifficultyObjTiles + 0x2E0);
-        dma[1] = 0x06010400;
+        dma[1] = GBA_HW(0x06010400);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsHardDifficultyObjTiles + 0x5C0);
-        dma[1] = 0x06010800;
+        dma[1] = GBA_HW(0x06010800);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsHardDifficultyObjTiles + 0x8A0);
-        dma[1] = 0x06010C00;
+        dma[1] = GBA_HW(0x06010C00);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)sCreditsHardDifficultyObjPalette;
@@ -360,7 +368,7 @@ void InitializeCredits(void)
     *(u16*)(gCreditsAnchorSpriteState.bytes + 4) = x;
     *(u16*)(gCreditsAnchorSpriteState.bytes + 6) = 0x9A;
     {
-        register u8* acc asm("r1");
+        register u8* acc PIN("r1");
 
         acc = gCreditsDifficultyLabelSpriteState.bytes;
         *(u32*)(acc + 0) = tmp0;
@@ -547,8 +555,8 @@ void InitializeCredits(void)
 
 void RenderCreditsOam(void)
 {
-    typedef union {
-        struct {
+    typedef union AGB_ALIGN {
+        struct AGB_ALIGN {
             u32 y : 8;
             u32 affineMode : 2;
             u32 objMode : 2;
@@ -570,14 +578,14 @@ void RenderCreditsOam(void)
             u16 sign : 1;
         } split;
 
-        struct {
+        struct AGB_ALIGN {
             u16 attr0;
             u16 attr1;
             u16 attr2;
             u16 affineParam;
         } all;
     } CreditsOamData;
-    register const struct AnimationFrame* animation asm("r5");
+    register const struct AnimationFrame* animation PIN("r5");
     const struct AnimationFrame* frameData;
     const u16* src;
     u16* dest;
@@ -592,20 +600,20 @@ void RenderCreditsOam(void)
     s16* pdPtr;
     struct CreditsSpriteState* state;
     struct CreditsSpriteState* anchor;
-    register struct CreditsSpriteState* secondState asm("sl");
-    register struct CreditsSpriteState* effectState asm("ip");
+    register struct CreditsSpriteState* secondState PIN("sl");
+    register struct CreditsSpriteState* effectState PIN("ip");
     dest = (u16*)gOamBuffer;
     nextSlot = 0;
     {
         struct CreditsSpriteState* initialState;
-        register s32 wrapOffset asm("r2");
+        register s32 wrapOffset PIN("r2");
         u32 wrappedX;
-        register u32 stateX asm("r3");
+        register u32 stateX PIN("r3");
         initialState = &gCreditsBannerSpriteState.sprite;
         wrapOffset = -448;
-        asm("" : "+r"(wrapOffset));
+        ASM_BARRIER(: "+r"(wrapOffset));
         wrappedX = wrapOffset;
-        asm("" : "+r"(wrappedX));
+        ASM_BARRIER(: "+r"(wrappedX));
         stateX = initialState->x;
         wrappedX += stateX;
         wrappedX = (u16)wrappedX;
@@ -620,20 +628,20 @@ void RenderCreditsOam(void)
         state->active--;
     } else if (1) {
         u32 newX;
-        register u32 maskConst asm("r4");
-        register u32 mask asm("r1");
+        register u32 maskConst PIN("r4");
+        register u32 mask PIN("r1");
         newX = state->x - 8;
         maskConst = 0x1FF;
-        asm("" : "+r"(maskConst));
+        ASM_BARRIER(: "+r"(maskConst));
         mask = maskConst;
-        asm("" : "+r"(mask));
+        ASM_BARRIER(: "+r"(mask));
         newX &= mask;
         state->x = newX;
     }
     {
-        register u32 sx asm("r0");
+        register u32 sx PIN("r0");
         sx = state->x;
-        asm("" : "+r"(sx));
+        ASM_BARRIER(: "+r"(sx));
         xOffset = sx;
         yOffset = state->y;
     }
@@ -644,7 +652,7 @@ void RenderCreditsOam(void)
         frameOffset <<= 3;
         animation = (const struct AnimationFrame*)(frameOffset + (u32)animation);
     }
-    src = animation->oam;
+    src = GP(animation->oam);
     nextSlot += *(src++);
     currentSlot = 0;
     secondState = &gCreditsDifficultyLabelSpriteState.sprite;
@@ -662,21 +670,21 @@ void RenderCreditsOam(void)
     }
 
     if (gDifficulty <= 1) {
-        register const struct AnimationFrame* localTable asm("r0");
-        register const struct AnimationFrame* tableCopy asm("r3");
+        register const struct AnimationFrame* localTable PIN("r0");
+        register const struct AnimationFrame* tableCopy PIN("r3");
         struct CreditsSpriteState* localState;
         localTable = sCreditsEasyDifficultyLabelAnimation;
         localState = secondState;
         {
             u32 frameOffset;
-            register u32 timer asm("r2");
+            register u32 timer PIN("r2");
             frameOffset = localState->frame;
             frameOffset <<= 3;
             frameData = (const struct AnimationFrame*)(frameOffset + (u32)localTable);
             timer = localState->timer;
             tableCopy = localTable;
             if (timer >= frameData->time) {
-                register struct CreditsSpriteState* updateState asm("r4");
+                register struct CreditsSpriteState* updateState PIN("r4");
                 u32 zero;
                 zero = 0;
                 updateState = secondState;
@@ -689,26 +697,26 @@ void RenderCreditsOam(void)
         }
         animation = tableCopy;
         {
-            register struct CreditsSpriteState* anchorX asm("r1");
+            register struct CreditsSpriteState* anchorX PIN("r1");
             anchorX = &gCreditsAnchorSpriteState.sprite;
             xOffset = anchorX->x - 72;
         }
     } else {
-        register const struct AnimationFrame* localTable asm("r0");
-        register const struct AnimationFrame* tableCopy asm("r3");
+        register const struct AnimationFrame* localTable PIN("r0");
+        register const struct AnimationFrame* tableCopy PIN("r3");
         struct CreditsSpriteState* localState;
         localTable = sCreditsHardDifficultyLabelAnimation;
         localState = secondState;
         {
             u32 frameOffset;
-            register u32 timer asm("r2");
+            register u32 timer PIN("r2");
             frameOffset = localState->frame;
             frameOffset <<= 3;
             frameData = (const struct AnimationFrame*)(frameOffset + (u32)localTable);
             timer = localState->timer;
             tableCopy = localTable;
             if (timer >= frameData->time) {
-                register struct CreditsSpriteState* updateState asm("r4");
+                register struct CreditsSpriteState* updateState PIN("r4");
                 u32 zero;
                 zero = 0;
                 updateState = secondState;
@@ -721,7 +729,7 @@ void RenderCreditsOam(void)
         }
         animation = tableCopy;
         {
-            register struct CreditsSpriteState* anchorX asm("r1");
+            register struct CreditsSpriteState* anchorX PIN("r1");
             anchorX = &gCreditsAnchorSpriteState.sprite;
             xOffset = anchorX->x - 8;
         }
@@ -729,15 +737,15 @@ void RenderCreditsOam(void)
     state = secondState;
     state->timer++;
     if (gCreditsAnchorSpriteState.sprite.x <= 319) {
-        register u32 stateY asm("r4");
+        register u32 stateY PIN("r4");
         u32 frameOffset;
         stateY = state->y;
-        asm("" : "+r"(stateY));
+        ASM_BARRIER(: "+r"(stateY));
         yOffset = stateY;
         frameOffset = state->frame;
         frameOffset <<= 3;
         animation = (const struct AnimationFrame*)((u32)animation + frameOffset);
-        src = animation->oam;
+        src = GP(animation->oam);
         nextSlot += *(src++);
         for (; currentSlot < nextSlot; currentSlot++) {
             attr = *(src++);
@@ -756,15 +764,15 @@ void RenderCreditsOam(void)
         effectCheck = effectState;
         if ((effectCheck->active != 0) && (gDifficulty <= 1)) {
             const struct AnimationFrame* localTable;
-            register const struct AnimationFrame* tableCopy asm("r3");
-            register u32 frameOffset asm("r1");
-            register u32 timer asm("r2");
+            register const struct AnimationFrame* tableCopy PIN("r3");
+            register u32 frameOffset PIN("r1");
+            register u32 timer PIN("r2");
             localTable = sCreditsEasyDifficultyEffectAnimation;
             frameOffset = effectCheck->frame;
             frameOffset <<= 3;
             frameData = (const struct AnimationFrame*)(frameOffset + (u32)localTable);
             {
-                register struct CreditsSpriteState* timerState asm("r3");
+                register struct CreditsSpriteState* timerState PIN("r3");
                 timerState = effectState;
                 timer = timerState->timer;
             }
@@ -777,12 +785,12 @@ void RenderCreditsOam(void)
                 updateState->timer = zero;
                 updateState->frame++;
                 {
-                    register u32 updatedFrame asm("r2");
-                    register u32 endTime asm("r1");
+                    register u32 updatedFrame PIN("r2");
+                    register u32 endTime PIN("r1");
                     updatedFrame = updateState->frame;
                     endTime = tableCopy[updatedFrame].time;
                     if (endTime == 0) {
-                        register u32 lastFrame asm("r0");
+                        register u32 lastFrame PIN("r0");
                         lastFrame = updatedFrame - 1;
                         updateState->frame = lastFrame;
                         updateState->active = endTime;
@@ -791,36 +799,36 @@ void RenderCreditsOam(void)
             }
             {
                 struct CreditsSpriteState* tickState;
-                register u32 effectX asm("r2");
-                register u32 effectY asm("r4");
-                register u32 outputFrame asm("r0");
+                register u32 effectX PIN("r2");
+                register u32 effectY PIN("r4");
+                register u32 outputFrame PIN("r0");
                 tickState = effectState;
                 tickState->timer++;
                 effectX = 50;
-                asm("" : "+r"(effectX));
+                ASM_BARRIER(: "+r"(effectX));
                 xOffset = effectX;
                 effectY = 140;
-                asm("" : "+r"(effectY));
+                ASM_BARRIER(: "+r"(effectY));
                 yOffset = effectY;
                 outputFrame = tickState->frame;
                 outputFrame <<= 3;
                 animation = (const struct AnimationFrame*)(outputFrame + (u32)tableCopy);
             }
-            src = animation->oam;
+            src = GP(animation->oam);
             {
-                register u32 objectCount asm("r0");
-                register s32 updatedNextSlot asm("r1");
+                register u32 objectCount PIN("r0");
+                register s32 updatedNextSlot PIN("r1");
                 objectCount = *src;
                 updatedNextSlot = nextSlot;
-                asm("" : "+r"(updatedNextSlot));
+                ASM_BARRIER(: "+r"(updatedNextSlot));
                 updatedNextSlot += objectCount;
-                asm("" : "+r"(updatedNextSlot));
+                ASM_BARRIER(: "+r"(updatedNextSlot));
                 nextSlot = updatedNextSlot;
                 src++;
             }
             if (currentSlot < nextSlot) {
                 CreditsOamData* oamBase;
-                register u32 xMaskLoad asm("r2");
+                register u32 xMaskLoad PIN("r2");
                 u32 preservedMaskLoad;
                 u32 xMask;
                 u32 preservedMask;
@@ -828,9 +836,9 @@ void RenderCreditsOam(void)
                 CreditsOamData* effectOam;
                 u32 oamOffset;
                 oamBase = (CreditsOamData*)gOamBuffer;
-                asm("" : "+r"(oamBase));
+                ASM_BARRIER(: "+r"(oamBase));
                 xMaskLoad = 0x1FF;
-                asm("" : "+r"(xMaskLoad));
+                ASM_BARRIER(: "+r"(xMaskLoad));
                 xMask = xMaskLoad;
                 preservedMaskLoad = ~0x1FF;
                 preservedMask = preservedMaskLoad;
@@ -838,14 +846,14 @@ void RenderCreditsOam(void)
                 oamOffset = currentSlot;
                 oamOffset <<= 3;
                 effectOam = (CreditsOamData*)(oamOffset + (u32)oamBase);
-                asm("" : "+r"(effectOam) : "r"(priorityMask));
+                ASM_BARRIER(: "+r"(effectOam) : "r"(priorityMask));
                 currentSlot = nextSlot - currentSlot;
                 do {
                     u32 newX;
-                    register u32 oldAttr asm("r2");
-                    register u32 mergedAttr asm("r0");
+                    register u32 oldAttr PIN("r2");
+                    register u32 mergedAttr PIN("r0");
                     u32 priorityByte;
-                    register u32 priorityOutput asm("r0");
+                    register u32 priorityOutput PIN("r0");
                     attr = *(src++);
                     *(dest++) = attr;
                     effectOam->split.y = attr + yOffset;
@@ -877,10 +885,10 @@ void RenderCreditsOam(void)
         struct CreditsSpriteState* effectCheck;
         effectCheck = &gCreditsTreasureBurstSpriteState.sprite;
         if (effectCheck->active != 0) {
-            register const struct AnimationFrame* localTable asm("r0");
+            register const struct AnimationFrame* localTable PIN("r0");
             const struct AnimationFrame* tableCopy;
             u32 frameOffset;
-            register u32 timer asm("r2");
+            register u32 timer PIN("r2");
             localTable = sCreditsHardTreasureBurstAnimation;
             frameOffset = effectCheck->frame;
             frameOffset <<= 3;
@@ -893,7 +901,7 @@ void RenderCreditsOam(void)
             tableCopy = localTable;
             if (timer >= frameData->time) {
                 u32 zero;
-                register struct CreditsSpriteState* updateState asm("r4");
+                register struct CreditsSpriteState* updateState PIN("r4");
                 zero = 0;
                 updateState = &gCreditsTreasureBurstSpriteState.sprite;
                 updateState->timer = zero;
@@ -912,23 +920,23 @@ void RenderCreditsOam(void)
                 }
             }
             {
-                register struct CreditsSpriteState* tickState asm("r1");
-                register u32 effectX asm("r2");
-                register u32 effectY asm("r4");
-                register u32 outputFrame asm("r0");
+                register struct CreditsSpriteState* tickState PIN("r1");
+                register u32 effectX PIN("r2");
+                register u32 effectY PIN("r4");
+                register u32 outputFrame PIN("r0");
                 tickState = &gCreditsTreasureBurstSpriteState.sprite;
                 tickState->timer++;
                 effectX = tickState->x;
                 xOffset = effectX;
                 effectY = tickState->y;
-                asm("" : "+r"(effectY));
+                ASM_BARRIER(: "+r"(effectY));
                 yOffset = effectY;
-                asm("" : "+r"(tickState), "+r"(effectX));
+                ASM_BARRIER(: "+r"(tickState), "+r"(effectX));
                 outputFrame = tickState->frame;
                 outputFrame <<= 3;
                 animation = (const struct AnimationFrame*)(outputFrame + (u32)tableCopy);
             }
-            src = animation->oam;
+            src = GP(animation->oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);
@@ -945,16 +953,16 @@ void RenderCreditsOam(void)
     }
 
     {
-        register const u8* difficultyPtr asm("r1");
+        register const u8* difficultyPtr PIN("r1");
         u32 difficulty;
         difficultyPtr = &gDifficulty;
         difficulty = *difficultyPtr;
         if (difficulty == 0) {
-            register const struct AnimationFrame* localTable asm("r0");
-            register const struct AnimationFrame* tableCopy asm("r4");
-            register struct CreditsSpriteState* localState asm("r2");
+            register const struct AnimationFrame* localTable PIN("r0");
+            register const struct AnimationFrame* tableCopy PIN("r4");
+            register struct CreditsSpriteState* localState PIN("r2");
             u32 frameOffset;
-            register u32 timer asm("r2");
+            register u32 timer PIN("r2");
             localTable = sCreditsEasyAnchorAnimation;
             localState = &gCreditsAnchorSpriteState.sprite;
             frameOffset = localState->frame;
@@ -965,14 +973,14 @@ void RenderCreditsOam(void)
             if (timer >= frameData->time) {
                 u32 nextFrame;
                 {
-                    register struct CreditsSpriteState* timerState asm("r0");
+                    register struct CreditsSpriteState* timerState PIN("r0");
                     timerState = &gCreditsAnchorSpriteState.sprite;
                     timerState->timer = difficulty;
                     nextFrame = timerState->frame;
                 }
                 nextFrame++;
                 {
-                    register struct CreditsSpriteState* frameState asm("r1");
+                    register struct CreditsSpriteState* frameState PIN("r1");
                     frameState = &gCreditsAnchorSpriteState.sprite;
                     frameState->frame = nextFrame;
                     if (tableCopy[frameState->frame].time == 0) {
@@ -982,11 +990,11 @@ void RenderCreditsOam(void)
             }
             animation = tableCopy;
         } else {
-            register const struct AnimationFrame* localTable asm("r0");
-            register const struct AnimationFrame* tableCopy asm("r3");
-            register struct CreditsSpriteState* localState asm("r2");
+            register const struct AnimationFrame* localTable PIN("r0");
+            register const struct AnimationFrame* tableCopy PIN("r3");
+            register struct CreditsSpriteState* localState PIN("r2");
             u32 frameOffset;
-            register u32 timer asm("r2");
+            register u32 timer PIN("r2");
             if (difficulty == 1) {
                 localTable = sCreditsNormalAnchorAnimation;
             } else {
@@ -1000,7 +1008,7 @@ void RenderCreditsOam(void)
             tableCopy = localTable;
             if (timer >= frameData->time) {
                 u32 zero;
-                register struct CreditsSpriteState* updateState asm("r4");
+                register struct CreditsSpriteState* updateState PIN("r4");
                 zero = 0;
                 updateState = &gCreditsAnchorSpriteState.sprite;
                 updateState->timer = zero;
@@ -1028,7 +1036,7 @@ void RenderCreditsOam(void)
         animation = (const struct AnimationFrame*)((u32)animation + outputFrame);
     }
     anchor = &gCreditsAnchorSpriteState.sprite;
-    src = animation->oam;
+    src = GP(animation->oam);
     nextSlot += *(src++);
     for (; currentSlot < nextSlot; currentSlot++) {
         attr = *(src++);
@@ -1054,7 +1062,7 @@ void RenderCreditsOam(void)
         }
         for (i = 0; i < 2; i++) {
             if (i == 0) {
-                register struct CreditsSpriteState* xState asm("r4");
+                register struct CreditsSpriteState* xState PIN("r4");
                 xState = &gCreditsAnchorSpriteState.sprite;
                 xOffset = xState->x + 16;
             } else {
@@ -1062,7 +1070,7 @@ void RenderCreditsOam(void)
                 xState = &gCreditsAnchorSpriteState.sprite;
                 xOffset = xState->x - 36;
             }
-            src = animation->oam;
+            src = GP(animation->oam);
             {
                 s32 easyNextSlot;
                 u32 objectCount;
@@ -1100,11 +1108,11 @@ void RenderCreditsOam(void)
             if (i == 0) {
                 xOffset = anchor->x - 25;
             } else {
-                register struct CreditsSpriteState* xState asm("r4");
+                register struct CreditsSpriteState* xState PIN("r4");
                 xState = &gCreditsAnchorSpriteState.sprite;
                 xOffset = xState->x - 47;
             }
-            src = animation->oam;
+            src = GP(animation->oam);
             nextSlot += *(src++);
             for (; currentSlot < nextSlot; currentSlot++) {
                 attr = *(src++);
@@ -1126,10 +1134,10 @@ void RenderCreditsOam(void)
             u32 affineFrameOffset;
             affineFrameOffset = anchor->frame;
             affineFrameOffset <<= 3;
-            asm("" : "+r"(affineFrameOffset), "+r"(animation));
+            ASM_BARRIER(: "+r"(affineFrameOffset), "+r"(animation));
             animation = (const struct AnimationFrame*)(affineFrameOffset + (u32)sCreditsNormalAnchorAffineAnimation);
         }
-        src = animation->oam;
+        src = GP(animation->oam);
         nextSlot += *(src++);
         for (; currentSlot < nextSlot; currentSlot++) {
             attr = *(src++);
@@ -1147,7 +1155,7 @@ void RenderCreditsOam(void)
     }
     if (gDifficulty <= 1) {
         s16* rotationPb;
-        register s16* rotationPc asm("r9");
+        register s16* rotationPc PIN("r9");
         gCreditsTreasureAffineAngle = (gCreditsTreasureAffineAngle + 16) & 0xFF;
         affine[0] = FixedMul(sSinCosTable[gCreditsTreasureAffineAngle + 64], (s16)FixedInverse(256));
         {
@@ -1163,13 +1171,13 @@ void RenderCreditsOam(void)
         }
         {
             s32 affineValue;
-            register s32 sineValue asm("r4");
+            register s32 sineValue PIN("r4");
             sineValue = (u16)sSinCosTable[gCreditsTreasureAffineAngle];
             sineValue = -sineValue;
             sineValue = (s16)sineValue;
             affineValue = FixedMul(sineValue, (s16)FixedInverse(256));
             {
-                register s16* pcAddress asm("r3");
+                register s16* pcAddress PIN("r3");
                 pcAddress = &affine[2];
                 rotationPc = pcAddress;
                 *pcAddress = affineValue;
@@ -1181,11 +1189,11 @@ void RenderCreditsOam(void)
             OamData* oamBase;
             s16 affineOutput;
             {
-                register u32 holdR2 asm("r2");
-                register u32 holdR3 asm("r3");
+                register u32 holdR2 PIN("r2");
+                register u32 holdR3 PIN("r3");
                 s32 cosineValue;
                 cosineValue = sSinCosTable[gCreditsTreasureAffineAngle + 64];
-                asm("" : "+r"(cosineValue) : "r"(holdR2), "r"(holdR3));
+                ASM_BARRIER(: "+r"(cosineValue) : "r"(holdR2), "r"(holdR3));
                 affinePdValue = (u16)FixedMul(cosineValue, (s16)FixedInverse(256));
             }
             rotationPd = &affine[3];
@@ -1200,7 +1208,7 @@ void RenderCreditsOam(void)
             }
             oamBase[1].all.affineParam = affineOutput;
             {
-                register s16* pcPointer asm("r4");
+                register s16* pcPointer PIN("r4");
                 pcPointer = rotationPc;
                 affineOutput = *pcPointer;
             }
@@ -1227,7 +1235,7 @@ void RenderCreditsOam(void)
                 difficultyPtr = &gDifficulty;
                 if (*difficultyPtr <= 1) {
                     {
-                        register struct CreditsSpriteState* frameState asm("r1");
+                        register struct CreditsSpriteState* frameState PIN("r1");
                         u32 frameOffset;
                         frameState = &gCreditsAnchorSpriteState.sprite;
                         frameOffset = frameState->frame;
@@ -1236,7 +1244,7 @@ void RenderCreditsOam(void)
                     }
                 } else {
                     struct CreditsSpriteState* frameState;
-                    register s32 frame asm("r2");
+                    register s32 frame PIN("r2");
                     frameState = &gCreditsAnchorSpriteState.sprite;
                     frame = frameState->frame;
                     if (frame == 1) {
@@ -1250,11 +1258,11 @@ void RenderCreditsOam(void)
                 }
             }
             {
-                register struct CreditsSpriteState* xState asm("r4");
+                register struct CreditsSpriteState* xState PIN("r4");
                 xState = &gCreditsAnchorSpriteState.sprite;
                 xOffset = xState->x - treasureState->xOffset;
             }
-            src = animation->oam;
+            src = GP(animation->oam);
             nextSlot += *(src++);
             pbPtr = &affine[1];
             pcPtr = &affine[2];
@@ -1274,9 +1282,9 @@ void RenderCreditsOam(void)
             }
 
             affine[0] = FixedMul(sSinCosTable[64], (s16)FixedInverse((s16)({
-                                     register struct CreditsTreasureAnim* scaleState asm("r4");
+                                     register struct CreditsTreasureAnim* scaleState PIN("r4");
                                      scaleState = treasureState;
-                                     asm("" : "+r"(scaleState));
+                                     ASM_BARRIER(: "+r"(scaleState));
                                      scaleState->scaleX;
                                  })));
             {
@@ -1296,9 +1304,9 @@ void RenderCreditsOam(void)
                 OamData* oamBase;
                 s16 affineOutput;
                 affinePdValue = FixedMul(sSinCosTable[64], (s16)FixedInverse((s16)({
-                                             register struct CreditsTreasureAnim* scaleState asm("r4");
+                                             register struct CreditsTreasureAnim* scaleState PIN("r4");
                                              scaleState = treasureState;
-                                             asm("" : "+r"(scaleState));
+                                             ASM_BARRIER(: "+r"(scaleState));
                                              scaleState->scaleY;
                                          })));
                 *pdPtr = affinePdValue;
@@ -1312,9 +1320,9 @@ void RenderCreditsOam(void)
                 }
                 oamBase[5].all.affineParam = affineOutput;
                 {
-                    register s16* pcPointer asm("r4");
+                    register s16* pcPointer PIN("r4");
                     pcPointer = pcPtr;
-                    asm("" : "+r"(pcPointer));
+                    ASM_BARRIER(: "+r"(pcPointer));
                     affineOutput = *pcPointer;
                 }
                 oamBase[6].all.affineParam = affineOutput;
@@ -1330,7 +1338,7 @@ void RenderCreditsOam(void)
         }
         yOffset = gCreditsTreasureDrop.y;
         animation = sCreditsTreasureDropAnimation;
-        src = animation->oam;
+        src = GP(animation->oam);
         nextSlot += *(src++);
         pbPtr = &affine[1];
         pcPtr = &affine[2];
@@ -1352,7 +1360,7 @@ void RenderCreditsOam(void)
         affine[0] = FixedMul(sSinCosTable[64], (s16)FixedInverse((s16)gCreditsTreasureDrop.scale));
         {
             s32 affinePbValue;
-            register s16* pbPointer asm("r4");
+            register s16* pbPointer PIN("r4");
             affinePbValue = FixedMul(sSinCosTable[0], (s16)FixedInverse((s16)gCreditsTreasureDrop.scale));
             pbPointer = pbPtr;
             *(volatile s16*)pbPointer = affinePbValue;
@@ -1363,17 +1371,17 @@ void RenderCreditsOam(void)
             *pcPtr = FixedMul(sineZero, (s16)FixedInverse((s16)gCreditsTreasureDrop.scale));
         }
         *pdPtr = FixedMul(sSinCosTable[64], (s16)FixedInverse((s16)({
-                              register struct CreditsTreasureDrop* scaleState asm("r4");
+                              register struct CreditsTreasureDrop* scaleState PIN("r4");
                               scaleState = &gCreditsTreasureDrop;
-                              asm("" : "+r"(scaleState));
+                              ASM_BARRIER(: "+r"(scaleState));
                               scaleState->scale;
                           })));
         gOamBuffer[8].all.affineParam = affine[0];
         gOamBuffer[9].all.affineParam = *pbPtr;
         {
-            register s16* pcPointer asm("r4");
+            register s16* pcPointer PIN("r4");
             pcPointer = pcPtr;
-            asm("" : "+r"(pcPointer));
+            ASM_BARRIER(: "+r"(pcPointer));
             gOamBuffer[10].all.affineParam = *pcPointer;
         }
         gOamBuffer[11].all.affineParam = *pdPtr;
@@ -1385,31 +1393,31 @@ void RenderCreditsOam(void)
         animation = sCreditsNormalForegroundLayerAnimation;
         {
             struct CreditsSpriteState* foregroundState;
-            register u32 foregroundY asm("r1");
+            register u32 foregroundY PIN("r1");
             foregroundState = &gCreditsAnchorSpriteState.sprite;
             foregroundY = foregroundState->y;
-            asm("" : "+r"(foregroundY));
+            ASM_BARRIER(: "+r"(foregroundY));
             yOffset = foregroundY;
         }
     } else {
         animation = sCreditsHardForegroundLayerAnimation;
         {
-            register u32 holdR3 asm("r3");
-            register u32 foregroundY asm("r2");
-            asm("" : "=r"(holdR3));
+            register u32 holdR3 PIN("r3");
+            register u32 foregroundY PIN("r2");
+            ASM_BARRIER(: "=r"(holdR3));
             foregroundY = anchor->y;
-            asm("" : : "r"(holdR3));
+            ASM_BARRIER(: : "r"(holdR3));
             yOffset = foregroundY;
         }
     }
     {
-        register struct CreditsSpriteState* scrollXState asm("r3");
-        register struct CreditsSpriteState* scrollFrameState asm("r4");
+        register struct CreditsSpriteState* scrollXState PIN("r3");
+        register struct CreditsSpriteState* scrollFrameState PIN("r4");
         scrollXState = &gCreditsAnchorSpriteState.sprite;
         xOffset = scrollXState->x;
         scrollFrameState = &gCreditsAnchorSpriteState.sprite;
         animation = &animation[scrollFrameState->frame];
-        src = animation->oam;
+        src = GP(animation->oam);
     }
     nextSlot += *(src++);
     secondState = &gCreditsForegroundLayerSpriteState.sprite;
@@ -1427,47 +1435,47 @@ void RenderCreditsOam(void)
     }
 
     if ((gMainTimer & 7) == 0) {
-        register struct CreditsSpriteState* scrollState asm("r3");
-        register u32 positionMask asm("r4");
-        register u32 maskCopy asm("r1");
+        register struct CreditsSpriteState* scrollState PIN("r3");
+        register u32 positionMask PIN("r4");
+        register u32 maskCopy PIN("r1");
         u32 position;
         scrollState = secondState;
         position = scrollState->x - 1;
         positionMask = 0x1FF;
-        asm("" : "+r"(positionMask));
+        ASM_BARRIER(: "+r"(positionMask));
         maskCopy = positionMask;
         position &= maskCopy;
         scrollState->x = position;
         {
-            register struct CreditsSpriteState* middleState asm("r2");
+            register struct CreditsSpriteState* middleState PIN("r2");
             middleState = &gCreditsMiddleLayerSpriteState.sprite;
             middleState->x = (middleState->x - 1) & maskCopy;
         }
         {
-            register struct CreditsSpriteState* rearState asm("r3");
+            register struct CreditsSpriteState* rearState PIN("r3");
             rearState = &gCreditsBackgroundLayerSpriteState.sprite;
             rearState->x = (rearState->x - 1) & maskCopy;
         }
     }
     {
-        register struct CreditsSpriteState* scrollXState asm("r4");
+        register struct CreditsSpriteState* scrollXState PIN("r4");
         scrollXState = secondState;
         xOffset = scrollXState->x;
     }
     yOffset = secondState->y;
     {
-        register const struct AnimationFrame* stripAnimation asm("r1");
+        register const struct AnimationFrame* stripAnimation PIN("r1");
         stripAnimation = sCreditsForegroundStripAnimation;
-        src = stripAnimation->oam;
+        src = GP(stripAnimation->oam);
     }
     {
         u32 stripObjectCount;
-        register s32 stripNextSlot asm("r2");
+        register s32 stripNextSlot PIN("r2");
         stripObjectCount = *src;
         stripNextSlot = nextSlot;
-        asm("" : "+r"(stripNextSlot));
+        ASM_BARRIER(: "+r"(stripNextSlot));
         stripNextSlot += stripObjectCount;
-        asm("" : "+r"(stripNextSlot));
+        ASM_BARRIER(: "+r"(stripNextSlot));
         nextSlot = stripNextSlot;
         src++;
     }
@@ -1485,7 +1493,7 @@ void RenderCreditsOam(void)
 
     xOffset = gCreditsMiddleLayerSpriteState.sprite.x;
     yOffset = gCreditsMiddleLayerSpriteState.sprite.y;
-    src = sCreditsMiddleStripAnimation[0].oam;
+    src = GP(sCreditsMiddleStripAnimation[0].oam);
     nextSlot += *(src++);
     for (; currentSlot < nextSlot; currentSlot++) {
         attr = *(src++);
@@ -1501,7 +1509,7 @@ void RenderCreditsOam(void)
 
     xOffset = gCreditsBackgroundLayerSpriteState.sprite.x;
     yOffset = gCreditsBackgroundLayerSpriteState.sprite.y;
-    src = sCreditsBackgroundStripAnimation[0].oam;
+    src = GP(sCreditsBackgroundStripAnimation[0].oam);
     nextSlot += *(src++);
     for (; currentSlot < nextSlot; currentSlot++) {
         attr = *(src++);
@@ -1526,18 +1534,18 @@ void RenderCreditsOam(void)
     ((struct CreditsSpriteState*)animation)->timer++;
     xOffset = ((struct CreditsSpriteState*)animation)->x;
     {
-        register u32 finalY asm("r4");
+        register u32 finalY PIN("r4");
         finalY = ((struct CreditsSpriteState*)animation)->y;
-        asm("" : "+r"(finalY));
+        ASM_BARRIER(: "+r"(finalY));
         yOffset = finalY;
     }
     {
-        register u32 finalFrameOffset asm("r0");
+        register u32 finalFrameOffset PIN("r0");
         finalFrameOffset = ((struct CreditsSpriteState*)animation)->frame;
         finalFrameOffset <<= 3;
         animation = (const struct AnimationFrame*)(((u32)sCreditsClosingAnimation) + finalFrameOffset);
     }
-    src = animation->oam;
+    src = GP(animation->oam);
     nextSlot += *(src++);
     for (; currentSlot < nextSlot; currentSlot++) {
         attr = *(src++);
@@ -1552,10 +1560,10 @@ void RenderCreditsOam(void)
     }
 
     {
-        register u8 usedSlots asm("r4");
-        register u8* usedSlotsPtr asm("r3");
+        register u8 usedSlots PIN("r4");
+        register u8* usedSlotsPtr PIN("r3");
         usedSlots = nextSlot;
-        asm("" : "+r"(usedSlots));
+        ASM_BARRIER(: "+r"(usedSlots));
         usedSlotsPtr = &gOamSlotsUsed;
         *usedSlotsPtr = usedSlots;
     }
@@ -1568,11 +1576,11 @@ u32 UpdateCreditsSequence(void)
     u32 completed;
     int musicState;
     const u8* fadeInTargets;
-    register u8* phasePtr asm("r4");
-    register u8* videoModePtr asm("r6");
-    register u8* videoModeSource asm("r0");
+    register u8* phasePtr PIN("r4");
+    register u8* videoModePtr PIN("r6");
+    register u8* videoModeSource PIN("r0");
     u8 mode;
-    register u8* phaseSource asm("r0");
+    register u8* phaseSource PIN("r0");
     u8 phaseValue;
 
     completed = 0;
@@ -1648,15 +1656,15 @@ u32 UpdateCreditsSequence(void)
             }
 
             {
-                register u8* modePtr asm("r1");
-                register u8 modeValue asm("r0");
+                register u8* modePtr PIN("r1");
+                register u8 modeValue PIN("r0");
 
                 modePtr = &gVideoMode;
                 modeValue = *modePtr;
                 if (modeValue > 6) {
                     u8 phaseZero;
                     u8 timerZero;
-                    register u8 treasureIndex asm("r2");
+                    register u8 treasureIndex PIN("r2");
 
                     modeValue = 0;
                     *modePtr = modeValue;
@@ -1754,19 +1762,19 @@ u32 UpdateCreditsSequence(void)
                 }
                 if (done != 0) {
                     vu32* caseDma;
-                    const u8* const* caseTable;
-                    register struct CreditsTreasureState* dmaState asm("r3");
+                    GBA_TYPEOF(const u8* const*, &(sCreditsScenePalettes)[0]) caseTable;
+                    register struct CreditsTreasureState* dmaState PIN("r3");
 
                     caseDma = (vu32*)REG_ADDR_DMA3;
-                    caseTable = sCreditsSceneTilemaps;
+                    caseTable = GBA_AS(caseTable, sCreditsSceneTilemaps);
                     dmaState = &gCreditsTreasureState;
-                    caseDma[0] = (u32)caseTable[dmaState->treasureIndex];
-                    caseDma[1] = 0x06000000;
+                    caseDma[0] = (u32)GP(caseTable[dmaState->treasureIndex]);
+                    caseDma[1] = GBA_HW(0x06000000);
                     caseDma[2] = 0x80001E00;
                     caseDma[2];
                     caseTable = sCreditsScenePalettes;
-                    caseDma[0] = (u32)caseTable[dmaState->treasureIndex];
-                    caseDma[1] = 0x050001E0;
+                    caseDma[0] = (u32)GP(caseTable[dmaState->treasureIndex]);
+                    caseDma[1] = GBA_HW(0x050001E0);
                     caseDma[2] = 0x80000010;
                     caseDma[2];
                     REG_DISPCNT = 0x1E00;
@@ -1788,8 +1796,8 @@ u32 UpdateCreditsSequence(void)
                 u16* fadeOut;
                 u32 stateOrIndex;
                 u32 scratch;
-                register u32 fadeInValue asm("r2");
-                register u32 fadeOutValue asm("r2");
+                register u32 fadeInValue PIN("r2");
+                register u32 fadeOutValue PIN("r2");
                 u32 fadeOutTarget;
 
                 if (gMainTimer & 1) {
@@ -1828,8 +1836,8 @@ u32 UpdateCreditsSequence(void)
                 break;
             }
             case 3: {
-                register struct CreditsTreasureState* stateSource asm("r0");
-                register struct CreditsTreasureState* caseState asm("r5");
+                register struct CreditsTreasureState* stateSource PIN("r0");
+                register struct CreditsTreasureState* caseState PIN("r5");
                 u16 sequenceTimer;
                 u32 threshold;
 
@@ -1857,8 +1865,8 @@ u32 UpdateCreditsSequence(void)
             case 4: {
                 u32 animValue;
                 s32 maskOrTarget;
-                register struct CreditsTreasureState* stateSource asm("r2");
-                register struct CreditsTreasureState* caseState asm("r5");
+                register struct CreditsTreasureState* stateSource PIN("r2");
+                register struct CreditsTreasureState* caseState PIN("r5");
 
                 animValue = (u32)&gCreditsTreasureAnim;
                 stateSource = &gCreditsTreasureState;
@@ -1872,27 +1880,27 @@ u32 UpdateCreditsSequence(void)
                 }
                 if ((s32)caseState->sequenceTimer > maskOrTarget) {
                     vu32* caseDma;
-                    register const u8* const* caseTable asm("r2");
+                    register GBA_TYPEOF(const u8* const*, &(sCreditsCaptionTilemaps)[0]) caseTable PIN("r2");
                     u16 dmaFill;
 
                     caseDma = (vu32*)&dmaFill;
                     *(vu16*)caseDma = 0;
                     caseDma = (vu32*)REG_ADDR_DMA3;
                     caseDma[0] = (u32)&dmaFill;
-                    caseDma[1] = 0x06000000;
+                    caseDma[1] = GBA_HW(0x06000000);
                     caseDma[2] = 0x81000010;
                     caseDma[2];
                     if (gLanguage == 0 && caseState->treasureIndex == 13) {
                         dmaFill = 0;
                         caseDma[0] = (u32)&dmaFill;
-                        caseDma[1] = 0x0600A000;
+                        caseDma[1] = GBA_HW(0x0600A000);
                         caseDma[2] = 0x81000280;
                         caseDma[2];
                     } else {
                         caseDma = (vu32*)REG_ADDR_DMA3;
                         caseTable = sCreditsCaptionTilemaps;
-                        caseDma[0] = (u32)caseTable[caseState->treasureIndex];
-                        caseDma[1] = 0x0600A000;
+                        caseDma[0] = (u32)GP(caseTable[caseState->treasureIndex]);
+                        caseDma[1] = GBA_HW(0x0600A000);
                         caseDma[2] = 0x80000280;
                         caseDma[2];
                         REG_DISPCNT = 0x1B00;
@@ -1968,20 +1976,20 @@ u32 UpdateCreditsTreasureDrop(void)
                 gCreditsTreasureDrop.scale = 0xA0;
                 gCreditsTreasureDrop.y = anim->dropY;
                 dma = (vu32*)REG_ADDR_DMA3;
-                dma[0] = (u32)sCreditsGoldenTreasureGfxPointers[state->treasureIndex];
-                dma[1] = 0x06011800;
+                dma[0] = (u32)GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]);
+                dma[1] = GBA_HW(0x06011800);
                 dma[2] = 0x80000040;
                 dma[2];
-                dma[0] = (u32)(sCreditsGoldenTreasureGfxPointers[state->treasureIndex] + 0x80);
-                dma[1] = 0x06011C00;
+                dma[0] = (u32)(GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]) + 0x80);
+                dma[1] = GBA_HW(0x06011C00);
                 dma[2] = 0x80000040;
                 dma[2];
-                dma[0] = (u32)(sCreditsGoldenTreasureGfxPointers[state->treasureIndex] + 0x100);
-                dma[1] = 0x06012000;
+                dma[0] = (u32)(GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]) + 0x100);
+                dma[1] = GBA_HW(0x06012000);
                 dma[2] = 0x80000040;
                 dma[2];
-                dma[0] = (u32)(sCreditsGoldenTreasureGfxPointers[state->treasureIndex] + 0x180);
-                dma[1] = 0x06012400;
+                dma[0] = (u32)(GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]) + 0x180);
+                dma[1] = GBA_HW(0x06012400);
                 dma[2] = 0x80000040;
                 dma[2];
             }

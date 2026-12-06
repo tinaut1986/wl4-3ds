@@ -7,7 +7,7 @@
 #include "score.h"
 #include "stage_select.h"
 
-struct BossTreasureItem {
+struct AGB_ALIGN BossTreasureItem {
     s16 x;
     s16 y;
     s16 scale;
@@ -15,21 +15,21 @@ struct BossTreasureItem {
     u8 unused;
 };
 
-struct BossTreasureUnlockIcon {
+struct AGB_ALIGN BossTreasureUnlockIcon {
     u8 x;
     u8 y;
     u8 active;
     u8 unused;
 };
 
-struct BossTreasureSparkleSlot {
+struct AGB_ALIGN BossTreasureSparkleSlot {
     u8 x;
     u8 y;
     u8 active;
     u8 unused;
 };
 
-struct BossTreasureParticle {
+struct AGB_ALIGN BossTreasureParticle {
     s16 x;
     s16 y;
     u8 scaleIndex;
@@ -105,9 +105,9 @@ extern const u8 sBossTreasureSpritePalette[];
 extern const u8 sBossTreasureSpriteTiles[];
 extern const u16 sBossTreasureIdlePaletteFlashFrames[];
 extern const u16 sBossTreasureActivePaletteFlashFrames[];
-extern const u16* const sBossTreasureItemOamFramesByPassage[];
-extern const u16* const sBossTreasureUnlockIconOamFrames[];
-extern const u16* const sBossTreasureSparkleOamFrames[];
+extern GBA_PTR(const u16*) const sBossTreasureItemOamFramesByPassage[];
+extern GBA_PTR(const u16*) const sBossTreasureUnlockIconOamFrames[];
+extern GBA_PTR(const u16*) const sBossTreasureSparkleOamFrames[];
 extern const u16 sBossTreasureItemOamFrame[];
 extern const struct AnimationFrame sBossTreasureParticleAnimation[];
 
@@ -177,11 +177,11 @@ int UpdateBossTreasureCutscene(void)
             timer = gStageEntrySequenceTimer;
             if ((timer & 1) == 0) {
                 gBldy++;
-                *((vu16*)(0x4000000 + 0x54)) = gBldy;
+                *((vu16*)(GBA_HW(0x4000000) + 0x54)) = gBldy;
                 if (gBldy == 15) {
                     gStageEntrySequenceTimer = 0;
                     gStageEntrySequenceStep++;
-                    *((vu16*)(0x4000000 + 0x0)) = 0x1404;
+                    *((vu16*)(GBA_HW(0x4000000) + 0x0)) = 0x1404;
                     ClearBossTreasureParticles();
                     m4aSongNumStart(0x1AE);
                 }
@@ -195,12 +195,12 @@ int UpdateBossTreasureCutscene(void)
             initialCounter = gStageEntrySequenceTimer;
             if (((initialCounter & 3) == 0) && (gBldy != 0)) {
                 gBldy--;
-                *((vu16*)(0x4000000 + 0x54)) = gBldy;
+                *((vu16*)(GBA_HW(0x4000000) + 0x54)) = gBldy;
             }
             treasureIndex = 0;
             if (treasureIndex <= gBossTreasureLastItemIndex) {
                 caseCounterPointer = &gStageEntrySequenceTimer;
-                asm("" : : "r"(caseCounterPointer));
+                ASM_BARRIER(: : "r"(caseCounterPointer));
                 treasure = (u8*)gBossTreasureItems;
                 caseTrigger = 14;
                 do {
@@ -247,7 +247,7 @@ int UpdateBossTreasureCutscene(void)
             sparkleStartTimes = sBossTreasureSparkleStartTimes;
             stateTimer = gStageEntrySequenceTimer;
             blendBPointer = &gStageTransitionBlendEvb;
-            blendAlphaRegister = (vu16*)0x04000052;
+            blendAlphaRegister = (vu16*)GBA_HW(0x04000052);
             while (sparkleIndex <= 9) {
                 if (stateTimer == (*((const u8*)(((u32)sparkleIndex) + ((u32)blendInTimes))))) {
                     gStageTransitionBlendEva--;
@@ -272,9 +272,9 @@ int UpdateBossTreasureCutscene(void)
                 sparkleIndex = 0;
                 while (sparkleIndex <= 10) {
                     timer = *((const u8*)(((u32)sparkleIndex) + ((u32)sparkleStartTimes)));
-                    asm("" : "=r"(freshCounter) : "0"(&gStageEntrySequenceTimer));
+                    ASM_BARRIER(: "=r"(freshCounter) : "0"(&gStageEntrySequenceTimer));
                     if ((*freshCounter) == timer) {
-                        register s32 activeOne asm("r0") = 1;
+                        register s32 activeOne PIN("r0") = 1;
                         ((struct BossTreasureSparkleSlot*)gBossTreasureUnlockSparkles)[sparkleIndex].active = activeOne;
                     } else if ((*state3Counter) == (timer + sBossTreasureSparkleDurations[sparkleIndex])) {
                         ((struct BossTreasureSparkleSlot*)gBossTreasureUnlockSparkles)[sparkleIndex].active = 0;
@@ -291,9 +291,9 @@ int UpdateBossTreasureCutscene(void)
                 iconTrigger = 34;
                 {
                     s32 holdR7;
-                    asm volatile("" : "=r"(holdR7));
+                    ASM_BARRIER_VOLATILE(: "=r"(holdR7));
                     while (treasureIndex <= 4) {
-                        asm volatile("" : "+r"(holdR7));
+                        ASM_BARRIER_VOLATILE(: "+r"(holdR7));
                         if ((*((volatile u16*)(&gStageEntrySequenceTimer))) == iconTrigger) {
                             icon[2] = 1;
                         }
@@ -311,7 +311,7 @@ int UpdateBossTreasureCutscene(void)
                         icon += 4;
                         iconTrigger -= 5;
                         treasureIndex++;
-                        asm volatile("" : "+r"(holdR7));
+                        ASM_BARRIER_VOLATILE(: "+r"(holdR7));
                     }
                 }
             }
@@ -337,11 +337,11 @@ first_phase_complete:
     *phaseCounterPointer = iconIndex;
     return 0;
 second_phase_complete:
-    *((vu16*)(0x4000000 + 0x50)) = 0x410;
+    *((vu16*)(GBA_HW(0x4000000) + 0x50)) = 0x410;
 
     gStageTransitionBlendEva = 16;
     gStageTransitionBlendEvb = 0;
-    *((vu16*)(0x4000000 + 0x52)) = (((s8)gStageTransitionBlendEva) << 8) | ((s8)gStageTransitionBlendEvb);
+    *((vu16*)(GBA_HW(0x4000000) + 0x52)) = (((s8)gStageTransitionBlendEva) << 8) | ((s8)gStageTransitionBlendEvb);
     gBossTreasureActivePassage = 0;
     gStageEntrySequenceTimer = 0;
     gStageEntrySequenceStep++;
@@ -351,7 +351,7 @@ unlock_complete:
     InitMinigameScoreDisplay();
 
     gBldy = 0;
-    *((vu16*)(0x4000000 + 0x54)) = 0;
+    *((vu16*)(GBA_HW(0x4000000) + 0x54)) = 0;
     gStageEntrySequenceTimer = 0;
     gStageEntrySequenceStep++;
     return 0;
@@ -374,9 +374,9 @@ void InitializeBossTreasureCutscene(void)
         vu32* dma;
         u32 dmaStatus;
         u32 dmaMask;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sBossTreasureSpritePalette;
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         dma[2] = 0x80000100;
         dmaStatus = dma[2];
         dmaStatus = dma[2];
@@ -392,13 +392,13 @@ void InitializeBossTreasureCutscene(void)
         vu32* waitDma;
         u32 dmaStatus;
         u32 dmaMask;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)sBossTreasureBackgroundPalette;
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000100;
         (void)dma[2];
         dma[0] = (u32)sBossTreasureSpriteTiles;
-        dma[1] = 0x06014000;
+        dma[1] = GBA_HW(0x06014000);
         dma[2] = 0x80000C00;
         (void)dma[2];
         waitDma = dma;
@@ -410,7 +410,7 @@ void InitializeBossTreasureCutscene(void)
             } while (dmaStatus != 0);
         }
     }
-    LZ77UnCompVram((const u32*)sBossTreasureBackgroundTilesLz, (void*)0x06000000);
+    LZ77UnCompVram((const u32*)sBossTreasureBackgroundTilesLz, (void*)GBA_HW(0x06000000));
     InitMinigameScoreDisplay();
     scroll = gStageEntryHorizontalScroll;
     zeroByte = 0;
@@ -472,9 +472,9 @@ void InitializeBossTreasureCutscene(void)
     gBossTreasureActivePassage = gCurrentPassageTemp;
     gBossTreasurePaletteFlashTimer = finalZero;
     gBossTreasurePaletteFlashActive = 0;
-    *((vu16*)0x04000000) = 0x1004;
-    *((vu16*)0x0400001A) = gStageEntryHorizontalScroll[1];
-    *((vu16*)0x04000018) = gStageEntryHorizontalScroll[0];
+    *((vu16*)GBA_HW(0x04000000)) = 0x1004;
+    *((vu16*)GBA_HW(0x0400001A)) = gStageEntryHorizontalScroll[1];
+    *((vu16*)GBA_HW(0x04000018)) = gStageEntryHorizontalScroll[0];
     m4aSongNumStart(0x1AD);
 }
 
@@ -1012,30 +1012,30 @@ void UpdateBossTreasurePaletteSparkle(void)
     collectionFlag = collectionBase[0x70] & 0x20;
     collection = collectionBase;
     if ((collectionFlag != 0) && (gBossTreasureActivePassage != 4)) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)&sBossTreasureGoldenPaletteCycle[frame];
-        dma[1] = 0x0500000C;
+        dma[1] = GBA_HW(0x0500000C);
         dma[2] = 0x80000001;
         (void)dma[2];
     }
     if ((collection[0x40] & 0x20) && (gBossTreasureActivePassage != 2)) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)&sBossTreasureSapphirePaletteCycle[frame];
-        dma[1] = 0x0500001A;
+        dma[1] = GBA_HW(0x0500001A);
         dma[2] = 0x80000001;
         (void)dma[2];
     }
     if ((collection[0x28] & 0x20) && (gBossTreasureActivePassage != 1)) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)&sBossTreasureEmeraldPaletteCycle[frame];
-        dma[1] = 0x0500000E;
+        dma[1] = GBA_HW(0x0500000E);
         dma[2] = 0x80000001;
         (void)dma[2];
     }
     if ((collection[0x58] & 0x20) && (gBossTreasureActivePassage != 3)) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)&sBossTreasureRubyPaletteCycle[frame];
-        dma[1] = 0x05000018;
+        dma[1] = GBA_HW(0x05000018);
         dma[2] = 0x80000001;
         (void)dma[2];
     }
@@ -1063,7 +1063,7 @@ void UpdateBossTreasurePaletteFlash(void)
         if (frame > 3) {
             frame = 6 - frame;
         }
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)(sBossTreasureActivePaletteFlashFrames + (frame * 16));
     } else {
         frame = *timer / 10;
@@ -1074,18 +1074,18 @@ void UpdateBossTreasurePaletteFlash(void)
         if (frame > 5) {
             frame = 10 - frame;
         }
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         dma[0] = (u32)(sBossTreasureIdlePaletteFlashFrames + (frame * 16));
     }
-    dma[1] = 0x05000002;
+    dma[1] = GBA_HW(0x05000002);
     dma[2] = 0x80000010;
     dma[2];
 }
 
 void DrawBossTreasureCutsceneSprites(void)
 {
-    typedef union {
-        struct {
+    typedef union AGB_ALIGN {
+        struct AGB_ALIGN {
             u32 y : 8;
             u32 affineMode : 2;
             u32 objMode : 2;
@@ -1107,7 +1107,7 @@ void DrawBossTreasureCutsceneSprites(void)
             u16 sign : 1;
         } split;
 
-        struct {
+        struct AGB_ALIGN {
             u16 attr0;
             u16 attr1;
             u16 attr2;
@@ -1147,7 +1147,7 @@ void DrawBossTreasureCutsceneSprites(void)
                         }
                     }
                 }
-                src = sBossTreasureParticleAnimation[gBossTreasureParticles[i][particleIndex].animationFrame].oam;
+                src = GP(sBossTreasureParticleAnimation[gBossTreasureParticles[i][particleIndex].animationFrame].oam);
                 nextSlot += *(src++);
                 if (nextSlot > 128) {
                     return;
@@ -1211,7 +1211,7 @@ void DrawBossTreasureCutsceneSprites(void)
 
             if (gBossTreasureItems[i].active != 0) {
                 if (i == 0) {
-                    src = sBossTreasureItemOamFramesByPassage[gCurrentPassageTemp - 1];
+                    src = GP(sBossTreasureItemOamFramesByPassage[gCurrentPassageTemp - 1]);
                 } else {
                     src = sBossTreasureItemOamFrame;
                 }
@@ -1258,7 +1258,7 @@ void DrawBossTreasureCutsceneSprites(void)
 
             if (gBossTreasureItems[i].active != 0) {
                 if (i == 0) {
-                    src = sBossTreasureItemOamFramesByPassage[gCurrentPassageTemp - 1];
+                    src = GP(sBossTreasureItemOamFramesByPassage[gCurrentPassageTemp - 1]);
                 } else {
                     src = sBossTreasureItemOamFrame;
                 }
@@ -1311,7 +1311,7 @@ void DrawBossTreasureCutsceneSprites(void)
 
     for (i = 0; i < 11; i++) {
         if (gBossTreasureUnlockSparkles[i].active != 0) {
-            src = sBossTreasureSparkleOamFrames[i];
+            src = GP(sBossTreasureSparkleOamFrames[i]);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;
@@ -1333,7 +1333,7 @@ void DrawBossTreasureCutsceneSprites(void)
 
     for (i = 4; i >= 0; i--) {
         if (gBossTreasureUnlockIcons[i].active != 0) {
-            src = sBossTreasureUnlockIconOamFrames[gCurrentPassageTemp - 1];
+            src = GP(sBossTreasureUnlockIconOamFrames[gCurrentPassageTemp - 1]);
             nextSlot += *(src++);
             if (nextSlot > 128) {
                 return;
@@ -1364,7 +1364,7 @@ void ApplyBossTreasureAffineRegisters(void)
     s32 value;
 
     do {
-        affineReg = (vu16*)0x04000020;
+        affineReg = (vu16*)GBA_HW(0x04000020);
         state = gStageEntryHorizontalScroll;
         stateIndex = 2;
         *affineReg = state[stateIndex];

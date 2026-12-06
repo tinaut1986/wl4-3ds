@@ -86,3 +86,20 @@ asm_cleaning*
 *.json*
 .asmclean_autoapply
 experiments/
+# objdiff targets (made from the base ROM)
+expected/
+
+# PC port build; port/ keeps scripts that the rules above would ignore
+build_pc*/
+port/generated/failed_probe.c
+!port/tools/
+!port/**/*.py
+!CMakeLists.txt
+
+# The 3DS port: everything under platform/ is ours, except build output.
+!platform/
+!platform/**
+platform/3ds/build/
+platform/3ds/wl4-3ds.*
+!/tools/check_agbcc_asm.sh
+!/tools/gba_hw_codemod.py

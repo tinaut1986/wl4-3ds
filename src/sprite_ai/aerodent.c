@@ -26,18 +26,18 @@ int AerodentWeakPointCheckThrowableCollision(void)
     struct PrimarySpriteData *sprite;
     register u32 requiredStatus;
     struct PrimarySpriteData *current;
-    register u32 center asm("r2");
-    register u32 yCenter asm("r1");
+    register u32 center PIN("r2");
+    register u32 yCenter PIN("r1");
     volatile u32 thisTop;
 
     current = &gCurrentSprite;
     {
-        register u32 offset asm("r0");
+        register u32 offset PIN("r0");
 
         offset = 0x80;
         offset <<= 5;
         /* Prevent agbcc from folding this materialized shift into the following copy. */
-        asm("" : "+r"(offset));
+        ASM_BARRIER(: "+r"(offset));
         center = offset;
     }
     {
@@ -70,7 +70,7 @@ int AerodentWeakPointCheckThrowableCollision(void)
     do {
         {
             u32 temp0;
-            register u32 temp1 asm("r1");
+            register u32 temp1 PIN("r1");
 
             temp1 = (u32)gSpriteData;
             temp0 = sizeof(struct PrimarySpriteData);
@@ -91,10 +91,10 @@ int AerodentWeakPointCheckThrowableCollision(void)
             v1 = 0x80;
             v1 <<= 5;
             /* Keep the shifted screen-center constant separate from its later copy. */
-            asm("" : "+r"(v1));
+            ASM_BARRIER(: "+r"(v1));
             v2 = v1;
             {
-                register u32 temp asm("r0");
+                register u32 temp PIN("r0");
 
                 temp = sprite->yPosition;
                 v3 = v2 + temp;
@@ -106,7 +106,7 @@ int AerodentWeakPointCheckThrowableCollision(void)
             v2 <<= 16;
             v2 >>= 16;
             {
-                register u8 *extent asm("r0");
+                register u8 *extent PIN("r0");
 
                 extent = &sprite->hitboxExtentUp;
                 v4 = v3 - *extent;
@@ -114,7 +114,7 @@ int AerodentWeakPointCheckThrowableCollision(void)
                 v4 >>= 16;
                 extent++;
                 /* Preserve the explicit pointer increment instead of folding +1 into the load. */
-                asm("" : "+r"(extent));
+                ASM_BARRIER(: "+r"(extent));
                 v3 += *extent;
                 v3 <<= 16;
                 v3 >>= 16;
@@ -124,7 +124,7 @@ int AerodentWeakPointCheckThrowableCollision(void)
                 v1 >>= 16;
                 extent++;
                 /* Preserve the explicit pointer increment instead of folding +1 into the load. */
-                asm("" : "+r"(extent));
+                ASM_BARRIER(: "+r"(extent));
                 v2 += *extent;
                 v2 <<= 16;
                 v2 >>= 16;
@@ -158,7 +158,7 @@ int AerodentMoveUpWithinCamera(void)
     offset = 128;
     offset <<= 1;
     /* agbcc otherwise coalesces the two live 0x100 values and removes the required register copy. */
-    asm("" : "+r"(offset));
+    ASM_BARRIER(: "+r"(offset));
     value = offset;
     bgLimit = (value + *bg) << 16;
     sprite = &gCurrentSprite;
@@ -212,7 +212,7 @@ void AerodentWeakPointUpdateHitbox(void)
         {
             u8 *up;
             u8 *down;
-            register int wide asm("r2");
+            register int wide PIN("r2");
 
             up = &sprite->hitboxExtentUp;
             wide = 128;
@@ -320,17 +320,17 @@ void AerodentWeakPointUpdateHitbox(void)
 }
 void AerodentLoadNormalGraphics(void)
 {
-    DmaCopy16(3, sUnk_83DB610, (void *)0x06015800, 0x100);
-    DmaCopy16(3, sUnk_83DB610 + 128, (void *)0x06015C00, 0x100);
+    DmaCopy16(3, sUnk_83DB610, (void *)GBA_HW(0x06015800), 0x100);
+    DmaCopy16(3, sUnk_83DB610 + 128, (void *)GBA_HW(0x06015C00), 0x100);
 }
 void AerodentLoadFlashGraphics(void)
 {
-    DmaCopy16(3, sUnk_83DB810, (void *)0x06015800, 0x100);
-    DmaCopy16(3, sUnk_83DB810 + 128, (void *)0x06015C00, 0x100);
+    DmaCopy16(3, sUnk_83DB810, (void *)GBA_HW(0x06015800), 0x100);
+    DmaCopy16(3, sUnk_83DB810 + 128, (void *)GBA_HW(0x06015C00), 0x100);
 }
 void AerodentUpdateDamageGraphics(void)
 {
-    if (gCurrentSprite.pOamData == sAerodentOam_83DABB0 && gCurrentSprite.currentAnimationFrame == 1) {
+    if (GP(gCurrentSprite.pOamData) == sAerodentOam_83DABB0 && gCurrentSprite.currentAnimationFrame == 1) {
         if (gCurrentSprite.animationTimer == 0)
             AerodentLoadFlashGraphics();
         else
@@ -383,7 +383,7 @@ void AerodentUpdateInflation(void)
             next = (u8)next;
             if (next == 8) {
                 *work2 = zero;
-                sprite->pOamData = sAerodentOam_83DABB0;
+                GP_SET(sprite->pOamData, sAerodentOam_83DABB0);
                 sprite->currentAnimationFrame = zero;
                 sprite->animationTimer = masked;
             }
@@ -410,7 +410,7 @@ void AerodentUpdateInflation(void)
             *work1 = frame;
             frame = (u8)frame;
             if (frame == 16) {
-                sprite->pOamData = sAerodentOam_83DABA0;
+                GP_SET(sprite->pOamData, sAerodentOam_83DABA0);
                 sprite->currentAnimationFrame = normalized;
                 sprite->animationTimer = normalized;
             }
@@ -441,13 +441,13 @@ void AerodentInit(void)
     }
     {
         int status;
-        register int bits asm("r2");
-        register int value asm("r0");
+        register int bits PIN("r2");
+        register int value PIN("r0");
 
         status = sprite->status;
         bits = 0xC488;
         /* Preserve the literal in r2 before copying it to the status accumulator. */
-        asm("" : "+r"(bits));
+        ASM_BARRIER(: "+r"(bits));
         value = bits;
         bits = 0;
         value |= status;
@@ -467,7 +467,7 @@ void AerodentInit(void)
         }
         {
             u8 *hitbox;
-            register int extent asm("r1");
+            register int extent PIN("r1");
 
             hitbox = &sprite->hitboxExtentUp;
             extent = 4;
@@ -480,7 +480,7 @@ void AerodentInit(void)
             *hitbox = extent;
         }
 
-        sprite->pOamData = sAerodentOam_83DABA0;
+        GP_SET(sprite->pOamData, sAerodentOam_83DABA0);
         *(u8 *)((u8 *)sprite + 22) = bits;
         sprite->animationTimer = zeroHalf;
         {
@@ -499,15 +499,15 @@ void AerodentInit(void)
     }
     sprite->pose = 1;
     {
-        register int offset asm("r1");
-        register int nextY asm("r0");
-        register int oldY asm("r2");
+        register int offset PIN("r1");
+        register int nextY PIN("r0");
+        register int oldY PIN("r2");
 
         /* Keep -0x100 as the original literal-pool load rather than synthesized shifts. */
-        asm("" : "=r"(offset) : "0"(-256));
+        ASM_BARRIER(: "=r"(offset) : "0"(-256));
         nextY = offset;
         /* Prevent the copy from folding into the following three-operand add. */
-        asm("" : "+r"(nextY));
+        ASM_BARRIER(: "+r"(nextY));
         oldY = sprite->yPosition;
         nextY += oldY;
         sprite->yPosition = nextY;
@@ -604,7 +604,7 @@ void AerodentStartDeflate(void)
     gCurrentSprite.work0 = 255;
     gCurrentSprite.status |= SPRITE_STATUS_WARIO_STANDING_ON;
     m4aSongNumStart(SOUND_91);
-    gCurrentSprite.pOamData = sAerodentOam_83DABA0;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DABA0);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     AerodentLoadNormalGraphics();
@@ -629,7 +629,7 @@ void AerodentStartInflate(void)
     gCurrentSprite.work0 = 1;
     gCurrentSprite.status &= ~SPRITE_STATUS_WARIO_STANDING_ON;
     m4aSongNumStart(SOUND_91);
-    gCurrentSprite.pOamData = sAerodentOam_83DABA0;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DABA0);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     AerodentLoadNormalGraphics();
@@ -651,7 +651,7 @@ void AerodentInflate(void)
 void AerodentUpdateRotation(void)
 {
     struct PrimarySpriteData *sprite;
-    register u16 status asm("r1");
+    register u16 status PIN("r1");
 
     sprite = &gCurrentSprite;
     status = sprite->status;
@@ -687,7 +687,7 @@ void AerodentUpdateRotation(void)
 void AerodentStartDefeat(void)
 {
     gCurrentSprite.pose = 48;
-    gCurrentSprite.pOamData = sAerodentOam_83DABC8;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DABC8);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work0 = 100;
@@ -710,11 +710,11 @@ void AerodentDefeat(void)
     if (timer8 != 0) {
         u8 *counter;
         int counterValue;
-        register struct PrimarySpriteData *base asm("r2");
+        register struct PrimarySpriteData *base PIN("r2");
         int value;
 
         /* Keep the second byte cast distinct from the zero test above. */
-        asm("" : "+r"(timer));
+        ASM_BARRIER(: "+r"(timer));
         if ((u8)timer > 49)
             return;
         if (timer & 4) {
@@ -772,7 +772,7 @@ void AerodentCompanionInit(void)
     SpriteUtilTurnTowardWario();
     SpriteUtilFindSpriteSlotWork3(105);
     gCurrentSprite.health = 16;
-    gCurrentSprite.pOamData = sAerodentOam_83DB0B0;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB0B0);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 15;
@@ -809,7 +809,7 @@ void AerodentCompanionDescend(void)
 }
 void AerodentCompanionStartAttach(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DADA8;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DADA8);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 18;
@@ -833,7 +833,7 @@ void AerodentCompanionFollowParent(void)
 }
 void AerodentCompanionStartFightCountdown(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DACC0;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DACC0);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 24;
@@ -850,7 +850,7 @@ void AerodentCompanionBeginBossFight(void)
         SpriteUtilStartBossTimer();
         gCurrentSprite.pose = 19;
         gSpriteData[gCurrentSprite.work3].pose = 16;
-        gSpriteData[gCurrentSprite.work3].pOamData = sAerodentOam_83DAB28;
+        GP_SET(gSpriteData[gCurrentSprite.work3].pOamData, sAerodentOam_83DAB28);
         gSpriteData[gCurrentSprite.work3].currentAnimationFrame = 0;
         gSpriteData[gCurrentSprite.work3].animationTimer = timer;
         gSpriteData[gCurrentSprite.work3].work2 = 20;
@@ -858,7 +858,7 @@ void AerodentCompanionBeginBossFight(void)
 }
 void AerodentCompanionStartRise(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DAD28;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DAD28);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 20;
@@ -917,7 +917,7 @@ void AerodentCompanionRise(void)
 void AerodentCompanionEnterCombat(void)
 {
     gCurrentSprite.drawPriority &= 0x7F;
-    gCurrentSprite.pOamData = sAerodentOam_83DACC0;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DACC0);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 22;
@@ -972,7 +972,7 @@ void AerodentCompanionUpdateCombat(void)
         parentIndex += (u32)sprites;
         pose = ((struct PrimarySpriteData *)parentIndex)->pose;
         if (pose == 32 || pose == 34) {
-            sprite->pOamData = sAerodentOam_83DAD68;
+            GP_SET(sprite->pOamData, sAerodentOam_83DAD68);
             sprite->currentAnimationFrame = zero;
             sprite->animationTimer = 0;
             sprite->work0 = 10;
@@ -982,8 +982,8 @@ void AerodentCompanionUpdateCombat(void)
     }
 
     {
-        register struct PrimarySpriteData *current asm("r4");
-        register u8 *slot asm("r12");
+        register struct PrimarySpriteData *current PIN("r4");
+        register u8 *slot PIN("r12");
         int parentStride;
 
         current = sprite;
@@ -1001,8 +1001,8 @@ void AerodentCompanionUpdateCombat(void)
 
         if (current->work1 != 16) {
             u8 *timer;
-            register int oldValue asm("r0");
-            register int value asm("r1");
+            register int oldValue PIN("r0");
+            register int value PIN("r1");
 
             timer = &current->work0;
             oldValue = *timer;
@@ -1028,14 +1028,14 @@ void AerodentCompanionUpdateCombat(void)
                     status ^= facing;
                     value = 0;
                     current->status = status;
-                    current->pOamData = sAerodentOam_83DAF00;
+                    GP_SET(current->pOamData, sAerodentOam_83DAF00);
                     current->currentAnimationFrame = value;
                     current->animationTimer = normalized;
                     AerodentSpawnShot();
                     return;
                 } else {
                     u8 *slotCopy;
-                    register int index asm("r0");
+                    register int index PIN("r0");
 
                     slotCopy = slot;
                     index = *slotCopy;
@@ -1045,7 +1045,7 @@ void AerodentCompanionUpdateCombat(void)
 
                         fieldBase = (u32)sprites + 4;
                         index += fieldBase;
-                        *(const struct AnimationFrame **)index = sAerodentOam_83DAB28;
+                        GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)index, sAerodentOam_83DAB28);
                     }
                     slotCopy = slot;
                     index = *slotCopy;
@@ -1068,7 +1068,7 @@ void AerodentCompanionUpdateCombat(void)
         }
 
         {
-            register int count asm("r1");
+            register int count PIN("r1");
             u8 *timer;
             int value;
 
@@ -1093,7 +1093,7 @@ void AerodentCompanionFireProjectile(void)
 {
     u16 direction;
 
-    gCurrentSprite.pOamData = sAerodentOam_83DAD48;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DAD48);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 113;
@@ -1131,8 +1131,8 @@ void AerodentCompanionKnockback(void)
 {
     struct PrimarySpriteData *sprite;
     s16 (*velocity)[2];
-    register u32 index asm("r2");
-    register u16 yVelocity asm("r4");
+    register u32 index PIN("r2");
+    register u16 yVelocity PIN("r4");
     int zero;
 
     {
@@ -1244,7 +1244,7 @@ void AerodentCompanionKnockback(void)
 }
 void AerodentCompanionStartDropAttack(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DADF0;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DADF0);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 117;
@@ -1272,7 +1272,7 @@ void AerodentCompanionDropAttack(void)
 }
 void AerodentCompanionStartGroundAttack(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DAE78;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DAE78);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 119;
@@ -1283,7 +1283,7 @@ void AerodentCompanionGroundAttack(void)
     struct PrimarySpriteData *current;
     struct PrimarySpriteData *sprites;
     u8 *slot;
-    register u16 y asm("r1");
+    register u16 y PIN("r1");
     u16 distance;
 
     current = &gCurrentSprite;
@@ -1301,7 +1301,7 @@ void AerodentCompanionGroundAttack(void)
 }
 void AerodentCompanionStartReturn(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DAE50;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DAE50);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 121;
@@ -1311,19 +1311,19 @@ void AerodentCompanionReturnToParent(void)
 {
     struct PrimarySpriteData *sprite;
     u8 *timer;
-    register int value asm("r6");
+    register int value PIN("r6");
 
     sprite = &gCurrentSprite;
     timer = &sprite->work0;
     value = *timer;
     if (value == 0) {
-        register struct PrimarySpriteData *sprites asm("r5");
+        register struct PrimarySpriteData *sprites PIN("r5");
         int stride;
         int zero;
         u8 *parentSlot;
-        register int index asm("r0");
-        register int offset asm("r4");
-        register u16 parentStatus asm("r1");
+        register int index PIN("r0");
+        register int offset PIN("r4");
+        register u16 parentStatus PIN("r1");
         int statusBit;
         const struct AnimationFrame *animation;
         u8 *slotCopy;
@@ -1348,7 +1348,7 @@ void AerodentCompanionReturnToParent(void)
         index = (u32)sprites + 4;
         index = offset + index;
         animation = sAerodentOam_83DAB28;
-        *(const struct AnimationFrame **)index = animation;
+        GP_SET(*(GBA_PTR(const struct AnimationFrame *) *)index, animation);
         slotCopy = timer;
 
         index = *slotCopy;
@@ -1398,7 +1398,7 @@ void AerodentCompanionReturnToParent(void)
         parentOffset += (u32)sprites;
         yOffset = 156;
         yOffset <<= 1;
-        asm volatile("" : "+r"(yOffset) : "r"(index), "r"(parentOffset));
+        ASM_BARRIER_VOLATILE(: "+r"(yOffset) : "r"(index), "r"(parentOffset));
         index = yOffset;
         parentOffset = ((struct PrimarySpriteData *)parentOffset)->yPosition;
         index += parentOffset;
@@ -1433,7 +1433,7 @@ void AerodentCompanionReturnToParent(void)
 void AerodentCompanionStartRecoil(void)
 {
     gCurrentSprite.pose = 36;
-    gCurrentSprite.pOamData = sAerodentOam_83DAE38;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DAE38);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work0 = 16;
@@ -1481,7 +1481,7 @@ void AerodentCompanionTakeDamage(void)
         zero = 0;
         poseValue = 32;
         sprite->pose = poseValue;
-        sprite->pOamData = sAerodentOam_83DB110;
+        GP_SET(sprite->pOamData, sAerodentOam_83DB110);
         sprite->currentAnimationFrame = zero;
         collisionZero = 0;
         sprite->animationTimer = zero;
@@ -1565,9 +1565,9 @@ void AerodentCompanionDefeat(void)
 
     {
         struct PrimarySpriteData *current;
-        register int value asm("r1");
+        register int value PIN("r1");
         u8 flash;
-        register int normalized asm("r0");
+        register int normalized PIN("r0");
 
         current = &gCurrentSprite;
         value = current->work0;
@@ -1576,7 +1576,7 @@ void AerodentCompanionDefeat(void)
             if (flash != 0) {
                 current->palette = 4;
                 /* Preserve the explicit byte normalization used by the original source. */
-                asm("" : "+r"(value));
+                ASM_BARRIER(: "+r"(value));
                 normalized = (u8)value;
                 if (normalized == 24)
                     VoiceSetPlay(1);
@@ -1588,7 +1588,7 @@ void AerodentCompanionDefeat(void)
 }
 void AerodentCompanionStartRecovery(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB0E8;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB0E8);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work0 = 40;
@@ -1665,7 +1665,7 @@ void AerodentCompanionApplyShopItemDamage(void)
     }
 
     gCurrentSprite.work2 = item;
-    gCurrentSprite.pOamData = sAerodentOam_83DB110;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB110);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work1 = 0;
@@ -1697,14 +1697,14 @@ void AerodentCompanionUpdateShopItemDamage(void)
     if (newValue == 32) {
         u8 *work2;
         int health;
-        register int healthCopy asm("r1");
+        register int healthCopy PIN("r1");
 
         work2 = &sprite->work2;
         health = sprite->health;
         healthCopy = health;
         if (healthCopy == *work2) {
             AerodentCompanionStartIdle();
-            sprite->pOamData = sAerodentOam_83DB0E8;
+            GP_SET(sprite->pOamData, sAerodentOam_83DB0E8);
             sprite->currentAnimationFrame = 0;
             sprite->animationTimer = 0;
         } else {
@@ -1748,7 +1748,7 @@ void AerodentThrowableInit(void)
     gCurrentSprite.hitboxExtentDown = 24;
     gCurrentSprite.hitboxExtentLeft = 32;
     gCurrentSprite.hitboxExtentRight = 28;
-    gCurrentSprite.pOamData = sAerodentOam_83DB48C;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB48C);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 18;
@@ -1777,12 +1777,12 @@ void AerodentThrowablePatrol(void)
     }
 
     {
-        register struct PrimarySpriteData *current asm("r2");
-        register u8 *indexPtr asm("r12");
+        register struct PrimarySpriteData *current PIN("r2");
+        register u8 *indexPtr PIN("r12");
         int index;
         const s16 *table;
         const s16 *entry;
-        register int velocity asm("r4");
+        register int velocity PIN("r4");
         int zero;
         int signedVelocity;
 
@@ -1798,7 +1798,7 @@ void AerodentThrowablePatrol(void)
         signedVelocity = *(s16 *)((u8 *)entry + zero);
         if (signedVelocity == 0x7FFF) {
             int previous;
-            register int position asm("r0");
+            register int position PIN("r0");
 
             previous = index - 1;
             previous <<= 1;
@@ -1808,7 +1808,7 @@ void AerodentThrowablePatrol(void)
             position += previous;
             current->yPosition = position;
         } else {
-            register int next asm("r0");
+            register int next PIN("r0");
             int position;
 
             next = index + 1;
@@ -1827,7 +1827,7 @@ void AerodentThrowablePatrol(void)
             timer = &alias->work0;
             value = *timer;
             if (value == 40) {
-                alias->pOamData = sAerodentOam_83DB3FC;
+                GP_SET(alias->pOamData, sAerodentOam_83DB3FC);
                 alias->currentAnimationFrame = 0;
                 alias->animationTimer = 0;
             }
@@ -1840,10 +1840,10 @@ void AerodentThrowablePatrol(void)
                 normalized = (u32)value >> 24;
                 if (normalized == 0) {
                     int clear;
-                    register u8 *work3 asm("r0");
+                    register u8 *work3 PIN("r0");
 
                     current->pose = 20;
-                    current->pOamData = sAerodentOam_83DB43C;
+                    GP_SET(current->pOamData, sAerodentOam_83DB43C);
                     current->currentAnimationFrame = normalized;
                     clear = 0;
                     current->animationTimer = normalized;
@@ -1883,14 +1883,14 @@ void AerodentThrowableBounce(void)
         m4aSongNumStart(SE_ENTER_WATER);
     }
     if (gSpriteCollisionResult != 0) {
-        register int frameZero asm("r1");
+        register int frameZero PIN("r1");
         int timerZero;
         u8 *work;
 
         frameZero = 0;
         timerZero = 0;
         sprite->yPosition = nextY;
-        sprite->pOamData = sAerodentOam_83DB4AC;
+        GP_SET(sprite->pOamData, sAerodentOam_83DB4AC);
         sprite->currentAnimationFrame = frameZero;
         sprite->animationTimer = timerZero;
         work = &sprite->work0;
@@ -1905,7 +1905,7 @@ void AerodentThrowableBounce(void)
         int index;
         const s16 *table;
         const s16 *entry;
-        register int velocity asm("r3");
+        register int velocity PIN("r3");
         int signedVelocity;
         int position;
 
@@ -1930,7 +1930,7 @@ void AerodentThrowableBounce(void)
             signedVelocity = *(s16 *)((u8 *)entry + zero);
         }
         if (signedVelocity == 0x7FFF) {
-            register int previous asm("r1");
+            register int previous PIN("r1");
 
             previous = index - 1;
             previous <<= 1;
@@ -1951,7 +1951,7 @@ void AerodentThrowableBounce(void)
 }
 void AerodentThrowableStartCharge(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB4BC;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB4BC);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 16;
@@ -1984,12 +1984,12 @@ void AerodentThrowableCharge(void)
     }
 
     {
-        register struct PrimarySpriteData *current asm("r2");
-        register u8 *indexPtr asm("r12");
+        register struct PrimarySpriteData *current PIN("r2");
+        register u8 *indexPtr PIN("r12");
         int index;
         const s16 *table;
         const s16 *entry;
-        register int velocity asm("r4");
+        register int velocity PIN("r4");
         int zero;
         int signedVelocity;
 
@@ -2006,7 +2006,7 @@ void AerodentThrowableCharge(void)
         signedVelocity = *(s16 *)((u8 *)entry + zero);
         if (signedVelocity == 0x7FFF) {
             int previous;
-            register int position asm("r0");
+            register int position PIN("r0");
 
             previous = index - 1;
             previous <<= 1;
@@ -2016,7 +2016,7 @@ void AerodentThrowableCharge(void)
             position += previous;
             current->yPosition = position;
         } else {
-            register int next asm("r0");
+            register int next PIN("r0");
             int position;
 
             next = index + 1;
@@ -2045,10 +2045,10 @@ void AerodentThrowableCharge(void)
                 normalized = (u32)value >> 24;
                 if (normalized == 0) {
                     int clear;
-                    register u8 *work3 asm("r0");
+                    register u8 *work3 PIN("r0");
 
                     current->pose = 22;
-                    current->pOamData = sAerodentOam_83DB3A4;
+                    GP_SET(current->pOamData, sAerodentOam_83DB3A4);
                     current->currentAnimationFrame = normalized;
                     clear = 0;
                     current->animationTimer = normalized;
@@ -2088,14 +2088,14 @@ void AerodentThrowableBounceAfterCharge(void)
         m4aSongNumStart(SE_ENTER_WATER);
     }
     if (gSpriteCollisionResult != 0) {
-        register int frameZero asm("r1");
+        register int frameZero PIN("r1");
         int timerZero;
         u8 *work;
 
         frameZero = 0;
         timerZero = 0;
         sprite->yPosition = nextY;
-        sprite->pOamData = sAerodentOam_83DB4AC;
+        GP_SET(sprite->pOamData, sAerodentOam_83DB4AC);
         sprite->currentAnimationFrame = frameZero;
         sprite->animationTimer = timerZero;
         work = &sprite->work0;
@@ -2107,7 +2107,7 @@ void AerodentThrowableBounceAfterCharge(void)
         int index;
         const s16 *table;
         const s16 *entry;
-        register int velocity asm("r3");
+        register int velocity PIN("r3");
         int signedVelocity;
         int position;
 
@@ -2132,7 +2132,7 @@ void AerodentThrowableBounceAfterCharge(void)
             signedVelocity = *(s16 *)((u8 *)entry + zero);
         }
         if (signedVelocity == 0x7FFF) {
-            register int previous asm("r1");
+            register int previous PIN("r1");
 
             previous = index - 1;
             previous <<= 1;
@@ -2153,7 +2153,7 @@ void AerodentThrowableBounceAfterCharge(void)
 }
 void AerodentThrowableStartStun(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB4D4;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB4D4);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.hitboxExtentUp = 96;
@@ -2169,7 +2169,7 @@ void AerodentThrowableStun(void)
 }
 void AerodentThrowableStartGrabbed(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB3A4;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB3A4);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 28;
@@ -2197,7 +2197,7 @@ void AerodentThrowableUpdateGrabbed(void)
         int frameZero;
 
         sprite->warioCollision = 59;
-        sprite->pOamData = sAerodentOam_83DB3B4;
+        GP_SET(sprite->pOamData, sAerodentOam_83DB3B4);
         frameZero = 0;
         sprite->animationTimer = zero;
         sprite->currentAnimationFrame = frameZero;
@@ -2228,7 +2228,7 @@ void AerodentThrowableStartLanding(void)
     struct PrimarySpriteData *sprite;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sAerodentOam_83DB4AC;
+    GP_SET(sprite->pOamData, sAerodentOam_83DB4AC);
     sprite->currentAnimationFrame = 0;
     sprite->animationTimer = 0;
     sprite->pose = 24;
@@ -2244,7 +2244,7 @@ void AerodentThrowableLand(void)
 void AerodentThrowableStartBreak(void)
 {
     gCurrentSprite.status |= SPRITE_STATUS_BACKGROUND;
-    gCurrentSprite.pOamData = sAerodentOam_83DB4E4;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB4E4);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 111;
@@ -2288,7 +2288,7 @@ void AerodentThrowableBreak(void)
 }
 void AerodentThrowableStartBounce(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB3B4;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB3B4);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.pose = 30;
@@ -2318,7 +2318,7 @@ void AerodentThrowablePrepareFallWithEffect(void)
     int zero;
 
     sprite = &gCurrentSprite;
-    sprite->pOamData = sAerodentOam_83DB3EC;
+    GP_SET(sprite->pOamData, sAerodentOam_83DB3EC);
     sprite->currentAnimationFrame = 0;
     zero = 0;
     sprite->animationTimer = 0;
@@ -2344,7 +2344,7 @@ void AerodentThrowableFallLeftWithEffect(void)
 
 void AerodentThrowablePrepareFall(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB3EC;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB3EC);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.health = 0;
@@ -2368,7 +2368,7 @@ void AerodentThrowableFallLeft(void)
 
 void AerodentThrowablePrepareKnockback(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB3B4;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB3B4);
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.work1 = 0;
@@ -2393,7 +2393,7 @@ void AerodentThrowableDie(void)
 
 void AerodentThrowablePrepareThrow(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB3B4;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB3B4);
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.currentAnimationFrame = 0;
     gCurrentSprite.work2 = 8;
@@ -2432,7 +2432,7 @@ void AerodentThrowableStartCarryLeft(void)
 }
 void AerodentThrowableSetThrownAnimation(void)
 {
-    gCurrentSprite.pOamData = sAerodentOam_83DB49C;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB49C);
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.currentAnimationFrame = 0;
 }
@@ -2445,7 +2445,7 @@ void AerodentEmitterInit(void)
     status = gCurrentSprite.status & 0xFFFB;
     frame = 0;
     /* agbcc otherwise delays this live zero until after the status OR. */
-    asm("" : "+r"(frame));
+    ASM_BARRIER(: "+r"(frame));
     status |= 0x400;
     gCurrentSprite.status = status;
     gCurrentSprite.drawDistanceDown = 16;
@@ -2456,7 +2456,7 @@ void AerodentEmitterInit(void)
     gCurrentSprite.hitboxExtentLeft = 32;
     gCurrentSprite.hitboxExtentRight = 28;
     gCurrentSprite.work0 = 16;
-    gCurrentSprite.pOamData = sAerodentOam_83DB5C8;
+    GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB5C8);
     gCurrentSprite.animationTimer = 0;
     gCurrentSprite.currentAnimationFrame = frame;
     gCurrentSprite.warioCollision = 14;
@@ -2477,7 +2477,7 @@ void AerodentEmitterAttachToParent(void)
     if (gCurrentSprite.work0 == 0) {
         gCurrentSprite.pose = 16;
         gCurrentSprite.work3 = 0;
-        gCurrentSprite.pOamData = sAerodentOam_83DB5E8;
+        GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB5E8);
         gCurrentSprite.animationTimer = 0;
         gCurrentSprite.currentAnimationFrame = 0;
     }
@@ -2516,7 +2516,7 @@ void AerodentEmitterPatrol(void)
         int index;
         const s16 *table;
         const s16 *entry;
-        register int velocity asm("r3");
+        register int velocity PIN("r3");
         int signedVelocity;
         int position;
 
@@ -2541,7 +2541,7 @@ void AerodentEmitterPatrol(void)
             signedVelocity = *(s16 *)((u8 *)entry + zero);
         }
         if (signedVelocity == 0x7FFF) {
-            register int previous asm("r1");
+            register int previous PIN("r1");
 
             previous = index - 1;
             previous <<= 1;
@@ -2569,13 +2569,13 @@ void AerodentEmitterStartBurst(void)
     gCurrentSprite.hitboxExtentDown = 0;
 
     if (gCurrentSprite.roomSlot == 2) {
-        gCurrentSprite.pOamData = sAerodentOam_83DB588;
+        GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB588);
         gCurrentSprite.pose = 48;
     } else if (gCurrentSprite.roomSlot == 1) {
-        gCurrentSprite.pOamData = sAerodentOam_83DB5A8;
+        GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB5A8);
         gCurrentSprite.pose = 48;
     } else {
-        gCurrentSprite.pOamData = sAerodentOam_83DB5A8;
+        GP_SET(gCurrentSprite.pOamData, sAerodentOam_83DB5A8);
         gCurrentSprite.pose = 24;
     }
 }
@@ -2631,7 +2631,7 @@ void AerodentEmitterFadeOut(void)
     struct PrimarySpriteData *sprite;
     u8 *timer;
     u8 value;
-    register u32 next asm("r0");
+    register u32 next PIN("r0");
 
     sprite = &gCurrentSprite;
     timer = &sprite->work0;
@@ -2666,13 +2666,13 @@ void SpriteAerodentWeakPoint(void)
         case 0: {
             struct PrimarySpriteData *current;
             int priority;
-            register int value asm("r0");
+            register int value PIN("r0");
             int status;
-            register int highStatus asm("r2");
+            register int highStatus PIN("r2");
             int timerZero;
-            register int frameZero asm("r2");
+            register int frameZero PIN("r2");
             u8 *distance;
-            register int distanceValue asm("r1");
+            register int distanceValue PIN("r1");
             int clearMask;
 
             current = &gCurrentSprite;
@@ -2685,14 +2685,14 @@ void SpriteAerodentWeakPoint(void)
             highStatus = 128;
             highStatus <<= 8;
             /* Keep the high status bit in r2 before copying it to the r0 accumulator. */
-            asm("" : "+r"(highStatus));
+            ASM_BARRIER(: "+r"(highStatus));
             value = highStatus;
             frameZero = 0;
             value |= status;
             clearMask = 0xFFFB;
             value &= clearMask;
             current->status = value;
-            current->pOamData = sAerodentOam_83DBA60;
+            GP_SET(current->pOamData, sAerodentOam_83DBA60);
             current->currentAnimationFrame = frameZero;
             current->animationTimer = timerZero;
             current->pose = 16;
@@ -2712,7 +2712,7 @@ void SpriteAerodentWeakPoint(void)
         case 37: {
             struct PrimarySpriteData *sprites;
             int parentSlot;
-            register int offset asm("r0");
+            register int offset PIN("r0");
             struct PrimarySpriteData *parent;
             int parentPose;
 
@@ -2748,9 +2748,9 @@ void SpriteAerodentWeakPoint(void)
     if (AerodentWeakPointCheckThrowableCollision() != 0) {
         struct PrimarySpriteData *sprites;
         u8 *parentSlot;
-        register int stride asm("r5");
+        register int stride PIN("r5");
         int slot;
-        register int value asm("r1");
+        register int value PIN("r1");
 
         sprites = gSpriteData;
         parentSlot = (u8 *)&gCurrentSprite;
@@ -2785,24 +2785,24 @@ void SpriteAerodentWeakPoint(void)
 
     {
         struct PrimarySpriteData *current;
-        register struct PrimarySpriteData *sprites asm("r8");
-        register struct PrimarySpriteData *spritesLoad asm("r3");
+        register struct PrimarySpriteData *sprites PIN("r8");
+        register struct PrimarySpriteData *spritesLoad PIN("r3");
         u8 *parentSlot;
         int stride;
         u8 *work1;
         int offset;
         u32 value;
-        register u32 x asm("r1");
+        register u32 x PIN("r1");
         int yOffset;
-        register int collisionMask asm("r9");
+        register int collisionMask PIN("r9");
         u8 *collisionFlags;
         int collisionValue;
-        register int maskValue asm("r0");
+        register int maskValue PIN("r0");
 
         current = &gCurrentSprite;
         spritesLoad = gSpriteData;
         /* Preserve the target's r3 load before copying the array base to r8. */
-        asm("" : "+r"(spritesLoad));
+        ASM_BARRIER(: "+r"(spritesLoad));
         sprites = spritesLoad;
         parentSlot = (u8 *)current;
         parentSlot += 42;
@@ -2853,11 +2853,11 @@ void SpriteAerodentWeakPoint(void)
         if (maskValue != 0) {
             struct PrimarySpriteData *parent;
             int status;
-            register int statusMask asm("r0");
+            register int statusMask PIN("r0");
 
             offset = *parentSlot;
             /* Keep the parent slot in r0 before copying it to the r1 address accumulator. */
-            asm("" : "+r"(offset));
+            ASM_BARRIER(: "+r"(offset));
             parent = (struct PrimarySpriteData *)offset;
             parent = (struct PrimarySpriteData *)((u32)parent * stride);
             parent = (struct PrimarySpriteData *)((u32)parent + (u32)sprites);
@@ -2890,12 +2890,12 @@ void SpriteAerodentWeakPoint(void)
             if (maskValue != 0) {
                 struct PrimarySpriteData *parent;
                 int status;
-                register int high asm("r3");
-                register int statusBit asm("r2");
+                register int high PIN("r3");
+                register int statusBit PIN("r2");
 
                 offset = *parentSlot;
                 /* Keep the parent slot in r0 before copying it to the r1 address accumulator. */
-                asm("" : "+r"(offset));
+                ASM_BARRIER(: "+r"(offset));
                 parent = (struct PrimarySpriteData *)offset;
                 parent = (struct PrimarySpriteData *)((u32)parent * stride);
                 parent = (struct PrimarySpriteData *)((u32)parent + (u32)sprites);
@@ -2903,10 +2903,10 @@ void SpriteAerodentWeakPoint(void)
                 high = 128;
                 high <<= 5;
                 /* Preserve the separate r3-to-r2 copy required by the target. */
-                asm("" : "+r"(high));
+                ASM_BARRIER(: "+r"(high));
                 statusBit = high;
                 /* Keep the status-bit copy separate from the subsequent OR. */
-                asm("" : "+r"(statusBit));
+                ASM_BARRIER(: "+r"(statusBit));
                 status |= statusBit;
                 parent->status = status;
             }
@@ -2917,8 +2917,8 @@ void SpriteAerodent(void)
 {
     register int angle;
     int value;
-    register u16 status asm("r1");
-    register struct PrimarySpriteData *current asm("r2");
+    register u16 status PIN("r1");
+    register struct PrimarySpriteData *current PIN("r2");
 
     current = &gCurrentSprite;
     status = current->status;
@@ -2979,7 +2979,7 @@ void SpriteAerodent(void)
         const s16 *scaleTable;
         const s16 *scaleEntry;
         struct PrimarySpriteData *sprite;
-        register int trigOrSine asm("r4");
+        register int trigOrSine PIN("r4");
         int scale;
         int cosine;
         int cosineLoad;

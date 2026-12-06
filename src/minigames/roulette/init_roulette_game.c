@@ -7,18 +7,18 @@ void InitRouletteGame(void)
   int i;
   u8 *firstTileBlock;
   u8 *secondTileBlock;
-  register u8 *thirdTileBlock asm("r9");
-  register u8 *postLoopTiles asm("r12");
+  register u8 *thirdTileBlock PIN("r9");
+  register u8 *postLoopTiles PIN("r12");
   u8 *nextPalette;
   u8 *mainTiles;
   u8 *objectTiles;
-  register u8 *loadTemp asm("r6");
+  register u8 *loadTemp PIN("r6");
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     dmaRegs[0] = (u32) sRouletteBgPalette;
-    dmaRegs[1] = (u32) ((void *) 0x05000000);
+    dmaRegs[1] = (u32) ((void *) GBA_HW(0x05000000));
     dmaRegs[2] = (u32) 0x80000100;
     dmaRegs[2];
   }
@@ -28,7 +28,7 @@ void InitRouletteGame(void)
     u32 waitValue;
     u32 busyMask;
 
-    dmaRegs = (volatile u32 *)0x040000D4;
+    dmaRegs = (volatile u32 *)GBA_HW(0x040000D4);
     waitValue = dmaRegs[2];
     busyMask = 0x80000000;
     nextPalette = sRouletteObjPalette;
@@ -36,13 +36,13 @@ void InitRouletteGame(void)
     objectTiles = sRouletteObjTiles;
     /* agbcc cannot retain these addresses in high registers from pure assignments. Each boundary emits one target move; the literal load remains compiler-generated. */
     loadTemp = sRouletteTopResultTiles;
-    asm volatile("" : "=r"(firstTileBlock) : "0"(loadTemp));
+    ASM_BARRIER_VOLATILE(: "=r"(firstTileBlock) : "0"(loadTemp));
     loadTemp = sRouletteMiddleResultTiles;
-    asm volatile("" : "=r"(secondTileBlock) : "0"(loadTemp));
+    ASM_BARRIER_VOLATILE(: "=r"(secondTileBlock) : "0"(loadTemp));
     loadTemp = sRouletteBottomResultTiles;
-    asm volatile("" : "=r"(thirdTileBlock) : "0"(loadTemp));
+    ASM_BARRIER_VOLATILE(: "=r"(thirdTileBlock) : "0"(loadTemp));
     loadTemp = sRouletteExtraBgTiles;
-    asm volatile("" : "=r"(postLoopTiles) : "0"(loadTemp));
+    ASM_BARRIER_VOLATILE(: "=r"(postLoopTiles) : "0"(loadTemp));
     if ((s32)waitValue < 0)
     {
       do { waitValue = dmaRegs[2] & busyMask; } while (waitValue != 0);
@@ -52,9 +52,9 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     dmaRegs[0] = (u32) nextPalette;
-    dmaRegs[1] = (u32) ((void *) 0x05000200);
+    dmaRegs[1] = (u32) ((void *) GBA_HW(0x05000200));
     dmaRegs[2] = (u32) 0x80000100;
     dmaRegs[2];
   }
@@ -62,7 +62,7 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     while (dmaRegs[2] & 0x80000000)
     {
       ;
@@ -73,9 +73,9 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     dmaRegs[0] = (u32) mainTiles;
-    dmaRegs[1] = (u32) ((void *) 0x06000000);
+    dmaRegs[1] = (u32) ((void *) GBA_HW(0x06000000));
     dmaRegs[2] = (u32) 0x80003400;
     dmaRegs[2];
   }
@@ -83,7 +83,7 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     while (dmaRegs[2] & 0x80000000)
     {
       ;
@@ -94,9 +94,9 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     dmaRegs[0] = (u32) objectTiles;
-    dmaRegs[1] = (u32) ((void *) 0x06010000);
+    dmaRegs[1] = (u32) ((void *) GBA_HW(0x06010000));
     dmaRegs[2] = (u32) 0x80001800;
     dmaRegs[2];
   }
@@ -104,7 +104,7 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     while (dmaRegs[2] & 0x80000000)
     {
       ;
@@ -115,9 +115,9 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     dmaRegs[0] = (u32) firstTileBlock;
-    dmaRegs[1] = (u32) ((void *) 0x06013000);
+    dmaRegs[1] = (u32) ((void *) GBA_HW(0x06013000));
     dmaRegs[2] = (u32) 0x80002000;
     dmaRegs[2];
   }
@@ -125,7 +125,7 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     while (dmaRegs[2] & 0x80000000)
     {
       ;
@@ -134,9 +134,9 @@ void InitRouletteGame(void)
   }
   ;
   {
-    register int dmaIndex asm("r5");
+    register int dmaIndex PIN("r5");
     int nextIndex;
-    register volatile u32 *dmaRegs asm("r2");
+    register volatile u32 *dmaRegs PIN("r2");
     u32 dmaControl;
     u32 dmaBusyMask;
     u32 tileOffset;
@@ -144,7 +144,7 @@ void InitRouletteGame(void)
     u32 address;
 
     dmaIndex = 0;
-    dmaRegs = (volatile u32 *)0x040000D4;
+    dmaRegs = (volatile u32 *)GBA_HW(0x040000D4);
     dmaControl = 0x80000080;
     dmaBusyMask = 0x80000000;
     do
@@ -153,7 +153,7 @@ void InitRouletteGame(void)
       address = (u32)firstTileBlock;
       value = tileOffset + address;
       dmaRegs[0] = value;
-      address = 0x06017000;
+      address = GBA_HW(0x06017000);
       value = tileOffset + address;
       dmaRegs[1] = value;
       dmaRegs[2] = dmaControl;
@@ -168,7 +168,7 @@ void InitRouletteGame(void)
       address = (u32)secondTileBlock;
       value = tileOffset + address;
       dmaRegs[0] = value;
-      address = 0x06017100;
+      address = GBA_HW(0x06017100);
       value = tileOffset + address;
       dmaRegs[1] = value;
       dmaRegs[2] = dmaControl;
@@ -184,7 +184,7 @@ void InitRouletteGame(void)
       address = (u32)thirdTileBlock;
       value = tileOffset + address;
       dmaRegs[0] = value;
-      address = 0x06017200;
+      address = GBA_HW(0x06017200);
       value = tileOffset + address;
       dmaRegs[1] = value;
       dmaRegs[2] = dmaControl;
@@ -196,23 +196,23 @@ void InitRouletteGame(void)
         do { value = ((volatile u32 *)dmaIndex)[2] & 0x80000000; } while (value != 0);
       }
       /* Keep the tile offset live in r1 so the wait mask uses target r3. */
-      asm volatile("" : "+r"(tileOffset));
+      ASM_BARRIER_VOLATILE(: "+r"(tileOffset));
 
       dmaIndex = nextIndex;
     } while (dmaIndex <= 3);
   }
 
   {
-    register u8 *postSource asm("r6");
+    register u8 *postSource PIN("r6");
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
 
     /* agbcc otherwise copies the persistent ip source through r0; the target
      * uses r6 for this single DMA source store. */
     postSource = postLoopTiles;
     dmaRegs[0] = (u32) postSource;
-    dmaRegs[1] = (u32) ((void *) 0x0600C000);
+    dmaRegs[1] = (u32) ((void *) GBA_HW(0x0600C000));
     dmaRegs[2] = (u32) 0x80000400;
     dmaRegs[2];
   }
@@ -220,7 +220,7 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     while (dmaRegs[2] & 0x80000000)
     {
       ;
@@ -229,16 +229,16 @@ void InitRouletteGame(void)
   }
   ;
   {
-    register u8 *lateTiles asm("r0");
+    register u8 *lateTiles PIN("r0");
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
 
     /* r0 is consumed immediately by this transfer, so agbcc cannot hoist the
      * address into the otherwise-free callee-saved r7 across the DMA loop. */
     lateTiles = sRouletteExtraObjTiles;
     dmaRegs[0] = (u32) lateTiles;
-    dmaRegs[1] = (u32) ((void *) 0x0600D000);
+    dmaRegs[1] = (u32) ((void *) GBA_HW(0x0600D000));
     dmaRegs[2] = (u32) 0x80000400;
     dmaRegs[2];
   }
@@ -246,7 +246,7 @@ void InitRouletteGame(void)
   {
     volatile u32 *dmaRegs;
 
-    dmaRegs = (volatile u32 *) 0x040000D4;
+    dmaRegs = (volatile u32 *) GBA_HW(0x040000D4);
     while (dmaRegs[2] & 0x80000000)
     {
       ;
@@ -255,13 +255,13 @@ void InitRouletteGame(void)
   }
   ;
   {
-    register int zero asm("r4");
-    register u16 *roundOffset asm("r6");
-    register u8 *rouletteState asm("r0");
+    register int zero PIN("r4");
+    register u16 *roundOffset PIN("r6");
+    register u8 *rouletteState PIN("r0");
     volatile u16 *scroll;
-    *((volatile u16 *) 0x04000008) = 0x1800;
-    *((volatile u16 *) 0x0400000A) = 0x1A01;
-    scroll = (volatile u16 *) 0x04000012;
+    *((volatile u16 *) GBA_HW(0x04000008)) = 0x1800;
+    *((volatile u16 *) GBA_HW(0x0400000A)) = 0x1A01;
+    scroll = (volatile u16 *) GBA_HW(0x04000012);
     zero = 0;
     *scroll = zero;
     scroll--;
@@ -278,9 +278,9 @@ void InitRouletteGame(void)
     *rouletteState = zero;
     DrawRouletteScoreText();
     gRouletteAngularSpeed = 70;
-    *((volatile u16 *) 0x04000000) = 0x1300;
+    *((volatile u16 *) GBA_HW(0x04000000)) = 0x1300;
     InitMinigameScoreDisplay();
-    *((volatile u16 *) 0x04000054) = zero;
+    *((volatile u16 *) GBA_HW(0x04000054)) = zero;
     gRouletteMoveProgress = zero;
     gRouletteAngularAcceleration = zero;
     gRouletteValueSequenceIndex = zero;
@@ -289,16 +289,16 @@ void InitRouletteGame(void)
     gRouletteValueCount = 3;
     {
       int activeZero;
-      register int tileZero asm("r4");
+      register int tileZero PIN("r4");
       u16 angle;
       struct RouletteItem *item;
       int x;
       int y;
-      register int remaining asm("r5");
+      register int remaining PIN("r5");
 
       activeZero = 0;
       /* agbcc proves the cached r4 is already zero and removes this target write. */
-      asm volatile("" : "=r"(tileZero));
+      ASM_BARRIER_VOLATILE(: "=r"(tileZero));
       tileZero = 0;
       angle = 7168;
 
@@ -358,7 +358,7 @@ void InitRouletteGame(void)
       }
       for (i = 0; i < 3; i++)
       {
-        gRouletteItemDrawOrder[i] = &gRouletteItems[i];
+        GP_SET(gRouletteItemDrawOrder[i], &gRouletteItems[i]);
       }
 
       *rouletteCounter = 48;
@@ -377,25 +377,25 @@ void InitRouletteGame(void)
         *resultOffset = 0;
       }
       {
-        register u16 *clearPtr asm("r6");
+        register u16 *clearPtr PIN("r6");
         clearPtr = (u16 *)postLoopTiles;
         clearPtr[0] = 0;
         clearPtr[1] = 0;
       }
       {
-        register u16 *clearPtr asm("r0");
+        register u16 *clearPtr PIN("r0");
         clearPtr = (u16 *)firstTileBlock;
         clearPtr[0] = 0;
         clearPtr[1] = 0;
       }
       {
-        register u16 *clearPtr asm("r1");
+        register u16 *clearPtr PIN("r1");
         clearPtr = (u16 *)thirdTileBlock;
         clearPtr[0] = 0;
         clearPtr[1] = 0;
       }
       {
-        register u8 *effectFlag asm("r6");
+        register u8 *effectFlag PIN("r6");
         effectFlag = &gMinigameMedalHighlight;
         *effectFlag = 0;
       }
@@ -406,7 +406,7 @@ void InitRouletteGame(void)
       gMinigameState = 0;
       gMinigameSubstate = 0;
       {
-        register u8 *resultState asm("r6");
+        register u8 *resultState PIN("r6");
         resultState = &gMinigameSequenceState;
         *resultState = 0;
       }
@@ -421,15 +421,15 @@ void InitRouletteGame(void)
         *fadeLevel = 0;
       }
       gRouletteBlendEvb = 16;
-      *((volatile u16 *) 0x04000050) = 0x240;
+      *((volatile u16 *) GBA_HW(0x04000050)) = 0x240;
       {
         volatile u16 *alphaRegister;
-        register s8 *fadePtr asm("r6");
+        register s8 *fadePtr PIN("r6");
         s32 fadeValue;
 
-        alphaRegister = (volatile u16 *)0x04000052;
+        alphaRegister = (volatile u16 *)GBA_HW(0x04000052);
         fadePtr = (s8 *)secondTileBlock;
-        asm("" : "+r"(fadePtr));
+        ASM_BARRIER(: "+r"(fadePtr));
         fadeValue = 0;
         fadeValue = *(s8 *)((u8 *)fadePtr + fadeValue);
         *alphaRegister = (fadeValue << 8) | 16;
