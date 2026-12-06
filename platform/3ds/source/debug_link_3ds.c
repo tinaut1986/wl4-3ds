@@ -323,6 +323,13 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
 #endif
         return true;
     }
+#ifdef PPU_GPU3DS_PROFILE
+    if (!strcmp(verb, "RINGS")) {
+        gPpuGpu3DSRingDisable = (uint8_t)strtoul(args, NULL, 0);
+        snprintf(reply, cap, "200 BG rings off for layers 0x%x.", (unsigned)gPpuGpu3DSRingDisable);
+        return true;
+    }
+#endif
     if (!strcmp(verb, "PERF")) {
         gPortPerfSkip = (unsigned)strtoul(args, NULL, 0);
         snprintf(reply, cap, "200 Skipping 0x%x (1 APU, 2 HBlank handler, 4 timed DMA).", gPortPerfSkip);

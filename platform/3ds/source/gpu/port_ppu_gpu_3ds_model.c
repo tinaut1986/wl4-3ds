@@ -595,6 +595,7 @@ static bool read_obj(const PpuGpu3DSFrameView* frame, unsigned index,
     const unsigned mode = (attr0 >> 10u) & 3u;
     if (shape >= 3u || (!affine && (attr0 & (1u << 9u)) != 0) || mode == 3u)
         return false;
+    if (frame->objHidden && frame->objHidden[index]) return false;
 
     *obj = (PpuGpu3DSObj){
         .x = attr1 & 0x1ffu,

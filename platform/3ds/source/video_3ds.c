@@ -30,6 +30,8 @@ static enum Video3dsStyle sStyle = VIDEO3DS_SCALED;
 static struct Video3dsStats sStats;
 // Each OAM entry above the top of a Full View (OAM keeps 8 bits of Y: port/view.h).
 static uint8_t sObjYNegative[128];
+// Each OAM entry the game parked off the GBA screen (see below).
+static uint8_t sObjParked[128];
 static aptHookCookie sAptHook;
 
 static void OnAptEvent(APT_HookType hook, void *param);
@@ -97,6 +99,10 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
 
     PpuLines3dsLast(&lines);
     memset(view, 0, sizeof(*view));
+    // No Minish Cap shadow tilemap here: -1 is "none" (0 would be a shadow starting at tile 0,
+    // and the rings then drew the columns past 240 from it, black in a Full View).
+    for (unsigned int bg = 0; bg < 4; bg++)
+        view->wsShadowBaseTile[bg] = -1;
     view->width = PORT_SCREEN_WIDTH;
     view->height = PORT_SCREEN_HEIGHT;
     if (wide) {
@@ -130,9 +136,15 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         view->windowsToViewEdges = true;
         // Y from the notes the game made (PortViewOamY), not from a wrap threshold.
         view->objYWrap = 256;
-        for (i = 0; i < 128; i++)
+        // ResetFreeOam parks every unused entry at Y 255, X 255, tile 0: off the GBA screen,
+        // but X 255 is inside a 400-pixel view, and Y 255 reads as -1, so ~110 of them would
+        // be drawn on the top rows (one batch each). They are not part of the picture.
+        for (i = 0; i < 128; i++) {
+            sObjParked[i] = oam[i * 4] == 0x00FF && oam[i * 4 + 1] == 0x00FF && oam[i * 4 + 2] == 0;
             sObjYNegative[i] = PortViewOamY(i, oam[i * 4] & 0xFFu, 0) < 0;
+        }
         view->objYNegative = sObjYNegative;
+        view->objHidden = sObjParked;
     }
 }
 

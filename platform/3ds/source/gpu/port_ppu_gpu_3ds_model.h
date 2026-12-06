@@ -287,6 +287,9 @@ typedef struct PpuGpu3DSFrameView {
      * mode1_obj_y_wrap_threshold, and the port's per-entry metadata. */
     int objYWrap;
     const uint8_t* objYNegative;
+    /* Entries the frontend marks as not shown at all: a view wider than the GBA's
+     * reaches OAM positions the game uses to park unused entries. */
+    const uint8_t* objHidden;
     bool objClipEnable;
     const uint8_t* objClipMark;
     int objClipY;
