@@ -128,6 +128,11 @@ Makefile builds without it.
   phases in microseconds over the last second and in its slowest frame.
 - `SITE SLOW <us>`: each drawn frame takes that much longer (busy), a slow scene on demand to try
   the frame skip; 0 to stop.
+- `SITE DROPS`: writes the frame drop log to `debug/drops.txt` (also written when the game exits):
+  the last 256 seconds in which the game ran slow, a frame was not drawn or one came late, each
+  with the game's mode and room, Full View, the frame skip mode and the slowest pass by part
+  (input, game, video, GPU wait, audio, save), in ms (`source/drops_3ds.c`). Kept in memory, so
+  play is not slowed by SD writes.
 - `SITE STATESAVE`: takes a save state now and replies its id; `SITE STATELOAD <id>` loads one;
   `SITE STATELIST` lists them as `id=frame/mode/submode`. The files can be copied to the PC and
   loaded there with `wl4 --state-load` (`port/README.md`).

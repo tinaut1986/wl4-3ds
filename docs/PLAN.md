@@ -139,6 +139,14 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D15 (2026-12-06) The frame drop log.** Owner: "si hay bajadas de FPS, ¿las estás logrando?".
+  Only the last second was visible (SITE STATE). `drops_3ds.c` keeps, in memory (an SD write in
+  play would make its own drop), the last 256 seconds in which the game ran under 59 steps, a frame
+  was not drawn (in 30 FPS mode, beyond every other) or a pass started more than 25 ms after the one
+  before: where the game was (mode, passage/stage/room, Full View, frame skip) and the slowest
+  pass by part (input, game, video, GPU wait, audio, save), plus the second's totals. `SITE
+  DROPS` and the game's exit write it to `debug/drops.txt`. First reading, Old 2DS: single 33 ms
+  passes in menu transitions, 15 ms of them waiting for the GPU.
 - **D14 (2026-12-06) Frame skip, as MZM's.** Owner, seeing frame drops on the Old 2DS: "un frame
   skip similar al de mzm". OPTIONS -> FRAME SKIP (`frame_skip` in settings.cfg): AUTO (default)
   skips the drawing of a step that is more than half a refresh behind a clock of game time, so

@@ -4,6 +4,7 @@
 #include "debug_link_3ds.h"
 
 #include "bottom_3ds.h"
+#include "drops_3ds.h"
 
 #include "ftp_server_3ds.h"
 #include "os_3ds.h"
@@ -372,6 +373,17 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         }
         sStateId = (uint32_t)id;
         RunOnMainThread(LINK_OP_STATE_LOAD, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "DROPS")) {
+        // The frame drop log, written from this thread (drops_3ds.c keeps it under a lock).
+        int n;
+        mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+        n = Drops3dsWrite(WL4_3DS_DATA_DIR "debug/drops.txt");
+        if (n < 0)
+            snprintf(reply, cap, "550 Could not write debug/drops.txt.");
+        else
+            snprintf(reply, cap, "200 %d seconds in /3ds/Wario Land 4 3DS/debug/drops.txt", n);
         return true;
     }
     if (!strcmp(verb, "SLOW")) {

@@ -18,6 +18,7 @@
 #include "gba/gba_hw.h"
 #include "os_3ds.h"
 #include "port/audio.h"
+#include "drops_3ds.h"
 #include "port/frame.h"
 #include "port/gba_functions.h"
 #include "port/gba_io.h"
@@ -505,11 +506,12 @@ int main(void)
     started = last = osGetTime();
     gameTicks = videoTicks = audioTicks = 0;
     while (running && aptMainLoop()) {
-        u64 now, t0, t1, t2, t3;
+        u64 now, tIn, t0, t1, t2, t3, tSave;
         static u64 lastT0, worstWork, worstGame;
         static unsigned lateFrames;
         u32 held, down;
 
+        tIn = svcGetSystemTick();
         gMain3dsPhase = MAIN3DS_INPUT;
         hidScanInput();
         held = hidKeysHeld();
@@ -576,6 +578,7 @@ int main(void)
 #endif
         gMain3dsPhase = MAIN3DS_AUDIO;
         Audio3dsFrame();
+        tSave = svcGetSystemTick();
         gMain3dsPhase = MAIN3DS_SAVE;
         PortSaveFrame();
         gMain3dsPhase = MAIN3DS_STATS;
@@ -593,6 +596,18 @@ int main(void)
             }
             if (lastT0 != 0 && t0 - lastT0 > CPU_TICKS_PER_MSEC * 25)
                 lateFrames++;
+            {
+                struct Drops3dsFrame frame;
+                u64 wait = Video3dsFrameWaitTicks();
+                frame.input = t0 - tIn;
+                frame.game = t1 - t0;
+                frame.video = t2 - t1 - wait;
+                frame.wait = wait;
+                frame.audio = tSave - t2;
+                frame.save = t3 - tSave;
+                frame.gap = lastT0 != 0 ? t0 - lastT0 : 0;
+                Drops3dsFrame(&frame);
+            }
             lastT0 = t0;
         }
 
@@ -631,6 +646,7 @@ int main(void)
                 Bottom3dsSetRates(frames, shownFrames, frames ? traps / frames : 0);
             else
                 ConsoleStatus(frames, traps, (unsigned long long)((now - started) / 1000));
+            Drops3dsSecond(frames, shownFrames);
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
             shownFrames = 0;
@@ -656,6 +672,9 @@ int main(void)
     }
     if (PortSaveClose())
         Os3dsLog("The last save could not be written");
+    mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+    if (Drops3dsWrite(WL4_3DS_DATA_DIR "debug/drops.txt") < 0)
+        Os3dsLogQuiet("drops: cannot write debug/drops.txt");
 #ifdef WL4_3DS_FTP
     FtpServer_Stop();
     if (relaunch) {
