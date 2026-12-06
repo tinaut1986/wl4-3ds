@@ -18,6 +18,7 @@
 #define REG_IME 0x208
 
 #define INTR_MASK 0x3FFF
+#define INTR_HBLANK 0x0002
 #define INTR_KEYPAD 0x1000
 #define INTR_GAMEPAK 0x2000
 
@@ -201,6 +202,16 @@ int PortFrameRun(void)
         // display moves on before the next resume, as time would pass on the GBA.
         events = PortIoAdvance();
         sWake = Requested() != 0;
+#ifdef WL4_3DS
+        // An HBlank alone while the game waits in its main loop's halt: resuming the coroutine
+        // would only run the handler and halt again (the loop waits for the VBlank handler's
+        // bit), two context switches a line through a raster effect. The handler runs here
+        // instead; the game is woken only if it did set that bit.
+        if (sWake && sInMainHalt && Requested() == INTR_HBLANK && (PortIoRead16(REG_IME) & 1)) {
+            HandleInterrupts();
+            sWake = (gInterruptCheck & 1) != 0 || Requested() != 0;
+        }
+#endif
         if (events & PORT_IO_VBLANK_STARTED) {
             PortAudioFlush();
             sFrames++;

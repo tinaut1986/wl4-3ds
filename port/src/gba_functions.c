@@ -11,9 +11,19 @@
 
 PortFunc PortLookupGbaFunction(unsigned int gbaAddress)
 {
-    unsigned int lo = 0, hi = gGbaFunctionCount;
+    // The answers of the last lookups, by address: the game resolves the same few pointers over
+    // and over (an HBlank callback twice a line, the sprites' AI tables), and the binary search
+    // goes through cold memory on an Old 3DS. The table never changes, so neither do the answers.
+    static struct {
+        unsigned int address;
+        PortFunc func;
+    } sRecent[256];
+    unsigned int slot, lo = 0, hi = gGbaFunctionCount;
 
     gbaAddress &= ~1u;
+    slot = (gbaAddress >> 1) & 255u;
+    if (sRecent[slot].address == gbaAddress && sRecent[slot].func != NULL)
+        return sRecent[slot].func;
     while (lo < hi) {
         unsigned int mid = lo + (hi - lo) / 2;
         if (gGbaFunctions[mid].gbaAddress < gbaAddress)
@@ -21,8 +31,11 @@ PortFunc PortLookupGbaFunction(unsigned int gbaAddress)
         else
             hi = mid;
     }
-    if (lo < gGbaFunctionCount && gGbaFunctions[lo].gbaAddress == gbaAddress)
+    if (lo < gGbaFunctionCount && gGbaFunctions[lo].gbaAddress == gbaAddress) {
+        sRecent[slot].address = gbaAddress;
+        sRecent[slot].func = gGbaFunctions[lo].func;
         return gGbaFunctions[lo].func;
+    }
     return NULL;
 }
 
