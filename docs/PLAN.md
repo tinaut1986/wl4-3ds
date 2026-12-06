@@ -32,8 +32,15 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
     watchdog: last I/O in `PollInput` from `CheckSoftReset`). The New 3DS, the same evening,
     stopped answering with Luma's exception screen; its dump (`crash_dump_00000008`) is a
     prefetch abort in kernel mode (pc 0x10000, last fault 0x088480D4). Neither reproduced.
-    Later that evening the New 3DS twice did not come back after an install's restart; it
-    needs relaunching by hand (it is on .18).
+    Later that evening the New 3DS twice did not come back after an install's restart. Its
+    log-prev shows what that was: not the restart but the start that followed, hung at frame 5
+    (mode 0/3) with the last I/O in `PollInput` from `CheckSoftReset`, as the 2DS's in the
+    morning. Then the Old 2DS hung at step 0 on every start of a PROFILE build with Full View
+    saved on (twice; no watchdog line, no crash.txt, the game's FTP silent); with Full View
+    off the same build started. The New 3DS (no speedup) started that build, and the next one,
+    with Full View saved on, so the cause is not found. The watchdog only reported after the
+    first frame and said nothing of the main thread: it now reports from the start and names
+    the main thread's phase (8b6a058), for the next one.
   - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
     the output sample (no clipping found on the PC); waiting for their ear.
   - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
@@ -161,6 +168,10 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   inside the 400-pixel view, one batch each (134 batches a frame instead of ~24, draw ~6.8 ms):
   the frontend marks them hidden (`objHidden`). Old 2DS, Full View level 30 -> 59-60 fps; what is
   left of video there is the ring build (~3 ms a frame for the cells, ~1.3 the digest).
+  Fourth step: the rings looked at ~6000 cells a frame to decode ~6; each ring row now
+  remembers what it was built from and an unchanged row is skipped (ringcells 162 -> 39 ms/s,
+  video 574 -> 437 ms/s, New 3DS without speedup, Full View level). The chunk digest
+  (~78 ms/s) is what is left there.
 - **D12 (2026-12-06) Save states independent of the build.** Owner: "que no dependan de la
   versión que hay instalada". Everything the game keeps is in GBA memory at fixed addresses (the
   3DS block is at constant addresses too), ROM data is read at its ROM address and function
