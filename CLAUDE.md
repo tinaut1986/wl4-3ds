@@ -94,14 +94,14 @@ On a machine with devkitPro: `make -C platform/3ds` (see `platform/3ds/README.md
     it is published, not even as a beta. Never delete it.
   - `release/vX.Y.Z`: what may be published (a tag on it is a beta). `staging` goes into it only
     when the owner says so, after their console tests.
-  - `master`: stable, only `--no-ff` merges of a finished release branch. It is called `master`
-    (not `main`) because it is the fork's default branch; `origin/main` is an old upstream
-    branch, left alone.
-  - After a stable release, merge `master` back into `staging` (`--no-ff`) so the tag is in its
-    history. Never commit directly on `master` or `release/*`.
+  - `main`: stable and the default branch, only `--no-ff` merges of a finished release branch.
+    It was the fork's `master`, renamed on 2026-12-06 (owner); the old `main` copied from
+    upstream at fork time was identical to `upstream/main` and was deleted.
+  - After a stable release, merge `main` back into `staging` (`--no-ff`) so the tag is in its
+    history. Never commit directly on `main` or `release/*`.
 - Versions: our own `vX.Y.Z` from `v0.1.0`. Minor = milestone, patch = fix round. Ask before a
   minor bump.
 - Taking upstream changes: `git fetch upstream` / `git fetch pc`, merge into a topic branch cut
   from the release branch. Never rebase our history onto theirs.
 - Inherited workflow `.github/workflows/report.yml` belongs to the decompilation (it needs
-  TsilaAllaoui's private ROM secret) and only runs on `master`; leave it alone.
+  TsilaAllaoui's private ROM secret) and only runs on `master`, a branch that no longer exists, so it stays off; leave it alone.

@@ -5,13 +5,12 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 ## Status
 
 - **Branches:** work goes to `staging` (internal, never published); `release/v0.1.0` takes it when
-  the owner says so; `master` = stable. See CLAUDE.md, "Git and GitHub".
+  the owner says so; `main` = stable (was `master`, renamed 2026-12-06). See CLAUDE.md, "Git and GitHub".
 - **Priority (2026-12-05, owner):** 60 fps on the Old 3DS with 3D on, as MZM, Super Metroid
   and Mania do. Order: the boot crash in `m4aSoundInit` (below) -> measure in a level on the New
   3DS, then on the 2DS -> game logic on its own thread on core 1 (MZM's pattern) -> PSG/PCM on
   DSP voices if still short (Minish Cap's) -> P3.5 -> P3.2 -> P5.2 -> P6.
-- **Console work so far (`feat/bottom-screen`, 31 commits over `staging`, tested on the New 3DS
-  XL):** I/O traps patched into user-mode stubs (8192-stub pool, a handler stack per nesting
+- **Console work so far (merged into `main` 2026-12-06, tested on the New 3DS XL):** I/O traps patched into user-mode stubs (8192-stub pool, a handler stack per nesting
   level); SITE STATE reports ms/s for game, video, GPU wait, audio and profile slots; sound at
   32768 Hz with no division per sample (title screen at 60 fps with ~450 ms/s free at 268 MHz;
   `no-speedup.flag` in the data folder turns the New 3DS speedup off); crash reports
@@ -32,8 +31,9 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 | Branch | Content | State |
 |---|---|---|
-| `release/v0.1.0` | P0 | publishable line; nothing published yet |
-| `staging` | P1, P2, P3.1, P4.1, P5.1 (`feat/3ds-skeleton`, `feat/gpu-renderer`), P3.4 (`feat/full-view`) merged 2026-12-05 | not run on a console yet |
+| `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
+| `release/v0.1.0` | same as `main` | pushed |
+| `staging` | same, plus `main` merged back | pushed; new topic branches start here |
 
 ## Decisions log
 
