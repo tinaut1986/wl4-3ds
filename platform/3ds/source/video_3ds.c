@@ -30,6 +30,9 @@ static enum Video3dsStyle sStyle = VIDEO3DS_SCALED;
 static struct Video3dsStats sStats;
 // Each OAM entry above the top of a Full View (OAM keeps 8 bits of Y: port/view.h).
 static uint8_t sObjYNegative[128];
+static aptHookCookie sAptHook;
+
+static void OnAptEvent(APT_HookType hook, void *param);
 
 bool PlatformGpu3DS_BeginCustomTop(void)
 {
@@ -62,6 +65,7 @@ bool Video3dsInit(void)
     if (sTop == NULL)
         return false;
     sReady = true;
+    aptHook(&sAptHook, OnAptEvent, NULL);
     if (!PortPpuGpu3DS_Init()) {
         Os3dsLog("The GPU renderer could not start");
         return false;
@@ -256,12 +260,71 @@ void Video3dsGetStats(struct Video3dsStats *out)
     out->buildUnsupported = (unsigned long)gpu.buildFailures[PPU_GPU3DS_BUILD_UNSUPPORTED];
 }
 
-void Video3dsExit(void)
+// citro3d's teardown (C3D_RenderTargetDelete, C3D_Fini) waits for the GPU to acknowledge every
+// frame in its queue. If the GPU was taken away (HOME, the lid, the relaunch after SITE INSTALL)
+// with a frame in flight, that acknowledgement never comes and the wait never returns: the exit
+// hangs with both screens black (Minish Cap issue #2, sm-3ds issue #20). An empty frame drains
+// the queue while the GPU is still ours, and the teardown runs on a thread with a timeout, so a
+// queue that will not drain costs the exit a second, not the console.
+static void RunThread(void *arg)
 {
-    if (!sReady)
-        return;
+    ((void (*)(void))arg)();
+}
+
+static bool RunWithTimeout(void (*fn)(void), unsigned milliseconds)
+{
+    Thread thread = threadCreate(RunThread, (void *)fn, 32 * 1024, 0x30, -2, false);
+
+    if (thread == NULL) {
+        fn();
+        return true;
+    }
+    // A timeout is a positive result code: only 0 means the thread ended. A stuck thread is left
+    // behind; the process ends anyway.
+    if (threadJoin(thread, (u64)milliseconds * 1000000ull) != 0)
+        return false;
+    threadFree(thread);
+    return true;
+}
+
+static void DrainFrame(void)
+{
+    if (C3D_FrameBegin(0))
+        C3D_FrameEnd(0);
+}
+
+static bool DrainQueue(void)
+{
+    if (!sReady || sFrameActive)
+        return true;
+    return RunWithTimeout(DrainFrame, 500);
+}
+
+static void Teardown(void)
+{
     PortPpuGpu3DS_Shutdown();
     C2D_Fini();
     C3D_Fini();
+}
+
+
+// HOME or the lid is about to take the GPU: drain the queue while it is still ours.
+static void OnAptEvent(APT_HookType hook, void *param)
+{
+    (void)param;
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP)
+        DrainQueue();
+}
+
+void Video3dsExit(void)
+{
+    bool drained, done;
+
+    if (!sReady)
+        return;
+    aptUnhook(&sAptHook);
+    drained = DrainQueue();
+    done = RunWithTimeout(Teardown, 1000);
     sReady = false;
+    Os3dsLogQuiet("exit: GPU queue %s, teardown %s", drained ? "drained" : "did not drain", done ? "done" : "timed out");
 }

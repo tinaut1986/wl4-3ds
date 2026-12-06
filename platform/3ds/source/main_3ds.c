@@ -514,10 +514,14 @@ int main(void)
         aptSetChainloaderToSelf();
     }
 #endif
-    if (sLog != NULL)
-        fclose(sLog);
+    // The log stays open until the end: each step is written, so an exit that never completes
+    // shows where it stopped.
     Audio3dsExit();
+    Os3dsLogQuiet("exit: audio done");
     Video3dsExit();
     gfxExit();
+    Os3dsLogQuiet("exit: graphics done");
+    if (sLog != NULL)
+        fclose(sLog);
     return 0;
 }
