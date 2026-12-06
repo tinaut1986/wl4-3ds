@@ -6,11 +6,29 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 - **Branches:** work goes to `staging` (internal, never published); `release/v0.1.0` takes it when
   the owner says so; `master` = stable. See CLAUDE.md, "Git and GitHub".
-- **Priority:** first console test of `staging` (boot, I/O trap, picture, sound, FTP) →
-  fix what it shows → P3.4 on the console → P3.5 → P3.2 → P5.2 → P6.
-- **Waiting for the owner:** the first console test: the CIA from the last green
-  `Build 3DS` run of `feat/gpu-renderer` (Actions → the run → artifacts). What to look at:
-  `platform/3ds/README.md`, "What the bottom screen shows". Also: decide D6 (GPL).
+- **Priority (2026-12-05, owner):** 60 fps on the Old 3DS with 3D on, as MZM, Super Metroid
+  and Mania do. Order: the boot crash in `m4aSoundInit` (below) -> measure in a level on the New
+  3DS, then on the 2DS -> game logic on its own thread on core 1 (MZM's pattern) -> PSG/PCM on
+  DSP voices if still short (Minish Cap's) -> P3.5 -> P3.2 -> P5.2 -> P6.
+- **Console work so far (`feat/bottom-screen`, 31 commits over `staging`, tested on the New 3DS
+  XL):** I/O traps patched into user-mode stubs (8192-stub pool, a handler stack per nesting
+  level); SITE STATE reports ms/s for game, video, GPU wait, audio and profile slots; sound at
+  32768 Hz with no division per sample (title screen at 60 fps with ~450 ms/s free at 268 MHz;
+  `no-speedup.flag` in the data folder turns the New 3DS speedup off); crash reports
+  (`crash.txt`, `debug/crash-io.txt` with the last 64 I/O accesses and a ROM check), SITE
+  RESTART also from the crash screen, SITE TOUCH.
+- **Open on the console:**
+  - Intermittent boot crash: data abort at `strb r3, [r4, #11]` in `m4aSoundInit` with `r6`
+    (the loop end) corrupt. Fixed in .49 (D9): the stubs were written lazily and could run as
+    stale instruction-cache lines. Not seen in ~15 starts since; keep watching.
+  - BG3 garbage in the demo: fixed in .48 (D10), confirmed on the console (2026-12-06).
+  - The crash screen hangs before it writes `crash.txt`/`crash-io.txt` and before its restart
+    loop (SITE RESTART does nothing there); needs a look.
+  - A stretch of the demo runs at 30 fps with game logic at ~500 ms/s (mode 8), cause unknown.
+  - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
+    the output sample (no clipping found on the PC); waiting for their ear.
+  - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
+- **Waiting for the owner:** listen to the low sounds on .54. Decide D6 (GPL).
 
 | Branch | Content | State |
 |---|---|---|
@@ -94,6 +112,22 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   GPU path cannot build it (atlas full, an unsupported case). Here such a frame keeps the last
   picture and is counted (`failed` on the bottom screen); each one is a renderer bug to fix.
 
+- **D9 (2026-12-06) Patch stubs written at start.** All 8192 stubs of `Os3dsPatchPool` are
+  written once in `PatchInit`, before any runs; only the branch at a site is written later. A stub
+  written after its 32-byte line had been fetched ran as the zeros the line held (the
+  instruction cache is not invalidated from user mode), sliding into the next stub.
+- **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
+  under `PORTABLE`: GCC stored them after the control word that starts the transfer
+  (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D11 (2026-12-06) No exit with an FTP client connected.** Ending the process with a client's
+  control connection open hung the system's start of the next one every time (both screens
+  black, `main` never reached; the exit itself completed, as the log's `exit:` lines show). A
+  restart (SITE RESTART, the relaunch after SITE INSTALL) now waits until the client
+  disconnects, and one still connected 10 s later cancels it. Resetting the connection
+  (`SO_LINGER` 0) did not help. MZM and Minish Cap never hit it: they only relaunch after an
+  install by curl, which has already left. Also from this: the GPU queue is drained and the
+  teardown runs on a thread with a timeout (Minish Cap issue #2), and start and exit log each step.
+
 ## Phases and tasks
 
 ### P0 Foundations
@@ -139,7 +173,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   option, off by default (PC: `--full-view` and Settings; 3DS: SELECT+R). PC done (D8). Accept:
   on the console, big rooms fill the top screen with the HUD at its edges, small rooms centred,
   the paging camera and the vortex work, no marker tiles at room edges; off = as before.
-  To do: keep the setting on the 3DS (with the other settings, when there are any).
+  The setting is kept in `settings.cfg` (P6.1).
 - [ ] **P3.5** Stereoscopic 3D by layers (owner, 2026-12-05), as MZM and Mania: each BG layer and
   the sprites at their own depth with the 3D slider. The renderer already has the pieces from
   Minish Cap (`objDepth`, `bgDepthQ`, the right-eye texture, `stereo_3ds.h`); works with or
@@ -158,4 +192,17 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 ### P6 Bottom screen and tools
 
 - [ ] **P6.1** Bottom screen: options, states, achievements; updater; RetroAchievements; debug
-  tools (FTP, logs) as in MZM and Minish Cap.
+  tools (logs) as in MZM and Minish Cap. First part (2026-12-05, `feat/bottom-screen`): GPU-drawn
+  tabs LEVEL (treasures, hearts, coins, the passage's collection), OPTIONS (Full View, picture
+  size, saved to `settings.cfg`), DEBUG (the old console's counters and the log). Second part
+  (same day, owner: "a graphical, interactive screen like the other ports"): Metroid's UI kit
+  moved to citro2d (`ui_kit_3ds.c`); tabs STATUS (pixel hearts, heart gauge, coins, escape
+  timer, the jewel's quarters, CD, Keyzer, PAUSE button), MAP (passage buttons, each level's
+  collection), OPTIONS (toggle buttons), DEBUG (SCREENSHOT button). Waits for the owner's look
+  on the console. Next: save states, more options (colours, 3D), the updater.
+- [ ] **P6.2** In-game FTP server (owner, 2026-12-05), Minish Cap's: port 5000, the SD card,
+  `SITE INSTALL` of a new build with a 10 s restart, `SITE KEYS/SHOT/STATE/PEEK/POKE`
+  (`platform/3ds/README.md`, "FTP"). Built in (`FTP=1`) while in development; before the first
+  release decide how a release build offers it (Minish Cap: DEBUG builds, plus an install-only
+  mode started by a file). Accept: on the console, the address on the bottom screen, a file
+  fetched and sent, a screenshot, a build installed and restarted into.

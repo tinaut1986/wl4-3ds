@@ -100,7 +100,14 @@ ARCH     := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -marm
 # MODE1_GBA_*: the GPU renderer's capacity, the 400x240 of Full View (port/include/port/view.h);
 # each frame gives its own size.
 DEFINES  := -D__3DS__ -DPORTABLE -DWL4_3DS -DVERSION_US -DMODE1_GBA_WIDTH=400 -DMODE1_GBA_HEIGHT=240 \
-            -DWL4_3DS_VERSION='"$(VERSION)"' -DWL4_3DS_CHANNEL='"$(CHANNEL)"'
+            -DWL4_3DS_VERSION='"$(VERSION)"' -DWL4_3DS_CHANNEL='"$(CHANNEL)"' -DPORT_AUDIO_RATE=32768
+# FTP=1: the in-game FTP server on port 5000 with SITE INSTALL and the remote control
+# (source/ftp_server_3ds.h). On while the port is in development; docs/PLAN.md P6.2 decides how
+# a release build offers it.
+FTP ?= 1
+ifeq ($(FTP),1)
+DEFINES  += -DWL4_3DS_FTP
+endif
 INCLUDES := -I$(ROOT)/include -I$(ROOT)/port/include -I$(ROOT)/port/third_party/minicoro \
             -I$(CURDIR)/source -I$(CURDIR)/source/gpu -I$(BUILD) -I$(CTRULIB)/include -I$(PORTLIBS)/include
 CFLAGS_COMMON := -O2 -g -fomit-frame-pointer -mword-relocations -ffunction-sections -fdata-sections \

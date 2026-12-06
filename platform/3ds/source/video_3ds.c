@@ -12,12 +12,14 @@
 
 #include <string.h>
 
+#include "bottom_3ds.h"
 #include "gba/gba_hw.h"
 #include "gpu/port_ppu_gpu_3ds.h"
 #include "gpu/platform_gpu_3ds.h"
 #include "os_3ds.h"
 #include "port/gba_io.h"
 #include "port/ppu.h"
+#include "port/profile.h"
 #include "port/view.h"
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
@@ -28,6 +30,9 @@ static enum Video3dsStyle sStyle = VIDEO3DS_SCALED;
 static struct Video3dsStats sStats;
 // Each OAM entry above the top of a Full View (OAM keeps 8 bits of Y: port/view.h).
 static uint8_t sObjYNegative[128];
+static aptHookCookie sAptHook;
+
+static void OnAptEvent(APT_HookType hook, void *param);
 
 bool PlatformGpu3DS_BeginCustomTop(void)
 {
@@ -53,13 +58,14 @@ bool Video3dsInit(void)
 {
     if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE * 2))
         return false;
-    if (!C2D_Init(C2D_DEFAULT_MAX_OBJECTS))
+    if (!C2D_Init(4096 * 3))
         return false;
     C2D_Prepare();
     sTop = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     if (sTop == NULL)
         return false;
     sReady = true;
+    aptHook(&sAptHook, OnAptEvent, NULL);
     if (!PortPpuGpu3DS_Init()) {
         Os3dsLog("The GPU renderer could not start");
         return false;
@@ -174,6 +180,25 @@ static void DrawTop(C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
     C2D_Flush();
 }
 
+// The time spent waiting for the GPU frame (the previous frame's display and drawing), in CPU
+// ticks, so the profile can tell the waiting from the work.
+static u64 sWaitTicks;
+
+static bool BeginTop(void)
+{
+    u64 t = svcGetSystemTick();
+    bool ok = PlatformGpu3DS_BeginCustomTop();
+    sWaitTicks += svcGetSystemTick() - t;
+    return ok;
+}
+
+unsigned long long Video3dsTakeWaitTicks(void)
+{
+    u64 t = sWaitTicks;
+    sWaitTicks = 0;
+    return t;
+}
+
 void Video3dsRenderFrame(void)
 {
     PpuGpu3DSFrameView view;
@@ -189,24 +214,39 @@ void Video3dsRenderFrame(void)
     // The frame is built while the GPU may still draw the previous one when the renderer can
     // (build ahead); otherwise the GPU frame is claimed first (docs of port_ppu_gpu_3ds.h).
     ahead = PortPpuGpu3DS_BuildsAhead();
-    ok = ahead || PlatformGpu3DS_BeginCustomTop();
-    ok = ok && PortPpuGpu3DS_Preflight(&view);
+    ok = ahead || BeginTop();
+    {
+        PORT_PROFILE_BEGIN(start);
+        ok = ok && PortPpuGpu3DS_Preflight(&view);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
+    }
     if (ahead)
-        ok = PlatformGpu3DS_BeginCustomTop() && ok;
-    ok = ok && PortPpuGpu3DS_Commit(&view);
-    if (!sFrameActive && !PlatformGpu3DS_BeginCustomTop()) {
+        ok = BeginTop() && ok;
+    {
+        PORT_PROFILE_BEGIN(start);
+        ok = ok && PortPpuGpu3DS_Commit(&view);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
+    }
+    if (!sFrameActive && !BeginTop()) {
         sStats.dropped++;
         return;
     }
     if (ok && PortPpuGpu3DS_DrawPrepared()) {
+        PORT_PROFILE_BEGIN(start);
         DrawTop((C3D_Tex *)PortPpuGpu3DS_OutputTexture(), &view, wide);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_DRAW, start);
         sStats.drawn++;
     } else {
         // Nothing the GPU can show for this frame: the screen keeps the last picture (no
         // software fallback, by design). The bottom screen counts these.
         sStats.failed++;
     }
-    C3D_FrameEnd(0);
+    {
+        PORT_PROFILE_BEGIN(start);
+        Bottom3dsDraw();
+        C3D_FrameEnd(0);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BOTTOM, start);
+    }
     sFrameActive = false;
 }
 
@@ -220,12 +260,71 @@ void Video3dsGetStats(struct Video3dsStats *out)
     out->buildUnsupported = (unsigned long)gpu.buildFailures[PPU_GPU3DS_BUILD_UNSUPPORTED];
 }
 
-void Video3dsExit(void)
+// citro3d's teardown (C3D_RenderTargetDelete, C3D_Fini) waits for the GPU to acknowledge every
+// frame in its queue. If the GPU was taken away (HOME, the lid, the relaunch after SITE INSTALL)
+// with a frame in flight, that acknowledgement never comes and the wait never returns: the exit
+// hangs with both screens black (Minish Cap issue #2, sm-3ds issue #20). An empty frame drains
+// the queue while the GPU is still ours, and the teardown runs on a thread with a timeout, so a
+// queue that will not drain costs the exit a second, not the console.
+static void RunThread(void *arg)
 {
-    if (!sReady)
-        return;
+    ((void (*)(void))arg)();
+}
+
+static bool RunWithTimeout(void (*fn)(void), unsigned milliseconds)
+{
+    Thread thread = threadCreate(RunThread, (void *)fn, 32 * 1024, 0x30, -2, false);
+
+    if (thread == NULL) {
+        fn();
+        return true;
+    }
+    // A timeout is a positive result code: only 0 means the thread ended. A stuck thread is left
+    // behind; the process ends anyway.
+    if (threadJoin(thread, (u64)milliseconds * 1000000ull) != 0)
+        return false;
+    threadFree(thread);
+    return true;
+}
+
+static void DrainFrame(void)
+{
+    if (C3D_FrameBegin(0))
+        C3D_FrameEnd(0);
+}
+
+static bool DrainQueue(void)
+{
+    if (!sReady || sFrameActive)
+        return true;
+    return RunWithTimeout(DrainFrame, 500);
+}
+
+static void Teardown(void)
+{
     PortPpuGpu3DS_Shutdown();
     C2D_Fini();
     C3D_Fini();
+}
+
+
+// HOME or the lid is about to take the GPU: drain the queue while it is still ours.
+static void OnAptEvent(APT_HookType hook, void *param)
+{
+    (void)param;
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP)
+        DrainQueue();
+}
+
+void Video3dsExit(void)
+{
+    bool drained, done;
+
+    if (!sReady)
+        return;
+    aptUnhook(&sAptHook);
+    drained = DrainQueue();
+    done = RunWithTimeout(Teardown, 1000);
     sReady = false;
+    Os3dsLogQuiet("exit: GPU queue %s, teardown %s", drained ? "drained" : "did not drain", done ? "done" : "timed out");
 }

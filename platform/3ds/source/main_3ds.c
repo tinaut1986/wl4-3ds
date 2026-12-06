@@ -30,6 +30,11 @@
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
 #include "audio_3ds.h"
+#include "bottom_3ds.h"
+#include "bottom_game_3ds.h"
+#include "settings_3ds.h"
+#include "debug_link_3ds.h"
+#include "ftp_server_3ds.h"
 
 #define REG_KEYINPUT 0x130
 #define KEYS_ALL 0x3FF
@@ -37,21 +42,48 @@
 static PrintConsole sConsole;
 static int sConsoleReady;
 static FILE *sLog;
+static LightLock sLogLock = 1; // LightLock_Init's value
+
+static void LogToFile(const char *format, va_list args)
+{
+    LightLock_Lock(&sLogLock);
+    if (sLog == NULL) {
+        // The last run's log survives one start, for a run that froze the console.
+        remove(WL4_3DS_DATA_DIR "log-prev.txt");
+        rename(WL4_3DS_DATA_DIR "log.txt", WL4_3DS_DATA_DIR "log-prev.txt");
+        sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
+    }
+    if (sLog != NULL) {
+        vfprintf(sLog, format, args);
+        fputc('\n', sLog);
+        fflush(sLog);
+    }
+    LightLock_Unlock(&sLogLock);
+}
+
+void Os3dsLogQuiet(const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    LogToFile(format, args);
+    va_end(args);
+}
 
 void Os3dsLog(const char *format, ...)
 {
     va_list args;
 
-    if (sLog == NULL)
-        sLog = fopen(WL4_3DS_DATA_DIR "log.txt", "w");
-    if (sLog != NULL) {
+    va_start(args, format);
+    LogToFile(format, args);
+    va_end(args);
+    if (Bottom3dsActive()) {
+        char line[96];
         va_start(args, format);
-        vfprintf(sLog, format, args);
+        vsnprintf(line, sizeof(line), format, args);
         va_end(args);
-        fputc('\n', sLog);
-        fflush(sLog);
-    }
-    if (sConsoleReady) {
+        Bottom3dsLogLine(line);
+    } else if (sConsoleReady) {
         va_start(args, format);
         vprintf(format, args);
         va_end(args);
@@ -68,6 +100,9 @@ void Os3dsCrashReport(const char *text)
         fclose(f);
     }
     if (sConsoleReady) {
+        // The GPU may have had the bottom screen (bottom_3ds.c): the console takes it back.
+        if (Bottom3dsActive())
+            consoleInit(GFX_BOTTOM, &sConsole);
         consoleSelect(&sConsole);
         printf("\x1b[2J\x1b[0;0H%s\nSaved to crash.txt. Hold START+SELECT to quit.\n", text);
         gfxFlushBuffers();
@@ -99,9 +134,8 @@ static void GameEntry(void)
 
 // GBA KEYINPUT has the same ten bits, in the same order, as the 3DS's A, B, SELECT, START,
 // D-pad, R and L. The Circle Pad doubles the D-pad; X and Y double A and B.
-static uint16_t ReadKeys(void)
+static uint16_t ReadKeys(u32 held)
 {
-    u32 held = hidKeysHeld();
     uint16_t keys = (uint16_t)(held & KEYS_ALL);
 
     if (held & KEY_CPAD_RIGHT)
@@ -117,6 +151,36 @@ static uint16_t ReadKeys(void)
     if (held & KEY_Y)
         keys |= KEY_B;
     return keys;
+}
+
+// The way the game went, in log.txt: each change of the keys, as a line of the PC build's input
+// script (port/include/port/input_script.h: "STEP KEYS", main-loop steps), and each change of
+// the game mode, passage, stage or room. Enough to replay a console crash on the PC.
+static void LogPath(uint16_t keys)
+{
+    static const char *const kNames[10] = { "A", "B", "SELECT", "START", "RIGHT", "LEFT", "UP", "DOWN", "R", "L" };
+    static uint16_t sKeys;
+    static struct BottomGame sLast;
+    static bool sLastValid;
+    struct BottomGame game;
+
+    if (keys != sKeys) {
+        char text[64];
+        int n = 0, i;
+        for (i = 0; i < 10; i++)
+            if (keys & (1u << i))
+                n += snprintf(text + n, sizeof(text) - n, "%s%s", n ? "+" : "", kNames[i]);
+        Os3dsLogQuiet("%u %s", PortFrameSteps() + 1, n ? text : "-");
+        sKeys = keys;
+    }
+    BottomGameRead(&game);
+    if (!sLastValid || game.mainMode != sLast.mainMode || game.passage != sLast.passage || game.stage != sLast.stage
+        || game.room != sLast.room) {
+        Os3dsLogQuiet("# step %u mode %d/%d passage %u stage %u room %u", PortFrameSteps(), game.mainMode,
+                      game.subMode, game.passage, game.stage, game.room);
+        sLast = game;
+        sLastValid = true;
+    }
 }
 
 // The ROM: rom.gba in the data folder, or else the first .gba file there.
@@ -157,16 +221,130 @@ static void WaitToQuit(void)
     }
 }
 
+// The bottom screen as text, before the GPU UI (bottom_3ds.c) has it or when it could not start.
+static void ConsoleStatus(unsigned int frames, unsigned long traps, unsigned long long uptime)
+{
+    uint32_t log[4][2];
+    unsigned int n = Os3dsRedirectLog(log, 4), i;
+    printf("\x1b[8;0H");
+    printf("frame %-8u steps %-8u     \n", PortFrameCount(), PortFrameSteps());
+    printf("fps %-4u  I/O traps/frame %-6lu    \n", frames, frames ? traps / frames : 0);
+    printf("untranslated accesses %-8lu     \n", Os3dsRedirectCount());
+    for (i = 0; i < n; i++)
+        printf(" pc exe+%06lX addr %08lX      \n", (unsigned long)(log[i][0] - 0x00100000u),
+               (unsigned long)log[i][1]);
+    {
+        struct PpuLines3dsFrame lines;
+        struct Video3dsStats video;
+        PpuLines3dsLast(&lines);
+        Video3dsGetStats(&video);
+        printf("DISPCNT %04X%s          \n", (unsigned)lines.dispcnt[0], lines.uniform ? "" : " (per line)");
+        printf("GPU drawn %lu failed %lu busy %lu  \n", video.drawn, video.failed, video.dropped);
+        printf("unsupported %lu                \n", video.buildUnsupported);
+        printf("sound %s, late frames %lu      \n", Audio3dsActive() ? "on" : "OFF", Audio3dsDropped());
+    }
+    printf("uptime %llus\n", uptime);
+#ifdef WL4_3DS_FTP
+    {
+        char address[48], notice[48];
+        unsigned sent, received;
+        bool connected;
+        FtpServer_Address(address, sizeof(address));
+        FtpServer_Stats(&sent, &received, &connected);
+        printf("\nFTP %s%s     \n", address, connected ? " (client)" : "");
+        printf("%-36s\n", FtpServer_Notice(notice, sizeof(notice)) ? notice : "");
+    }
+#endif
+    // The console writes the bottom framebuffer through the CPU cache.
+    gfxFlushBuffers();
+}
+
+#define TRACE_FRAMES 1800u
+
+// The watchdog: a thread above the main one (it preempts a game stuck in a loop on the same
+// core) that writes to log.txt where the game was when frames stop for 3 seconds. The HOME
+// menu stops frames too; the line is then harmless.
+static volatile bool sWatchdogRun = true;
+
+static void Watchdog(void *arg)
+{
+    unsigned lastFrames = 0, still = 0;
+    bool reported = false;
+
+    (void)arg;
+    while (sWatchdogRun) {
+        unsigned frames;
+
+        svcSleepThread(500000000LL);
+        frames = PortFrameCount();
+        if (frames != lastFrames) {
+            lastFrames = frames;
+            still = 0;
+            reported = false;
+            continue;
+        }
+        if (++still >= 6 && !reported && frames > 0) {
+            struct BottomGame game;
+            uint32_t pc, lr;
+
+            BottomGameRead(&game);
+            Os3dsLastTrap(&pc, &lr);
+            Os3dsLogQuiet("watchdog: no frame for 3 s at frame %u step %u, mode %d/%d room %u; "
+                          "last I/O at exe+%lX (lr exe+%lX)",
+                          frames, PortFrameSteps(), game.mainMode, game.subMode, game.room,
+                          (unsigned long)(pc - 0x00100000u), (unsigned long)(lr - 0x00100000u));
+            reported = true;
+        }
+    }
+}
+
+#ifdef WL4_3DS_FTP
+// The crash screen's way out (Os3dsSetCrashRestart): the teardown main() does, then the restart.
+static bool CrashRestart(void)
+{
+    if (!FtpServer_RelaunchDue())
+        return false;
+    Os3dsLog("Restarting after the crash");
+    FtpServer_Stop();
+    aptSetChainloaderToSelf();
+    if (sLog != NULL)
+        fclose(sLog);
+    Audio3dsExit();
+    exit(0);
+}
+#endif
+
 int main(void)
 {
     char romPath[256];
-    u64 started, last;
+    u64 started, last, gameTicks, videoTicks, audioTicks;
     unsigned int lastFrames = 0;
     unsigned long lastTraps = 0;
     int running = 1;
+    int relaunch = 0;
+    FILE *trace;
+    unsigned ftpRetry = 0;
+    Thread watchdog;
 
+    // Each start-up step is logged: a start that hangs before the screens show anything
+    // (both black) leaves where it stopped.
+    Os3dsLogQuiet("Wario Land 4 3DS %s: starting", WL4_3DS_VERSION);
     Os3dsInstallExceptionHandler();
+    Os3dsLogQuiet("start: exception handler and patch pool ready");
+#ifdef WL4_3DS_FTP
+    Os3dsSetCrashRestart(CrashRestart);
+#endif
+    // New 3DS: 804 MHz and the L2 cache (no effect on the original models). no-speedup.flag in the
+    // data folder leaves it off, to measure an Old 3DS's speed on a New 3DS.
+    {
+        FILE *flag = fopen(WL4_3DS_DATA_DIR "no-speedup.flag", "r");
+        if (flag)
+            fclose(flag);
+        else
+            osSetSpeedupEnable(true);
+    }
     gfxInitDefault();
+    Os3dsLogQuiet("start: graphics ready");
     consoleInit(GFX_BOTTOM, &sConsole);
     sConsoleReady = 1;
     mkdir("sdmc:/3ds", 0777);
@@ -204,70 +382,151 @@ int main(void)
         return 1;
     }
     Audio3dsInit();
+    Settings3dsLoad();
     if (!Video3dsInit())
         Os3dsLog("No GPU renderer: the top screen stays black");
+    else if (!Bottom3dsInit())
+        Os3dsLog("No bottom screen UI: the text console stays");
     Os3dsLog("Running. START+SELECT+L+R quits; SELECT+L changes the picture size, SELECT+R Full View.");
+#ifdef WL4_3DS_FTP
+    if (FtpServer_Start()) {
+        char address[48];
+        FtpServer_Address(address, sizeof(address));
+        Os3dsLog("FTP server on %s", address);
+    } else {
+        char reason[48];
+        FtpServer_Address(reason, sizeof(reason));
+        Os3dsLog("No FTP server: %s", reason);
+    }
+#endif
+
+    // iwram-trace.flag in the data folder: IWRAM after each of the first frames, to compare with
+    // the PC build's --dump (debug/iwram.bin: frame and step, then the 32 KiB, per frame).
+    trace = fopen(WL4_3DS_DATA_DIR "iwram-trace.flag", "r");
+    if (trace) {
+        fclose(trace);
+        mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+        trace = fopen(WL4_3DS_DATA_DIR "debug/iwram.bin", "wb");
+        Os3dsLog("Tracing IWRAM for %u frames", (unsigned)TRACE_FRAMES);
+    }
+
+    {
+        s32 priority = 0x30;
+        svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+        watchdog = threadCreate(Watchdog, NULL, 16 * 1024, priority > 0x18 ? priority - 1 : 0x18, 0, false);
+    }
 
     started = last = osGetTime();
+    gameTicks = videoTicks = audioTicks = 0;
     while (running && aptMainLoop()) {
-        u64 now;
+        u64 now, t0, t1, t2, t3;
+        u32 held, down;
 
         hidScanInput();
-        if ((hidKeysHeld() & (KEY_START | KEY_SELECT | KEY_L | KEY_R)) == (KEY_START | KEY_SELECT | KEY_L | KEY_R))
+        held = hidKeysHeld();
+        down = hidKeysDown();
+#ifdef WL4_3DS_FTP
+        DebugLink_Poll(&held, &down);
+        if (FtpServer_RelaunchDue()) {
+            relaunch = 1;
             break;
-        if ((hidKeysHeld() & KEY_SELECT) && (hidKeysDown() & KEY_L))
-            Video3dsSetStyle(Video3dsStyle() == VIDEO3DS_SCALED ? VIDEO3DS_PIXEL_PERFECT : VIDEO3DS_SCALED);
-        if ((hidKeysHeld() & KEY_SELECT) && (hidKeysDown() & KEY_R)) {
-            PortViewSetFullView(!PortViewFullViewOption());
-            Os3dsLog("Full View %s", PortViewFullViewOption() ? "on" : "off");
         }
-        PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys() & KEYS_ALL));
+#endif
+        if ((held & (KEY_START | KEY_SELECT | KEY_L | KEY_R)) == (KEY_START | KEY_SELECT | KEY_L | KEY_R))
+            break;
+        if ((held & KEY_SELECT) && (down & KEY_L))
+            Settings3dsSetPixelPerfect(!Settings3dsGet()->pixelPerfect);
+        if ((held & KEY_SELECT) && (down & KEY_R)) {
+            Settings3dsSetFullView(!Settings3dsGet()->fullView);
+            Os3dsLog("Full View %s", Settings3dsGet()->fullView ? "on" : "off");
+        }
+        Bottom3dsInput(down, &held);
+        LogPath(ReadKeys(held));
+        PortIoWrite16(REG_KEYINPUT, (uint16_t)(~ReadKeys(held) & KEYS_ALL));
+        t0 = svcGetSystemTick();
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
         }
+        if (trace) {
+            uint32_t header[2] = { PortFrameCount(), PortFrameSteps() };
+            fwrite(header, sizeof(header), 1, trace);
+            fwrite((const void *)WL4_3DS_IWRAM_HOST, 0x8000, 1, trace);
+            if (PortFrameCount() >= TRACE_FRAMES) {
+                fclose(trace);
+                trace = NULL;
+                Os3dsLog("IWRAM trace written");
+            }
+        }
+        t1 = svcGetSystemTick();
         Video3dsRenderFrame();
+        t2 = svcGetSystemTick();
         Audio3dsFrame();
         PortSaveFrame();
+        t3 = svcGetSystemTick();
+        gameTicks += t1 - t0;
+        videoTicks += t2 - t1;
+        audioTicks += t3 - t2;
 
         now = osGetTime();
         if (now - last >= 1000) {
             unsigned int frames = PortFrameCount() - lastFrames;
             unsigned long traps = Os3dsTrapCount() - lastTraps;
-            uint32_t log[4][2];
-            unsigned int n = Os3dsRedirectLog(log, 4), i;
-            printf("\x1b[8;0H");
-            printf("frame %-8u steps %-8u     \n", PortFrameCount(), PortFrameSteps());
-            printf("fps %-4u  I/O traps/frame %-6lu    \n", frames, frames ? traps / frames : 0);
-            printf("untranslated accesses %-8lu     \n", Os3dsRedirectCount());
-            for (i = 0; i < n; i++)
-                printf(" pc exe+%06lX addr %08lX      \n", (unsigned long)(log[i][0] - 0x00100000u),
-                       (unsigned long)log[i][1]);
+#ifdef WL4_3DS_FTP
+            DebugLink_SetFps(frames);
+            // Where each second went, in ms: game logic, video, audio and saves.
             {
-                struct PpuLines3dsFrame lines;
-                struct Video3dsStats video;
-                PpuLines3dsLast(&lines);
-                Video3dsGetStats(&video);
-                printf("DISPCNT %04X%s          \n", (unsigned)lines.dispcnt[0], lines.uniform ? "" : " (per line)");
-                printf("GPU drawn %lu failed %lu busy %lu  \n", video.drawn, video.failed, video.dropped);
-                printf("unsupported %lu                \n", video.buildUnsupported);
-                printf("sound %s, late frames %lu      \n", Audio3dsActive() ? "on" : "OFF", Audio3dsDropped());
+                u64 wait = Video3dsTakeWaitTicks();
+                DebugLink_SetTimes((unsigned)(gameTicks / CPU_TICKS_PER_MSEC),
+                                   (unsigned)((videoTicks - wait) / CPU_TICKS_PER_MSEC),
+                                   (unsigned)(wait / CPU_TICKS_PER_MSEC), (unsigned)(audioTicks / CPU_TICKS_PER_MSEC));
             }
-            printf("uptime %llus\n", (unsigned long long)((now - started) / 1000));
-            // The console writes the bottom framebuffer through the CPU cache.
-            gfxFlushBuffers();
+            gameTicks = videoTicks = audioTicks = 0;
+            // The console joins Wi-Fi a few seconds after an application starts: until the
+            // server is up, try again every 3 seconds.
+            if (!FtpServer_Running() && ++ftpRetry >= 3) {
+                ftpRetry = 0;
+                if (FtpServer_Start()) {
+                    char address[48];
+                    FtpServer_Address(address, sizeof(address));
+                    Os3dsLog("FTP server on %s", address);
+                }
+            }
+#endif
+            if (Bottom3dsActive())
+                Bottom3dsSetRates(frames, frames ? traps / frames : 0);
+            else
+                ConsoleStatus(frames, traps, (unsigned long long)((now - started) / 1000));
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
             last = now;
         }
     }
 
+    sWatchdogRun = false;
+    if (watchdog) {
+        threadJoin(watchdog, U64_MAX);
+        threadFree(watchdog);
+    }
     if (PortSaveClose())
         Os3dsLog("The last save could not be written");
-    if (sLog != NULL)
-        fclose(sLog);
+#ifdef WL4_3DS_FTP
+    FtpServer_Stop();
+    if (relaunch) {
+        // A build installed over FTP: the system starts this title again once the process has
+        // exited through the normal path (as Minish Cap; jumping before the teardown hung there).
+        Os3dsLog("Restarting into the build just installed");
+        aptSetChainloaderToSelf();
+    }
+#endif
+    // The log stays open until the end: each step is written, so an exit that never completes
+    // shows where it stopped.
     Audio3dsExit();
+    Os3dsLogQuiet("exit: audio done");
     Video3dsExit();
     gfxExit();
+    Os3dsLogQuiet("exit: graphics done");
+    if (sLog != NULL)
+        fclose(sLog);
     return 0;
 }

@@ -79,7 +79,10 @@ u16 ArcTan2(s16 x, s16 y);
 
 #define CPU_SET_SRC_FIXED 0x01000000
 #define CPU_SET_16BIT     0x00000000
-#define CPU_SET_32BIT     GBA_HW(0x04000000)
+// Bit 26, not an address: written as a shift so tools/gba_hw_codemod.py does not wrap it in
+// GBA_HW() again (on the 3DS that made it the I/O block's host address, and every 32-bit
+// CpuSet a huge 16-bit copy that overran the GBA block: the crash in m4aSoundInit at boot).
+#define CPU_SET_32BIT     (1 << 26)
 
 void CPUSet(const void *src, void *dest, u32 control);
 

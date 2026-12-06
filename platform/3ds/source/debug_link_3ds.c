@@ -1,0 +1,324 @@
+// SITE commands of the in-game FTP server (debug_link_3ds.h). After Minish Cap's
+// debug_link_3ds.c: the request hand-over to the main thread, KEYS, PEEK and POKE are its code.
+
+#include "debug_link_3ds.h"
+
+#include "bottom_3ds.h"
+
+#include "ftp_server_3ds.h"
+#include "os_3ds.h"
+#include "port/frame.h"
+#include "port/gba_io.h"
+#include "port/host_address.h"
+#include "port/profile.h"
+#include "port/view.h"
+#include "screenshot_3ds.h"
+
+#include <3ds.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+/* A request the main thread never takes (game hung). Not an enum: 5e9 does not fit in an int. */
+#define LINK_WAIT_NS 5000000000LL
+#define LINK_WAIT_SLICE_NS 50000000LL
+
+// The game's modes (port/generated/gba_symbols.s), for SITE STATE.
+#define GBA_MAIN_GAME_MODE 0x03000C3Au
+#define GBA_SUB_GAME_MODE 0x03000C3Cu
+
+enum {
+    LINK_PEEK_MAX = 256,
+    LINK_RESULT_MAX = 600,
+};
+
+typedef enum LinkOp {
+    LINK_OP_NONE,
+    LINK_OP_SHOT,
+    LINK_OP_POKE,
+    LINK_OP_TOUCH,
+} LinkOp;
+
+/* One request at a time: the FTP server serves one client and one command. */
+static LightLock sLock = 1; /* LightLock_Init's value, so no init call is needed */
+static LightEvent sDone;
+static bool sDoneReady;
+static volatile LinkOp sOp;
+static uintptr_t sPokeAddress;
+static uint8_t sPokeBytes[LINK_PEEK_MAX];
+static unsigned sPokeLength;
+static int sTouchX, sTouchY;
+static char sResult[LINK_RESULT_MAX];
+static volatile unsigned sFps, sGameMs, sVideoMs, sWaitMs, sAudioMs;
+// port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
+static uint64_t sProfileTicks[PORT_PROFILE_COUNT];
+static volatile unsigned sProfileMs[PORT_PROFILE_COUNT];
+
+
+/* Injected buttons, written by the FTP thread, read by the main thread. */
+static volatile uint32_t sKeysMask;
+static volatile uint32_t sKeysFrames; /* frames still to hold, set by KEYS */
+static volatile bool sKeysNew;        /* KEYS arrived: start counting from the next poll */
+static uint32_t sKeysLeft;
+static uint32_t sKeysWasHeld;
+
+static const struct {
+    const char *name;
+    uint32_t mask;
+} kKeys[] = {
+    { "A", KEY_A },         { "B", KEY_B },           { "X", KEY_X },    { "Y", KEY_Y },
+    { "L", KEY_L },         { "R", KEY_R },           { "ZL", KEY_ZL },  { "ZR", KEY_ZR },
+    { "START", KEY_START }, { "SELECT", KEY_SELECT }, { "UP", KEY_DUP }, { "DOWN", KEY_DDOWN },
+    { "LEFT", KEY_DLEFT },  { "RIGHT", KEY_DRIGHT },
+};
+
+/* "A+B+LEFT" or "NONE", up to the first space. */
+static bool ParseKeys(const char *text, uint32_t *mask)
+{
+    *mask = 0;
+    if (!strncasecmp(text, "NONE", 4) && (text[4] == 0 || text[4] == ' '))
+        return true;
+    while (*text && *text != ' ') {
+        size_t n = strcspn(text, "+ ");
+        bool found = false;
+        for (unsigned i = 0; i < sizeof(kKeys) / sizeof(kKeys[0]); i++) {
+            if (strlen(kKeys[i].name) == n && !strncasecmp(text, kKeys[i].name, n)) {
+                *mask |= kKeys[i].mask;
+                found = true;
+            }
+        }
+        if (!found)
+            return false;
+        text += n;
+        if (*text == '+')
+            text++;
+    }
+    return *mask != 0;
+}
+
+/* Is the whole range mapped (and writable, for POKE) in this process? */
+static bool MemoryOk(uintptr_t address, unsigned length, bool write)
+{
+    uintptr_t end = address + length;
+
+    while (address < end) {
+        MemInfo info;
+        PageInfo page;
+        if (R_FAILED(svcQueryMemory(&info, &page, address)) || info.state == MEMSTATE_FREE
+            || !(info.perm & MEMPERM_READ) || (write && !(info.perm & MEMPERM_WRITE)))
+            return false;
+        address = info.base_addr + info.size;
+    }
+    return true;
+}
+
+static int ParseHex(const char *text, uint8_t *out, unsigned cap)
+{
+    unsigned n = 0;
+    while (text[0] && text[1] && n < cap) {
+        unsigned value;
+        if (sscanf(text, "%2x", &value) != 1)
+            return -1;
+        out[n++] = (uint8_t)value;
+        text += 2;
+    }
+    return text[0] ? -1 : (int)n;
+}
+
+/* Hands the request to the main thread and waits for its result line. */
+static void RunOnMainThread(LinkOp op, char *reply, unsigned cap)
+{
+    bool done = false;
+
+    LightLock_Lock(&sLock);
+    if (!sDoneReady) {
+        LightEvent_Init(&sDone, RESET_ONESHOT);
+        sDoneReady = true;
+    }
+    LightEvent_Clear(&sDone);
+    sResult[0] = 0;
+    __atomic_store_n(&sOp, op, __ATOMIC_RELEASE);
+    /* In slices, giving up as soon as the server stops (FtpServer_Stop runs on the main thread). */
+    for (long long waited = 0; waited < LINK_WAIT_NS && FtpServer_Running(); waited += LINK_WAIT_SLICE_NS) {
+        if (LightEvent_WaitTimeout(&sDone, LINK_WAIT_SLICE_NS) == 0) {
+            done = true;
+            break;
+        }
+    }
+    if (!done) {
+        __atomic_store_n(&sOp, LINK_OP_NONE, __ATOMIC_RELEASE);
+        snprintf(reply, cap, "451 The game did not take the request (stopped?).");
+    } else {
+        snprintf(reply, cap, "%s", sResult);
+    }
+    LightLock_Unlock(&sLock);
+}
+
+bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned cap)
+{
+    if (!args)
+        args = "";
+    if (!strcmp(verb, "KEYS")) {
+        uint32_t mask;
+        const char *frames;
+        long n;
+        if (!ParseKeys(args, &mask)) {
+            snprintf(reply, cap, "501 KEYS <A+B+LEFT...|NONE> [frames]");
+            return true;
+        }
+        frames = strchr(args, ' ');
+        n = frames ? strtol(frames + 1, NULL, 10) : 1;
+        if (n < 1)
+            n = 1;
+        sKeysMask = mask;
+        sKeysFrames = (uint32_t)n;
+        __atomic_store_n(&sKeysNew, true, __ATOMIC_RELEASE);
+        snprintf(reply, cap, "200 Holding %s for %ld frames.", args, n);
+        return true;
+    }
+    if (!strcmp(verb, "SHOT")) {
+        RunOnMainThread(LINK_OP_SHOT, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "STATE")) {
+        unsigned long back[3];
+        Os3dsFaultBack(back);
+        const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
+        const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
+        snprintf(reply, cap,
+                 "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
+                 " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u | fault pc+0 %lu -8 %lu -4 %lu",
+                 PortFrameCount(), PortFrameSteps(), sFps, PortViewFullViewOption(), PortViewWidth(),
+                 PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs,
+                 sProfileMs[PORT_PROFILE_SOUND_MAIN], sProfileMs[PORT_PROFILE_APU], sProfileMs[PORT_PROFILE_HBLANK],
+                 sProfileMs[PORT_PROFILE_VIDEO_BUILD], sProfileMs[PORT_PROFILE_VIDEO_DRAW],
+                 sProfileMs[PORT_PROFILE_VIDEO_BOTTOM], back[0], back[1], back[2]);
+        return true;
+    }
+    if (!strcmp(verb, "PEEK")) {
+        unsigned long address = 0, length = 0;
+        const uint8_t *p;
+        int n;
+        if (sscanf(args, "%lx %lu", &address, &length) != 2 || length == 0 || length > LINK_PEEK_MAX) {
+            snprintf(reply, cap, "501 PEEK <hex address> <length 1-%d>", LINK_PEEK_MAX);
+            return true;
+        }
+        if (address >= 0x04000000ul && address + length <= 0x04000000ul + PORT_IO_SIZE)
+            address = (unsigned long)(uintptr_t)(PortIoHost() + (address - 0x04000000ul)); /* never traps */
+        else
+            address = PortHostAddress(address);
+        if (!MemoryOk((uintptr_t)address, (unsigned)length, false)) {
+            snprintf(reply, cap, "550 Not readable.");
+            return true;
+        }
+        n = snprintf(reply, cap, "200 ");
+        p = (const uint8_t *)(uintptr_t)address;
+        for (unsigned long i = 0; i < length && (unsigned)n + 3 < cap; ++i)
+            n += snprintf(reply + n, cap - (unsigned)n, "%02x", p[i]);
+        return true;
+    }
+    if (!strcmp(verb, "POKE")) {
+        unsigned long address = 0;
+        char hex[2 * LINK_PEEK_MAX + 1];
+        int length;
+        if (sscanf(args, "%lx %512s", &address, hex) != 2 || (length = ParseHex(hex, sPokeBytes, LINK_PEEK_MAX)) <= 0) {
+            snprintf(reply, cap, "501 POKE <hex address> <hex bytes>");
+            return true;
+        }
+        address = PortHostAddress(address);
+        if (!MemoryOk((uintptr_t)address, (unsigned)length, true)) {
+            snprintf(reply, cap, "550 Not writable.");
+            return true;
+        }
+        sPokeAddress = (uintptr_t)address;
+        sPokeLength = (unsigned)length;
+        RunOnMainThread(LINK_OP_POKE, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "TOUCH")) {
+        if (sscanf(args, "%d %d", &sTouchX, &sTouchY) != 2 || sTouchX < 0 || sTouchX > 319 || sTouchY < 0
+            || sTouchY > 239) {
+            snprintf(reply, cap, "501 TOUCH <x 0-319> <y 0-239>");
+            return true;
+        }
+        RunOnMainThread(LINK_OP_TOUCH, reply, cap);
+        return true;
+    }
+    return false;
+}
+
+static void RunRequest(LinkOp op)
+{
+    switch (op) {
+    case LINK_OP_SHOT:
+        mkdir(WL4_3DS_DATA_DIR "debug", 0777);
+        if (Screenshot3dsSave(WL4_3DS_DATA_DIR "debug/shot-top.bmp", WL4_3DS_DATA_DIR "debug/shot-bottom.bmp"))
+            snprintf(sResult, sizeof(sResult), "200 /3ds/Wario Land 4 3DS/debug/shot-top.bmp shot-bottom.bmp");
+        else
+            snprintf(sResult, sizeof(sResult), "550 Could not write the screenshots.");
+        break;
+    case LINK_OP_POKE:
+        memcpy((void *)sPokeAddress, sPokeBytes, sPokeLength);
+        snprintf(sResult, sizeof(sResult), "200 Wrote %u bytes.", sPokeLength);
+        break;
+    case LINK_OP_TOUCH:
+        Bottom3dsTap(sTouchX, sTouchY);
+        snprintf(sResult, sizeof(sResult), "200 Tapped %d,%d.", sTouchX, sTouchY);
+        break;
+    default:
+        return;
+    }
+}
+
+void DebugLink_Poll(uint32_t *held, uint32_t *down)
+{
+    uint32_t inject;
+    LinkOp op;
+
+    if (__atomic_exchange_n(&sKeysNew, false, __ATOMIC_ACQ_REL)) {
+        sKeysLeft = sKeysFrames;
+        sKeysWasHeld = 0; /* a new KEYS presses again, even the same buttons */
+    }
+    inject = sKeysLeft ? sKeysMask : 0;
+    if (sKeysLeft)
+        sKeysLeft--;
+    *held |= inject;
+    *down |= inject & ~sKeysWasHeld;
+    sKeysWasHeld = inject;
+
+    op = __atomic_exchange_n(&sOp, LINK_OP_NONE, __ATOMIC_ACQ_REL);
+    if (op != LINK_OP_NONE) {
+        RunRequest(op);
+        LightEvent_Signal(&sDone);
+    }
+}
+
+void DebugLink_SetFps(unsigned fps)
+{
+    sFps = fps;
+}
+
+uint64_t PortProfileTicks(void)
+{
+    return svcGetSystemTick();
+}
+
+void PortProfileAdd(enum PortProfileSlot slot, uint64_t ticks)
+{
+    sProfileTicks[slot] += ticks;
+}
+
+void DebugLink_SetTimes(unsigned gameMs, unsigned videoMs, unsigned waitMs, unsigned audioMs)
+{
+    unsigned int i;
+
+    for (i = 0; i < PORT_PROFILE_COUNT; i++) {
+        sProfileMs[i] = (unsigned)(sProfileTicks[i] / CPU_TICKS_PER_MSEC);
+        sProfileTicks[i] = 0;
+    }
+    sWaitMs = waitMs;
+    sGameMs = gameMs;
+    sVideoMs = videoMs;
+    sAudioMs = audioMs;
+}

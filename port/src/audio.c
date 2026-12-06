@@ -61,6 +61,7 @@ struct Fifo {
     unsigned int read, count;
     uint32_t dma;  // where DMA fills it from, or 0
     int8_t sample;
+    int32_t area;  // the sample over the output sample being made, times the cycles it lasted
 };
 
 static struct {
@@ -272,7 +273,11 @@ void PortAudioSetFifoDma(int fifo, uint32_t source)
     s.fifo[fifo].dma = source;
 }
 
-static void RunTimers(int32_t cycles)
+// The registers cannot change during a PortAudioRun (the game writes them between runs), so
+// what they set is worked out once per run.
+static int32_t sTimerPeriod[2];  // 0: stopped, or counting the timer below
+
+static void SetUpTimers(void)
 {
     static const unsigned int kPrescale[4] = { 0, 6, 8, 10 };
     const uint8_t *io = PortIoHost();
@@ -281,21 +286,39 @@ static void RunTimers(int32_t cycles)
     for (n = 0; n < 2; n++) {
         unsigned int base = REG_TM0CNT_L + 4 * n;
         uint16_t reload = (uint16_t)(io[base] | io[base + 1] << 8), control = io[base + 2];
-        int32_t period = (int32_t)((0x10000u - reload) << kPrescale[control & 3]);
 
-        if (!(control & 0x80) || (control & 4)) {  // stopped, or counting the timer below
+        sTimerPeriod[n] = (!(control & 0x80) || (control & 4))
+                              ? 0
+                              : (int32_t)((0x10000u - reload) << kPrescale[control & 3]);
+        if (sTimerPeriod[n] == 0)
             s.timerRunning[n] = 0;
+    }
+}
+
+static void RunTimers(int32_t cycles)
+{
+    int n;
+
+    for (n = 0; n < 2; n++) {
+        int32_t period = sTimerPeriod[n];
+
+        if (period == 0)
             continue;
-        }
         if (!s.timerRunning[n]) {
             s.timerRunning[n] = 1;
             s.timerCount[n] = period;
         }
         for (s.timerCount[n] -= cycles; s.timerCount[n] <= 0; s.timerCount[n] += period) {
-            if (((s.soundcntH[1] >> 2) & 1) == n)
-                FifoTick(&s.fifo[0]);
-            if (((s.soundcntH[1] >> 6) & 1) == n)
-                FifoTick(&s.fifo[1]);
+            // The new byte plays for the -timerCount cycles left in this output sample.
+            int32_t left = -s.timerCount[n];
+            int f;
+            for (f = 0; f < 2; f++) {
+                if (((s.soundcntH[1] >> (f ? 6 : 2)) & 1) != n)
+                    continue;
+                s.fifo[f].area -= s.fifo[f].sample * left;
+                FifoTick(&s.fifo[f]);
+                s.fifo[f].area += s.fifo[f].sample * left;
+            }
         }
     }
 }
@@ -308,10 +331,18 @@ static unsigned int Steps(int32_t *timer, int32_t period, int32_t cycles)
     unsigned int n = 0;
 
     *timer -= cycles;
-    if (*timer <= 0) {
-        n = (unsigned int)(-*timer / period) + 1;
-        *timer += (int32_t)n * period;
+    if (*timer > 0)
+        return 0;
+    if (period >= cycles) {
+        // At most a couple of periods: no division (the 3DS's CPU has none in hardware).
+        do {
+            *timer += period;
+            n++;
+        } while (*timer <= 0);
+        return n;
     }
+    n = (unsigned int)(-*timer / period) + 1;
+    *timer += (int32_t)n * period;
     return n;
 }
 
@@ -327,7 +358,7 @@ static int WaveOutput(int32_t cycles)
     struct Wave *w = &s.wave;
     unsigned int samples = w->twoBanks ? 64 : 32, bank, value;
 
-    w->position = (uint8_t)((w->position + Steps(&w->timer, 8 * (2048 - w->rate), cycles)) % samples);
+    w->position = (uint8_t)((w->position + Steps(&w->timer, 8 * (2048 - w->rate), cycles)) & (samples - 1));
     if (!w->on)
         return 0;
     bank = (w->bank + w->position / 32) & 1;
@@ -355,7 +386,8 @@ static int NoiseOutput(int32_t cycles)
 // The hardware's output stage: a capacitor blocks DC, which the PSG's unsigned waves carry.
 static int16_t BlockDc(int side, int32_t in)
 {
-    int64_t out = in - s.lastIn[side] + (((int64_t)s.lastOut[side] * 65400) >> 16);
+    // The same time constant at either rate: 65400/65536 per sample at 65536 Hz.
+    int64_t out = in - s.lastIn[side] + (((int64_t)s.lastOut[side] * (PORT_AUDIO_RATE == 65536 ? 65400 : 65264)) >> 16);
 
     s.lastIn[side] = in;
     s.lastOut[side] = (int32_t)out;
@@ -373,6 +405,11 @@ static void Sample(void)
         s.sequencerTimer += FRAME_SEQUENCER_CYCLES;
         ClockSequencer();
     }
+    // Each FIFO's level averaged over the sample, as long as each byte played in it: holding
+    // whichever byte was last spread the ~13 kHz bytes unevenly over the output samples, a
+    // roughness that grows as the output rate comes down.
+    s.fifo[0].area = s.fifo[0].sample * cycles;
+    s.fifo[1].area = s.fifo[1].sample * cycles;
     RunTimers(cycles);
     out[0] = SquareOutput(&s.square[0], cycles);
     out[1] = SquareOutput(&s.square[1], cycles);
@@ -394,9 +431,9 @@ static void Sample(void)
         value = s.enabled ? psg : 0;
         // Direct Sound: SOUNDCNT_H's enable bits are right (bit 0) then left (bit 1).
         if (s.soundcntH[1] & (side == 0 ? 2 : 1))
-            value += (s.fifo[0].sample * 4) >> !(s.soundcntH[0] & 4);
+            value += (s.fifo[0].area * 4 / cycles) >> !(s.soundcntH[0] & 4);
         if (s.soundcntH[1] & (side == 0 ? 0x20 : 0x10))
-            value += (s.fifo[1].sample * 4) >> !(s.soundcntH[0] & 8);
+            value += (s.fifo[1].area * 4 / cycles) >> !(s.soundcntH[0] & 8);
         // The 10-bit DAC around the bias level.
         value += s.bias;
         value = value < 0 ? 0 : value > 0x3FF ? 0x3FF : value;
@@ -417,6 +454,9 @@ static void Sample(void)
 void PortAudioRun(unsigned int cycles)
 {
     s.clock += cycles;
+    if (s.clock < PORT_AUDIO_CYCLES_PER_SAMPLE)
+        return;
+    SetUpTimers();
     while (s.clock >= PORT_AUDIO_CYCLES_PER_SAMPLE) {
         s.clock -= PORT_AUDIO_CYCLES_PER_SAMPLE;
         Sample();
@@ -428,11 +468,16 @@ size_t PortAudioTake(int16_t *frames, size_t maxFrames)
     size_t n = 0;
 
     while (n < maxFrames && s.ringCount != 0) {
-        frames[n * 2] = s.ring[s.ringRead * 2];
-        frames[n * 2 + 1] = s.ring[s.ringRead * 2 + 1];
-        s.ringRead = (s.ringRead + 1) % RING_FRAMES;
-        s.ringCount--;
-        n++;
+        // Up to the end of the ring, then from its start.
+        size_t chunk = RING_FRAMES - s.ringRead;
+        if (chunk > s.ringCount)
+            chunk = s.ringCount;
+        if (chunk > maxFrames - n)
+            chunk = maxFrames - n;
+        memcpy(frames + n * 2, s.ring + s.ringRead * 2, chunk * 2 * sizeof(int16_t));
+        s.ringRead = (s.ringRead + chunk) % RING_FRAMES;
+        s.ringCount -= chunk;
+        n += chunk;
     }
     return n;
 }

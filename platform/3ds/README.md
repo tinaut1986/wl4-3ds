@@ -23,11 +23,36 @@ an emulator can be copied in).
 | B / Y | B |
 | D-pad / Circle Pad | D-pad |
 | L, R, START, SELECT | the same |
-| SELECT + L | picture size: 1.5x or 1:1 |
-| SELECT + R | Full View on/off: the levels at 400x240, 1:1 (off at start, not saved yet) |
+| SELECT + L | picture size: 1.5x or 1:1 (saved) |
+| SELECT + R | Full View on/off: the levels at 400x240, 1:1 (saved) |
+| touch | the bottom screen's tabs and buttons |
 | START + SELECT + L + R | quit |
 
-## What the bottom screen shows (for testing)
+## The bottom screen
+
+Drawn by the GPU (citro2d) in the same frame as the top screen (`source/bottom_3ds.c`), in the
+look of the Metroid and Minish Cap ports: the drawing kit (`source/ui_kit_3ds.c`: the 5x7 pixel
+font, buttons with a press flash, the tab icons, clock/Wi-Fi/battery) is Metroid's
+`port_bottom_ui.c` moved to citro2d. It is redrawn only when what it shows changes, while a
+button flashes and once a second. Four icon tabs, chosen by touch:
+
+- **STATUS**: Wario's eight hearts and the heart gauge, coins, the escape timer; the passage and
+  level being played with this attempt's jewel pieces (the jewel's four quarters), CD and
+  Keyzer; the score and difficulty; **PAUSE/RESUME**, which presses START for the game.
+- **MAP**: the six passages as buttons (the one being played until another is tapped); the
+  chosen passage's levels and boss with what the save has collected.
+- **OPTIONS**: Full View and the picture size as toggle buttons, kept in `settings.cfg` in the
+  data folder (`source/settings_3ds.c`, one `key=value` a line); the shortcuts; the version.
+- **DEBUG**: the counters below, once a second, the last log lines and a **SCREENSHOT** button
+  (the same files as `SITE SHOT`).
+
+The game's values are read in `source/bottom_game_3ds.c` (the game's headers and libctru's cannot
+share a file).
+
+While the FTP server receives or installs a build, a banner says so on every tab. Before the
+game starts (no ROM, a bad ROM) and on a crash, the text console has the bottom screen.
+
+### The DEBUG counters (for testing)
 
 - `frame` / `steps`: frames run, and steps of the game's main loop.
 - `fps`, `I/O traps/frame`: every access the game makes to a GBA register goes through the
@@ -59,6 +84,22 @@ the faulting address, the instruction as `exe+OFFSET`) and shows it.
 - **Picture** (`source/video_3ds.c`, `source/gpu/`): Minish Cap's PICA200 GBA renderer draws the
   frame on the GPU. No software renderer.
 - **Sound** (`source/audio_3ds.c`): the PC port's model of the GBA sound hardware, to NDSP.
+
+## FTP
+
+The game runs an FTP server on port 5000 (Minish Cap's, `source/ftp_server_3ds.c`); the bottom
+screen shows its address. Anonymous, one client at a time, passive mode, the SD card as `/`; the
+game's files are in `/3ds/Wario Land 4 3DS/` (`log.txt`, `crash.txt`, `wl4.sav`). `FTP=0` in the
+Makefile builds without it.
+
+- `SITE INSTALL <path>`: installs that CIA (this game's title only) and restarts the game into it
+  after 10 s; the bottom screen shows the progress. From the PC:
+  `curl -T wl4-3ds.cia -Q "+ALLO <size>" -Q "-SITE INSTALL /3ds/Wario Land 4 3DS/update.cia" "ftp://IP:5000/3ds/Wario%20Land%204%203DS/update.cia"`
+- `SITE KEYS <A+B+LEFT|NONE> [frames]`: holds 3DS buttons for N frames.
+- `SITE SHOT`: the screens as shown, to `debug/shot-top.bmp` and `debug/shot-bottom.bmp`.
+- `SITE STATE`: frame, steps, fps, Full View, the game's mode and sub-mode.
+- `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses
+  (`0x03000C3C`) are translated into the GBA block.
 
 ## Full View
 

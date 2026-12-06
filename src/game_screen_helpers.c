@@ -35,8 +35,15 @@ void m4aMPlayFadeOutTemporarily();
 #define SE_HURRY_UP_SWITCH 0xD9
 
 struct AGB_ALIGN DmaRegisters {
+#ifdef PORTABLE
+    // Volatile like the control word: a compiler may otherwise store the addresses after the
+    // control write that starts the transfer (GCC for ARM does, in LoadRoomBackgrounds).
+    volatile GBA_PTR(const void*) source;
+    volatile GBA_PTR(void*) destination;
+#else
     GBA_PTR(const void*) source;
     GBA_PTR(void*) destination;
+#endif
     vu32 control;
 };
 

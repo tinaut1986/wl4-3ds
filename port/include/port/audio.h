@@ -12,8 +12,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define PORT_AUDIO_RATE 65536  // samples per second, SOUNDBIAS's 8-bit resolution
-#define PORT_AUDIO_CYCLES_PER_SAMPLE 256
+// Samples per second: SOUNDBIAS's 8-bit resolution, or (a build may choose it) the GBA's
+// default 9-bit resolution, 32768 Hz, which halves the work (the 3DS, for the Old 3DS).
+#ifndef PORT_AUDIO_RATE
+#define PORT_AUDIO_RATE 65536
+#endif
+#define PORT_AUDIO_CYCLES_PER_SAMPLE (16777216 / PORT_AUDIO_RATE)
 
 // Puts the sound hardware in the state the BIOS leaves.
 void PortAudioReset(void);
