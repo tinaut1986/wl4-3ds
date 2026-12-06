@@ -24,15 +24,19 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - The crash screen hangs before it writes `crash.txt`/`crash-io.txt` and before its restart
     loop (SITE RESTART does nothing there); needs a look.
   - A stretch of the demo runs at 30 fps with game logic at ~500 ms/s (mode 8), cause unknown.
-  - Old 2DS (2026-12-06, `perf/old3ds-60fps`, D13): the level of state 3 at 60 fps with ~390 ms/s
-    free; the demo at 53-56 fps with as much free: spikes, 6-12 frames a second late, the
-    slowest ~20 ms with ~15 of it video, mostly MAPS (map geometry rebuilt when a layer's scroll
-    crosses a tile edge). GPU drawing 3-6 ms a frame, not the limit.
+  - Old 2DS (2026-12-06, `perf/old3ds-60fps`, D13, .18): the level of state 3 at 60 fps with
+    ~390 ms/s free, slowest frame 13 ms; the demo at 59-60 fps, no late frames (it was 53-56 with
+    6-12 late a second before the map patch). With Full View on (.24), the level is at 59-60 fps
+    standing and running, ~180 ms/s free, slowest frame 16-17 ms. GPU drawing 3-6 ms a frame.
+  - Old 2DS, 2026-12-06: once, after an install, the game froze at start (frame 164, mode 0/5;
+    watchdog: last I/O in `PollInput` from `CheckSoftReset`). The New 3DS, the same evening,
+    stopped answering with Luma's exception screen; its dump (`crash_dump_00000008`) is a
+    prefetch abort in kernel mode (pc 0x10000, last fault 0x088480D4). Neither reproduced.
+    Later that evening the New 3DS twice did not come back after an install's restart; it
+    needs relaunching by hand (it is on .18).
   - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
     the output sample (no clipping found on the PC); waiting for their ear.
   - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
-  - Full View in levels: the backgrounds are black past x=240 (only sprites there) and it runs
-    at 30 fps (video ~460 ms/s). Without Full View the level runs at 60 fps.
   - The first entry into a level crashed (fixed in `fix/first-level-crash`, BIOS open bus and
     28-bit fault addresses); the vortex scene before it was black at ~2 fps once, not seen since.
 - **Waiting for the owner:** listen to the low sounds on .54. Decide D6 (GPL).
@@ -42,7 +46,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
-| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check | in progress; New 3DS (no speedup) and Old 2DS |
+| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | in progress, not pushed; .24 on the Old 2DS, .18 on the New 3DS |
 
 ## Decisions log
 
@@ -142,7 +146,21 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   at 240 px the BG rings are off by design (`width <= 240`), so backgrounds are quads per tile,
   kept while the tilemap window is unchanged and rebuilt (~7 ms for the layers together on the
   Old 2DS) when a scroll crosses a tile edge; OBJ ~100 ms/s in the level. Full View: 30 fps,
-  "draw" (the CPU issuing GPU commands) ~7 ms a frame.
+  "draw" (the CPU issuing GPU commands) ~7 ms a frame. Second step, the map geometry: a 2-tile
+  margin around the window, slots[] without repeats (MAPS in the level 71 -> ~49 ms/s), and a
+  tilemap or window change patches the layer, reusing the slot of every quad whose map position
+  holds the same entry (tilemap rebuilds in the demo ~10/s -> under 1/s; late frames 4-6 a second
+  -> 0-1). Turning the rings on at 240 px was tried: MAPS 225-264 ms/s, far worse. What MAPS
+  still costs is mostly the per-frame check of animated tiles (`retain_tiles_current` plus
+  `retain_refresh`, ~40-110 ms/s in the demo); a per-frame changed-block map of VRAM shared by
+  the layers is the next idea. Third step: that map (1 KiB blocks of VRAM, digested once a
+  frame; each layer and slot knows its blocks), MAPS in the demo ~76 -> ~64 ms/s. Full View was
+  broken in levels and slow: the paging camera never ended when the wide clamp already put it on
+  target (camera.c, PORTABLE), the 3DS frontend left the wide shadow base tiles at 0 so the rings
+  drew nothing past x=240, and ~110 OAM entries the game parks at Y 255/X 255 (ResetFreeOam) fell
+  inside the 400-pixel view, one batch each (134 batches a frame instead of ~24, draw ~6.8 ms):
+  the frontend marks them hidden (`objHidden`). Old 2DS, Full View level 30 -> 59-60 fps; what is
+  left of video there is the ring build (~3 ms a frame for the cells, ~1.3 the digest).
 - **D12 (2026-12-06) Save states independent of the build.** Owner: "que no dependan de la
   versión que hay instalada". Everything the game keeps is in GBA memory at fixed addresses (the
   3DS block is at constant addresses too), ROM data is read at its ROM address and function
