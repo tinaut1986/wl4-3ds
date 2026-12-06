@@ -72,6 +72,8 @@ static unsigned sBuildBuffer, sDrawnBuffer = 1;
 static uint32_t sSliceGeneration[4], sBufferSliceGeneration[2][4];
 static uint16_t* sAtlasShadow;
 static uint16_t* sRingShadow[PPU_GPU3DS_RING_COUNT];
+/* The shadow is in linear memory: the commit moves it into the texture with the GPU's DMA. */
+static bool sRingShadowLinear[PPU_GPU3DS_RING_COUNT];
 static uint32_t sRingCells[PPU_GPU3DS_RING_CELLS / 32];
 static bool sCommitPending;
 /* The second vertex buffer and the copies could be allocated: without them the build writes
@@ -248,8 +250,10 @@ void PortPpuGpu3DS_Shutdown(void) {
     free(sAtlasShadow);
     sAtlasShadow = NULL;
     for (unsigned ring = 0; ring < PPU_GPU3DS_RING_COUNT; ++ring) {
-        free(sRingShadow[ring]);
+        if (sRingShadowLinear[ring]) linearFree(sRingShadow[ring]);
+        else free(sRingShadow[ring]);
         sRingShadow[ring] = NULL;
+        sRingShadowLinear[ring] = false;
     }
     sCommitPending = false;
     free(sCache);
@@ -506,6 +510,16 @@ bool PortPpuGpu3DS_Init(void) {
         C3D_TexFlush(&sRingTex[ring]);
         C3D_TexSetFilter(&sRingTex[ring], GPU_NEAREST, GPU_NEAREST);
         C3D_TexSetWrap(&sRingTex[ring], GPU_REPEAT, GPU_REPEAT);
+        /* The shadow moves to linear memory while 4 MiB of it stay free for the rest. */
+        if (sCanBuildAhead && !sRingShadowLinear[ring] && linearSpaceFree() > sRingTex[ring].size + (4u << 20)) {
+            uint16_t* const linear = linearMemAlign(sRingTex[ring].size, 0x80);
+            if (linear) {
+                memset(linear, 0, sRingTex[ring].size);
+                free(sRingShadow[ring]);
+                sRingShadow[ring] = linear;
+                sRingShadowLinear[ring] = true;
+            }
+        }
         PpuGpu3DS_RingSetStorage(sCache, ring, sCanBuildAhead ? sRingShadow[ring] : (uint16_t*)sRingTex[ring].data);
     }
 
@@ -797,6 +811,22 @@ static bool CommitRings(void) {
         size_t offset, bytes;
         if (!sRingTex[ring].data || !PpuGpu3DS_RingTakeDirty(sCache, ring, &offset, &bytes, sRingCells)) continue;
         uint16_t* const texels = (uint16_t*)sRingTex[ring].data;
+        if (sRingShadow[ring] && sRingShadowLinear[ring]) {
+            /* The GPU's DMA copies the span, after the cache has written the shadow back; the GPU
+             * finished the frame before (the commit follows FrameBegin) and runs the copy before
+             * this frame's drawing, in queue order. The shadow holds every cell, so the clean
+             * cells in the span are copied as they are. No CPU copy, and the texture is never in
+             * the CPU's cache. */
+            if (!Platform3DS_CleanDataCache((uint8_t*)sRingShadow[ring] + offset, bytes)) return false;
+            /* One line of the whole span, no gap: a plain copy (line sizes count 16 bytes). */
+            const u32 dim = GX_BUFFER_DIM((u32)(bytes >> 4u), 0u);
+            if (R_FAILED(GX_TextureCopy((u32*)(void*)((uint8_t*)sRingShadow[ring] + offset), dim,
+                                        (u32*)(void*)((uint8_t*)texels + offset), dim, bytes, GX_TRANSFER_RAW_COPY(1))))
+                return false;
+            sStats.atlasFlushBytes += bytes;
+            ++sStats.atlasFlushCalls;
+            continue;
+        }
         if (sRingShadow[ring]) {
             const unsigned firstCell = (unsigned)(offset / (64u * sizeof(uint16_t)));
             const unsigned lastCell = firstCell + (unsigned)(bytes / (64u * sizeof(uint16_t))) - 1u;

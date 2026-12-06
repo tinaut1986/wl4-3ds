@@ -367,6 +367,8 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
             PortPpuGpu3DSStats gpu;
             PortPpuGpu3DS_GetStats(&gpu);
             if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " commitus=%llu", (unsigned long long)(gpu.flushTicks / CPU_TICKS_PER_USEC));
+            if (n > 0 && (unsigned)n < cap)
                 n += snprintf(reply + n, cap - n, " miss=%lu,%lu,%lu,%lu,%lu,%lu refreshes=%lu patches=%lu rebuilds=%lu,%lu,%lu,%lu,%lu",
                               (unsigned long)gPpuGpu3DSPatchMiss[0], (unsigned long)gPpuGpu3DSPatchMiss[1],
                               (unsigned long)gPpuGpu3DSPatchMiss[2], (unsigned long)gPpuGpu3DSPatchMiss[3],
