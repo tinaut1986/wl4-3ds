@@ -53,7 +53,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
-| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene ~44 fps, not merged); PROFILE build of 30f9e7d on the Old 2DS, .18 on the New 3DS |
+| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene ~44 fps, not merged); PROFILE build of cda3f37 on the Old 2DS, .18 on the New 3DS |
 
 ## Decisions log
 
@@ -171,7 +171,15 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   recoloured cell ~2 us, so no rework of the CPU path brings that frame under ~4-5 ms. Kept:
   ring rows compared with the map in place, word by word (0.75 -> 0.43 ms a frame); going
   through the cells a column at a time (the ring's memory order) changed nothing and was
-  dropped. Portal 45-48 fps, level 60.
+  dropped. Portal 45-48 fps, level 60. Owner chose spreading the recolouring: a per-frame budget,
+  cells only one palette step behind and only for banks whose steps come two frames apart or
+  more. It made the portal slower (36-44): every bank steps ~every 4 drawn frames but not
+  together, the average recolour load alone is ~2.5 ms a frame, and the waiting rows are gone
+  through again each frame. Dropped. Kept instead: the rings' shadows in linear memory and the
+  commit by `GX_TextureCopy` (0.93 -> 0.28 ms a frame), portal 47-48. Found on the way: the
+  ring key's generation overlapped its palette-free bit (after 8192 steps of a bank its cells
+  kept their colours); fixed. The escape's tint stays the one load that keeps that scene under
+  60 on an Old 3DS; what is left is drawing it on the GPU (not exact where a channel clamps).
 - **D16 (2026-12-06) Raster effects without the register emulation.** Owner: the escape (portal
   open, timer running) "va muy mal" on the Old 2DS: 26-28 steps a second. Timed on the console:
   the HBlank interrupt took ~300 ms a second, 228 lines a frame of the escape ripple
