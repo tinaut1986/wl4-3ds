@@ -9,6 +9,7 @@
 #include "port/gba_memory.h"
 #include "port/host_address.h"
 #include "port/os.h"
+#include "port/profile.h"
 #include "port/save_state.h"
 #include "port/x86_access.h"
 
@@ -153,6 +154,8 @@ void PortIoRaiseInterrupt(uint16_t flags)
 
 static void DmaRunTimed(int timing);
 
+unsigned int gPortPerfSkip;
+
 unsigned int PortIoAdvance(void)
 {
     uint16_t status = PortIoRead16(REG_DISPSTAT);
@@ -160,17 +163,19 @@ unsigned int PortIoAdvance(void)
 
     if (!sInHBlank) {
         sInHBlank = 1;
-        if (sHBlankHandler != NULL)
+        if (sHBlankHandler != NULL && !(gPortPerfSkip & PORT_PERF_SKIP_HBLANK))
             sHBlankHandler(sLine);
-        PortAudioRun(HBLANK_START_CYCLES);
-        if (sLine < VISIBLE_LINES)
+        if (!(gPortPerfSkip & PORT_PERF_SKIP_APU))
+            PortAudioRun(HBLANK_START_CYCLES);
+        if (sLine < VISIBLE_LINES && !(gPortPerfSkip & PORT_PERF_SKIP_DMA))
             DmaRunTimed(DMA_AT_HBLANK);
         if (status & DISPSTAT_HBLANK_IRQ)
             PortIoRaiseInterrupt(INTR_HBLANK);
         events |= PORT_IO_HBLANK_STARTED;
     } else {
         sInHBlank = 0;
-        PortAudioRun(LINE_CYCLES - HBLANK_START_CYCLES);
+        if (!(gPortPerfSkip & PORT_PERF_SKIP_APU))
+            PortAudioRun(LINE_CYCLES - HBLANK_START_CYCLES);
         sLine = (sLine + 1) % LINES;
         if (sLine == VBLANK_FIRST_LINE) {
             DmaRunTimed(DMA_AT_VBLANK);
@@ -446,6 +451,10 @@ static void BeforeAccess(uintptr_t address, int isWrite, uintptr_t pc)
     sTrapPc = pc;
     if (offset >= PORT_IO_SIZE)
         return;
+    // The sound hardware runs behind (PortAudioFlush): bring it up to now before the game
+    // reads or changes it, its timers included.
+    if ((offset + 3 >= REG_SOUND_FIRST && offset < REG_SOUND_END) || (offset + 3 >= 0x100 && offset < 0x110))
+        PortAudioFlush();
     if (!isWrite && Touches(offset, REG_DISPSTAT, 4) && !PortFrameInInterrupt()) {
         // Advance ordinary display polls so scanline waits finish. IRQ callbacks instead
         // read the event being handled. Advancing there can consume VBlank inside an HBlank

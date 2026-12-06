@@ -445,6 +445,8 @@ int main(void)
     gameTicks = videoTicks = audioTicks = 0;
     while (running && aptMainLoop()) {
         u64 now, t0, t1, t2, t3;
+        static u64 lastT0, worstWork, worstGame;
+        static unsigned lateFrames;
         u32 held, down;
 
         hidScanInput();
@@ -494,12 +496,27 @@ int main(void)
         t1 = svcGetSystemTick();
         Video3dsRenderFrame();
         t2 = svcGetSystemTick();
+#if defined(WL4_3DS_FTP) && defined(PPU_GPU3DS_PROFILE)
+        DebugLink_FramePhases(t2 - t1 - Video3dsFrameWaitTicks());
+#endif
         Audio3dsFrame();
         PortSaveFrame();
         t3 = svcGetSystemTick();
         gameTicks += t1 - t0;
         videoTicks += t2 - t1;
         audioTicks += t3 - t2;
+        {
+            // The frame's CPU work without the GPU wait, and frames that took more than one
+            // refresh from start to start (1.5 refreshes, for the jitter).
+            u64 work = t3 - t0 - Video3dsFrameWaitTicks();
+            if (work > worstWork) {
+                worstWork = work;
+                worstGame = t1 - t0;
+            }
+            if (lastT0 != 0 && t0 - lastT0 > CPU_TICKS_PER_MSEC * 25)
+                lateFrames++;
+            lastT0 = t0;
+        }
 
         now = osGetTime();
         if (now - last >= 1000) {
@@ -510,9 +527,15 @@ int main(void)
             // Where each second went, in ms: game logic, video, audio and saves.
             {
                 u64 wait = Video3dsTakeWaitTicks();
+                unsigned gpuAverage, gpuWorst;
                 DebugLink_SetTimes((unsigned)(gameTicks / CPU_TICKS_PER_MSEC),
                                    (unsigned)((videoTicks - wait) / CPU_TICKS_PER_MSEC),
                                    (unsigned)(wait / CPU_TICKS_PER_MSEC), (unsigned)(audioTicks / CPU_TICKS_PER_MSEC));
+                Video3dsTakeGpuTimes(&gpuAverage, &gpuWorst);
+                DebugLink_SetFrameStats((unsigned)(worstWork * 10 / CPU_TICKS_PER_MSEC),
+                                        (unsigned)(worstGame * 10 / CPU_TICKS_PER_MSEC), lateFrames, gpuAverage, gpuWorst);
+                worstWork = 0;
+                lateFrames = 0;
             }
             gameTicks = videoTicks = audioTicks = 0;
             // The console joins Wi-Fi a few seconds after an application starts: until the

@@ -21,6 +21,9 @@ enum {
      * buffer, so a layer that has not changed keeps last frame's vertices
      * while its neighbours are rebuilt. */
     PPU_GPU3DS_MAP_MAX_QUADS = 1024,
+    /* Tiles of map geometry built past each side of what is visible, so small
+     * scrolls keep the layer's quads (build_bg_map). */
+    PPU_GPU3DS_MAP_MARGIN = 2,
     PPU_GPU3DS_MAP_SLICE_VERTICES = PPU_GPU3DS_MAP_MAX_QUADS * 4,
     PPU_GPU3DS_MAP_SLICE_INDICES = PPU_GPU3DS_MAP_MAX_QUADS * 6,
     PPU_GPU3DS_MAP_TILE_SNAPSHOT = 24576,
@@ -103,6 +106,13 @@ typedef struct PpuGpu3DSRetainedMap {
      * full copy, and far beats checking each tile against its scattered
      * cache entry. */
     uint32_t tileFirst, tileLast;
+    /* The tilemap entry and atlas slot of each quad, row by row, as the last
+     * build_bg_map made them; quadCount is rows * cols once a build finished,
+     * 0 otherwise. A tilemap edit (a level streaming in its next column)
+     * then redoes only the quads whose entry changed (wl4-3ds D13). */
+    uint16_t quadEntry[PPU_GPU3DS_MAP_MAX_QUADS];
+    uint16_t quadSlot[PPU_GPU3DS_MAP_MAX_QUADS];
+    uint16_t quadCount;
     bool valid;
 } PpuGpu3DSRetainedMap;
 
@@ -175,13 +185,6 @@ typedef struct PpuGpu3DSCache {
     /* Packed 4bpp banks. Tiles decoded back to back almost always share a
      * bank, so the sixteen packs that begin a decode are done once per bank
      * per change instead of once per tile. Indexed [domain][bank]. */
-    /* Ranges verified against VRAM already this frame. Retained layers share
-     * character data heavily -- one layer's range is routinely a subset of
-     * another's -- so the same bytes were compared two and three times over. */
-    uint32_t verifiedFirst[MODE1_GBA_BG_COUNT];
-    uint32_t verifiedLast[MODE1_GBA_BG_COUNT];
-    uint32_t verifiedFrame;
-    unsigned verifiedCount;
     /* Parallel to entries[]: see PpuGpu3DSCacheEntry. */
     uint8_t sources[PPU_GPU3DS_SLOT_COUNT][64];
     uint16_t bankLut[2][16][16];
@@ -284,6 +287,9 @@ typedef struct PpuGpu3DSFrameView {
      * mode1_obj_y_wrap_threshold, and the port's per-entry metadata. */
     int objYWrap;
     const uint8_t* objYNegative;
+    /* Entries the frontend marks as not shown at all: a view wider than the GBA's
+     * reaches OAM positions the game uses to park unused entries. */
+    const uint8_t* objHidden;
     bool objClipEnable;
     const uint8_t* objClipMark;
     int objClipY;
@@ -527,6 +533,9 @@ extern volatile uint8_t gPpuGpu3DSBandMergeDisable;
 extern uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits;
 extern volatile uint8_t gPpuGpu3DSRingDisable, gPpuGpu3DSRingMemoDisable;
 extern uint32_t gPpuGpu3DSBankChanges[16];
+/* Layers patched instead of rebuilt, and why a patch was refused (build_bg_map). */
+extern uint32_t gPpuGpu3DSMapPatches;
+extern uint32_t gPpuGpu3DSPatchMiss[6];
 void PpuGpu3DS_SetMapSpaceEnabled(bool enabled);
 /* Gives view ring `index` (bg * 2 + variant) its storage in `pixels` (256 x 512 RGBA5551, 256 KiB); NULL takes it away. */
 void PpuGpu3DS_RingSetStorage(PpuGpu3DSCache* cache, unsigned index, uint16_t* pixels);

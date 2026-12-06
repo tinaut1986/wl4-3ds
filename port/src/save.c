@@ -17,7 +17,8 @@ static char sPath[1024];
 static char sError[1792];
 static int sOpen;
 static uint8_t sWritten[SAVE_SIZE];  // last successfully persisted SRAM
-static uint8_t sSeen[SAVE_SIZE];     // latest SRAM, including changes made during a failure
+static uint32_t sSeenWords[SAVE_SIZE / 4];  // latest SRAM, including changes made during a failure
+#define sSeen ((uint8_t *)sSeenWords)
 static unsigned int sQuietFrames, sRetryFrames;
 static int sPending;  // sSeen may differ from sWritten (saves comparing them every frame)
 
@@ -110,14 +111,40 @@ int PortSaveOpen(const char *path)
     return 0;
 }
 
+// SRAM is looked at a slice a frame. The 3DS build takes eighths (PORT_SAVE_SLICES 8 in its
+// Makefile): reading all 32 KiB and its copy every frame took it ~0.5 ms, memory bound. A save
+// is written after QUIET_FRAMES without a change, by which time every slice has been looked at
+// three times or more. Elsewhere all of it each frame, the timing the save tests check.
+#ifndef PORT_SAVE_SLICES
+#define PORT_SAVE_SLICES 1
+#endif
+#define SLICES PORT_SAVE_SLICES
+#define SLICE_WORDS (SAVE_SIZE / 4 / SLICES)
+static unsigned int sSlice;
+
+// Whether this frame's slice of SRAM still holds what was seen; if not, it is taken as seen.
+static int SliceUnchanged(void)
+{
+    const uint32_t *a = (const uint32_t *)SRAM + sSlice * SLICE_WORDS;
+    uint32_t *b = sSeenWords + sSlice * SLICE_WORDS;
+    unsigned int i;
+
+    sSlice = (sSlice + 1) % SLICES;
+    for (i = 0; i < SLICE_WORDS; i += 4)
+        if ((a[i] ^ b[i]) | (a[i + 1] ^ b[i + 1]) | (a[i + 2] ^ b[i + 2]) | (a[i + 3] ^ b[i + 3])) {
+            memcpy(b, a, SLICE_WORDS * 4);
+            return 0;
+        }
+    return 1;
+}
+
 void PortSaveFrame(void)
 {
     if (!sOpen)
         return;
     if (sRetryFrames)
         sRetryFrames--;
-    if (memcmp(SRAM, sSeen, SAVE_SIZE) != 0) {
-        memcpy(sSeen, SRAM, SAVE_SIZE);
+    if (!SliceUnchanged()) {
         sQuietFrames = 0;
         sPending = 1;
     } else if (sQuietFrames < QUIET_FRAMES) {

@@ -2164,3 +2164,21 @@ void PortPpuGpu3DS_FinishParityCheck(void) {
      * the session turned a few odd pixels into 25 fps and no wide view. */
     ++sStats.parityFailures;
 }
+
+#ifdef PPU_GPU3DS_PROFILE
+/* SITE PHASES: the batches of the last frame built, by layer (BG0-3, OBJ, backdrop), with a blend
+ * effect, and how many follow one of the same layer, texture and effect (could share a draw). */
+void PortPpuGpu3DS_BatchHistogram(uint32_t out[9]) {
+    memset(out, 0, 9 * sizeof(uint32_t));
+    for (size_t i = 0; i < sCommands.batchCount; ++i) {
+        const PpuGpu3DSBatch* b = &sCommands.batches[i];
+        if (b->layer < 6u) ++out[b->layer];
+        if (b->effect != PPU_GPU3DS_EFFECT_NONE) ++out[6];
+        if (i > 0) {
+            const PpuGpu3DSBatch* p = &sCommands.batches[i - 1];
+            if (p->layer == b->layer && p->texture == b->texture && p->effect == b->effect) ++out[7];
+        }
+    }
+    out[8] = (uint32_t)sCommands.batchCount;
+}
+#endif

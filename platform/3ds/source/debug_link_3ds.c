@@ -59,6 +59,55 @@ static volatile unsigned sFps, sGameMs, sVideoMs, sWaitMs, sAudioMs;
 // port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
 static uint64_t sProfileTicks[PORT_PROFILE_COUNT];
 static volatile unsigned sProfileMs[PORT_PROFILE_COUNT];
+// The last second's worst frame of CPU work, frames late (more than a refresh), and the GPU's
+// average and worst drawing time, in tenths of a ms.
+static volatile unsigned sWorstTenths, sWorstGame, sLate, sGpuAverage, sGpuWorst;
+
+#ifdef PPU_GPU3DS_PROFILE
+#include "port_ppu_gpu_3ds.h"
+#include "port_ppu_gpu_3ds_model.h"
+
+static const char *const kPhaseNames[PPU_GPU3DS_PHASE_COUNT] = {
+    "bands", "merge", "maps", "mapsig", "mapretain", "scene", "objwin", "regions", "bg", "obj", "decode",
+    "ringdigest", "ringcells",
+};
+static double sPhaseLast[PPU_GPU3DS_PHASE_COUNT], sPhaseSum[PPU_GPU3DS_PHASE_COUNT],
+    sPhaseWorst[PPU_GPU3DS_PHASE_COUNT];
+static unsigned long long sPhaseWorstVideo;
+// What SITE PHASES shows: the last whole second, in microseconds.
+static volatile unsigned sPhaseSumUs[PPU_GPU3DS_PHASE_COUNT], sPhaseWorstUs[PPU_GPU3DS_PHASE_COUNT],
+    sPhaseWorstVideoUs;
+
+void DebugLink_FramePhases(unsigned long long videoTicks)
+{
+    double frame[PPU_GPU3DS_PHASE_COUNT];
+    unsigned int i;
+
+    for (i = 0; i < PPU_GPU3DS_PHASE_COUNT; i++) {
+        frame[i] = gPpuGpu3DSPhase[i] - sPhaseLast[i];
+        sPhaseLast[i] = gPpuGpu3DSPhase[i];
+        sPhaseSum[i] += frame[i];
+    }
+    if (videoTicks > sPhaseWorstVideo) {
+        sPhaseWorstVideo = videoTicks;
+        memcpy(sPhaseWorst, frame, sizeof(frame));
+    }
+}
+
+static void PhasesSecond(void)
+{
+    unsigned int i;
+
+    for (i = 0; i < PPU_GPU3DS_PHASE_COUNT; i++) {
+        sPhaseSumUs[i] = (unsigned)(sPhaseSum[i] * 1000.0 / CPU_TICKS_PER_MSEC);
+        sPhaseWorstUs[i] = (unsigned)(sPhaseWorst[i] * 1000.0 / CPU_TICKS_PER_MSEC);
+        sPhaseSum[i] = sPhaseWorst[i] = 0.0;
+    }
+    sPhaseWorstVideoUs = (unsigned)(sPhaseWorstVideo * 1000 / CPU_TICKS_PER_MSEC);
+    sPhaseWorstVideo = 0;
+}
+#endif
+
 
 
 /* Injected buttons, written by the FTP thread, read by the main thread. */
@@ -187,18 +236,22 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         return true;
     }
     if (!strcmp(verb, "STATE")) {
-        unsigned long back[3];
+        unsigned long back[3], kernelTraps, patched, unpatched;
         Os3dsFaultBack(back);
+        Os3dsPatchStats(&kernelTraps, &patched, &unpatched);
         const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
         const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
         snprintf(reply, cap,
                  "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
-                 " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u | fault pc+0 %lu -8 %lu -4 %lu",
+                 " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u logic=%u | ktraps=%lu patched=%lu"
+                 " unpatched=%lu skip=%u | worst=%u.%u (game %u.%u) late=%u gpu=%u.%u gpuworst=%u.%u | fault pc+0 %lu -8 %lu -4 %lu",
                  PortFrameCount(), PortFrameSteps(), sFps, PortViewFullViewOption(), PortViewWidth(),
                  PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs,
                  sProfileMs[PORT_PROFILE_SOUND_MAIN], sProfileMs[PORT_PROFILE_APU], sProfileMs[PORT_PROFILE_HBLANK],
                  sProfileMs[PORT_PROFILE_VIDEO_BUILD], sProfileMs[PORT_PROFILE_VIDEO_DRAW],
-                 sProfileMs[PORT_PROFILE_VIDEO_BOTTOM], back[0], back[1], back[2]);
+                 sProfileMs[PORT_PROFILE_VIDEO_BOTTOM], sProfileMs[PORT_PROFILE_GAME_LOGIC], kernelTraps, patched,
+                 unpatched, gPortPerfSkip, sWorstTenths / 10, sWorstTenths % 10, sWorstGame / 10, sWorstGame % 10, sLate, sGpuAverage / 10,
+                 sGpuAverage % 10, sGpuWorst / 10, sGpuWorst % 10, back[0], back[1], back[2]);
         return true;
     }
     if (!strcmp(verb, "PEEK")) {
@@ -239,6 +292,62 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         sPokeAddress = (uintptr_t)address;
         sPokeLength = (unsigned)length;
         RunOnMainThread(LINK_OP_POKE, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "PHASES")) {
+#ifdef PPU_GPU3DS_PROFILE
+        int n = snprintf(reply, cap, "200 us, last second (slowest video frame %u):", sPhaseWorstVideoUs);
+        unsigned int i;
+        for (i = 0; i < PPU_GPU3DS_PHASE_COUNT && n > 0 && (unsigned)n < cap; i++)
+            n += snprintf(reply + n, cap - n, " %s=%u(%u)", kPhaseNames[i], sPhaseSumUs[i], sPhaseWorstUs[i]);
+        if (n > 0 && (unsigned)n < cap)
+        {
+            // Totals since the start: map rebuilds by reason (new, tilemap, palette, tiles, window).
+            PortPpuGpu3DSStats gpu;
+            PortPpuGpu3DS_GetStats(&gpu);
+            if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " miss=%lu,%lu,%lu,%lu,%lu,%lu refreshes=%lu patches=%lu rebuilds=%lu,%lu,%lu,%lu,%lu",
+                              (unsigned long)gPpuGpu3DSPatchMiss[0], (unsigned long)gPpuGpu3DSPatchMiss[1],
+                              (unsigned long)gPpuGpu3DSPatchMiss[2], (unsigned long)gPpuGpu3DSPatchMiss[3],
+                              (unsigned long)gPpuGpu3DSPatchMiss[4], (unsigned long)gPpuGpu3DSPatchMiss[5],
+                              (unsigned long)gpu.mapRefreshes, (unsigned long)gPpuGpu3DSMapPatches,
+                              (unsigned long)gpu.mapRebuildReason[0], (unsigned long)gpu.mapRebuildReason[1],
+                              (unsigned long)gpu.mapRebuildReason[2], (unsigned long)gpu.mapRebuildReason[3],
+                              (unsigned long)gpu.mapRebuildReason[4]);
+            // The last frame's bands and vertices, and the batches drawn since the start.
+            if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " bandsn=%lu verts=%lu batches=%llu",
+                              (unsigned long)gpu.lastBands, (unsigned long)gpu.lastVertices,
+                              (unsigned long long)gpu.batches);
+            {
+                extern void PortPpuGpu3DS_BatchHistogram(uint32_t out[9]);
+                uint32_t h[9];
+                PortPpuGpu3DS_BatchHistogram(h);
+                if (n > 0 && (unsigned)n < cap)
+                    n += snprintf(reply + n, cap - n, " last=%lu bg=%lu,%lu,%lu,%lu obj=%lu bd=%lu fx=%lu same=%lu",
+                                  (unsigned long)h[8], (unsigned long)h[0], (unsigned long)h[1], (unsigned long)h[2],
+                                  (unsigned long)h[3], (unsigned long)h[4], (unsigned long)h[5], (unsigned long)h[6],
+                                  (unsigned long)h[7]);
+            }
+        }
+        if (n > 0 && (unsigned)n < cap)
+            snprintf(reply + n, cap - n, " ringwhy=%u%u%u%u", (unsigned)gPpuGpu3DSRingWhy[0],
+                     (unsigned)gPpuGpu3DSRingWhy[1], (unsigned)gPpuGpu3DSRingWhy[2], (unsigned)gPpuGpu3DSRingWhy[3]);
+#else
+        snprintf(reply, cap, "502 A PROFILE=1 build has the renderer's phases.");
+#endif
+        return true;
+    }
+#ifdef PPU_GPU3DS_PROFILE
+    if (!strcmp(verb, "RINGS")) {
+        gPpuGpu3DSRingDisable = (uint8_t)strtoul(args, NULL, 0);
+        snprintf(reply, cap, "200 BG rings off for layers 0x%x.", (unsigned)gPpuGpu3DSRingDisable);
+        return true;
+    }
+#endif
+    if (!strcmp(verb, "PERF")) {
+        gPortPerfSkip = (unsigned)strtoul(args, NULL, 0);
+        snprintf(reply, cap, "200 Skipping 0x%x (1 APU, 2 HBlank handler, 4 timed DMA).", gPortPerfSkip);
         return true;
     }
     if (!strcmp(verb, "STATESAVE")) {
@@ -341,9 +450,23 @@ void PortProfileAdd(enum PortProfileSlot slot, uint64_t ticks)
     sProfileTicks[slot] += ticks;
 }
 
+void DebugLink_SetFrameStats(unsigned worstTenths, unsigned worstGameTenths, unsigned late, unsigned gpuAverageTenths,
+                             unsigned gpuWorstTenths)
+{
+    sWorstTenths = worstTenths;
+    sWorstGame = worstGameTenths;
+    sLate = late;
+    sGpuAverage = gpuAverageTenths;
+    sGpuWorst = gpuWorstTenths;
+}
+
 void DebugLink_SetTimes(unsigned gameMs, unsigned videoMs, unsigned waitMs, unsigned audioMs)
 {
     unsigned int i;
+
+#ifdef PPU_GPU3DS_PROFILE
+    PhasesSecond();
+#endif
 
     for (i = 0; i < PORT_PROFILE_COUNT; i++) {
         sProfileMs[i] = (unsigned)(sProfileTicks[i] / CPU_TICKS_PER_MSEC);

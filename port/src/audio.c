@@ -269,8 +269,11 @@ static void FifoTick(struct Fifo *f)
     }
 }
 
+void PortAudioFlush(void);
+
 void PortAudioSetFifoDma(int fifo, uint32_t source)
 {
+    PortAudioFlush();
     s.fifo[fifo].dma = source;
 }
 
@@ -387,19 +390,52 @@ static int NoiseOutput(int32_t cycles)
 // The hardware's output stage: a capacitor blocks DC, which the PSG's unsigned waves carry.
 static int16_t BlockDc(int side, int32_t in)
 {
-    // The same time constant at either rate: 65400/65536 per sample at 65536 Hz.
-    int64_t out = in - s.lastIn[side] + (((int64_t)s.lastOut[side] * (PORT_AUDIO_RATE == 65536 ? 65400 : 65264)) >> 16);
+    // The same time constant at either rate: 65400/65536 per sample at 65536 Hz (8175/8192),
+    // 65264/65536 at 32768 Hz (4079/4096). The small fractions keep the product in 32 bits
+    // (|lastOut| stays under 2^17), with the same result as the 64-bit product over 2^16.
+    int32_t out = in - s.lastIn[side]
+                  + (PORT_AUDIO_RATE == 65536 ? (s.lastOut[side] * 8175) >> 13 : (s.lastOut[side] * 4079) >> 12);
 
     s.lastIn[side] = in;
-    s.lastOut[side] = (int32_t)out;
+    s.lastOut[side] = out;
     return (int16_t)(out > 32767 ? 32767 : out < -32768 ? -32768 : out);
+}
+
+// What the mixing registers set, worked out once per flush (they cannot change during one).
+static struct {
+    unsigned int pan[2];      // NR51's PSG channels per side
+    int32_t psgMul[2];        // NR50's volume times the PSG scale
+    unsigned int psgShift;    // SOUNDCNT_H's PSG volume
+    int psgOn;                // SOUNDCNT_X's master enable
+    int fifoOn[2][2];         // [side][fifo]
+    unsigned int fifoShift[2];
+} sMix;
+
+static void SetUpMix(void)
+{
+    int side;
+
+    for (side = 0; side < 2; side++) {  // left, right
+        unsigned int volume = side == 0 ? s.nr50 >> 4 : s.nr50;
+        sMix.pan[side] = (side == 0 ? s.nr51 >> 4 : s.nr51) & 0xF;
+        sMix.psgMul[side] = 8 * (int32_t)(1 + (volume & 7));
+        // Direct Sound: SOUNDCNT_H's enable bits are right (bit 0) then left (bit 1).
+        sMix.fifoOn[side][0] = (s.soundcntH[1] & (side == 0 ? 2 : 1)) != 0;
+        sMix.fifoOn[side][1] = (s.soundcntH[1] & (side == 0 ? 0x20 : 0x10)) != 0;
+    }
+    // SOUNDCNT_H's PSG volume: 25%, 50%, 100% (3 is prohibited). The balance against Direct
+    // Sound is mGBA's.
+    sMix.psgShift = 4 - (s.soundcntH[0] & 3);
+    sMix.psgOn = s.enabled;
+    sMix.fifoShift[0] = !(s.soundcntH[0] & 4);
+    sMix.fifoShift[1] = !(s.soundcntH[0] & 8);
 }
 
 static void Sample(void)
 {
-    int32_t cycles = PORT_AUDIO_CYCLES_PER_SAMPLE;
+    const int32_t cycles = PORT_AUDIO_CYCLES_PER_SAMPLE;
     int out[4], side;
-    int32_t mixed[2];
+    int32_t mixed[2], fifo[2];
 
     s.sequencerTimer -= cycles;
     while (s.sequencerTimer <= 0) {
@@ -416,25 +452,26 @@ static void Sample(void)
     out[1] = SquareOutput(&s.square[1], cycles);
     out[2] = WaveOutput(cycles);
     out[3] = NoiseOutput(cycles);
-    UpdateStatus();
+    fifo[0] = s.fifo[0].area * 4 / cycles;
+    fifo[1] = s.fifo[1].area * 4 / cycles;
 
     for (side = 0; side < 2; side++) {  // left, right
-        unsigned int pan = side == 0 ? s.nr51 >> 4 : s.nr51, volume = side == 0 ? s.nr50 >> 4 : s.nr50;
+        unsigned int pan = sMix.pan[side];
         int32_t psg = 0, value;
-        int n;
 
-        for (n = 0; n < 4; n++)
-            if (pan & (1u << n))
-                psg += out[n];
-        // SOUNDCNT_H's PSG volume: 25%, 50%, 100% (3 is prohibited). The balance against
-        // Direct Sound is mGBA's.
-        psg = (psg * 8 * (int32_t)(1 + (volume & 7))) >> (4 - (s.soundcntH[0] & 3));
-        value = s.enabled ? psg : 0;
-        // Direct Sound: SOUNDCNT_H's enable bits are right (bit 0) then left (bit 1).
-        if (s.soundcntH[1] & (side == 0 ? 2 : 1))
-            value += (s.fifo[0].area * 4 / cycles) >> !(s.soundcntH[0] & 4);
-        if (s.soundcntH[1] & (side == 0 ? 0x20 : 0x10))
-            value += (s.fifo[1].area * 4 / cycles) >> !(s.soundcntH[0] & 8);
+        if (pan & 1)
+            psg += out[0];
+        if (pan & 2)
+            psg += out[1];
+        if (pan & 4)
+            psg += out[2];
+        if (pan & 8)
+            psg += out[3];
+        value = sMix.psgOn ? (psg * sMix.psgMul[side]) >> sMix.psgShift : 0;
+        if (sMix.fifoOn[side][0])
+            value += fifo[0] >> sMix.fifoShift[0];
+        if (sMix.fifoOn[side][1])
+            value += fifo[1] >> sMix.fifoShift[1];
         // The 10-bit DAC around the bias level.
         value += s.bias;
         value = value < 0 ? 0 : value > 0x3FF ? 0x3FF : value;
@@ -455,18 +492,26 @@ static void Sample(void)
 void PortAudioRun(unsigned int cycles)
 {
     s.clock += cycles;
+}
+
+void PortAudioFlush(void)
+{
     if (s.clock < PORT_AUDIO_CYCLES_PER_SAMPLE)
         return;
     SetUpTimers();
+    SetUpMix();
     while (s.clock >= PORT_AUDIO_CYCLES_PER_SAMPLE) {
         s.clock -= PORT_AUDIO_CYCLES_PER_SAMPLE;
         Sample();
     }
+    UpdateStatus();
 }
 
 size_t PortAudioTake(int16_t *frames, size_t maxFrames)
 {
     size_t n = 0;
+
+    PortAudioFlush();
 
     while (n < maxFrames && s.ringCount != 0) {
         // Up to the end of the ring, then from its start.
@@ -506,6 +551,8 @@ void PortAudioWrite(unsigned int offset, uint8_t value)
 {
     uint8_t *io = PortIoHost();
     uint8_t keep = 0xFF;  // the bits that read back
+
+    PortAudioFlush();
 
     if (offset >= REG_WAVE_RAM && offset < REG_WAVE_RAM + 16) {
         s.wave.ram[CpuWaveBank()][offset - REG_WAVE_RAM] = value;

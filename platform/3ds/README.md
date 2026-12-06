@@ -115,6 +115,11 @@ Makefile builds without it.
 - `SITE STATE`: frame, steps, fps, Full View, the game's mode and sub-mode.
 - `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses
   (`0x03000C3C`) are translated into the GBA block.
+- `SITE PERF <mask>`: skips a part of the frame to measure it by difference (1 the sound
+  hardware model, 2 the HBlank handler, 4 timed DMA); breaks sound or picture, 0 to stop.
+  SITE STATE also gives the last second's worst frame of CPU work, the frames that came late
+  and the GPU's drawing time. A build made with `PROFILE=1` adds `SITE PHASES`: the renderer's
+  phases in microseconds over the last second and in its slowest frame.
 - `SITE STATESAVE`: takes a save state now and replies its id; `SITE STATELOAD <id>` loads one;
   `SITE STATELIST` lists them as `id=frame/mode/submode`. The files can be copied to the PC and
   loaded there with `wl4 --state-load` (`port/README.md`).

@@ -718,6 +718,16 @@ activeSpecial:
     positionValue = *(u16*)(value + 0);
     limit = value;
     if (positionValue == cameraTarget) {
+#ifdef PORTABLE
+        // Full View: the clamp after the game's camera (PortClampWideCamera) can put the camera
+        // on the target by itself, e.g. a state saved without Full View and loaded with it. The
+        // steps below, which end the transition when they reach the target, then never run, and
+        // the game stayed in sub-mode 5 for good. On the GBA the camera only gets there by them.
+        if (positionAddress == 5) {
+            value = 2;
+            goto storeMode;
+        }
+#endif
         goto done;
     }
     if (positionAddress != 5) {
