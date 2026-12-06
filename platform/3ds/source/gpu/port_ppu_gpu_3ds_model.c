@@ -2294,6 +2294,10 @@ volatile uint8_t gPpuGpu3DSRingMemoDisable;
 /* Row skipping on (1) or off (0): SITE POKE for an A/B. */
 volatile uint8_t gPpuGpu3DSRingRowSkip = 1;
 static uint8_t sRingMorton[4][64];
+/* Where each 2x2 pixel block of a 4bpp tile goes, as the index of its first
+ * 32-bit word: [flips][row pair][byte column]. The layout is transposed, so a
+ * block is four consecutive texels: one source column (two rows) per word. */
+static uint8_t sRingBlock[4][4][4];
 static bool sRingMortonReady;
 
 static void ring_init_tables(void) {
@@ -2306,6 +2310,13 @@ static void ring_init_tables(void) {
                 /* Texture x runs along the map's rows, texture y along its
                  * columns. */
                 sRingMorton[flips][y * 8u + x] = PpuGpu3DS_MortonIndex(dy, dx);
+            }
+        }
+        for (unsigned pair = 0; pair < 4u; ++pair) {
+            for (unsigned column = 0; column < 4u; ++column) {
+                const unsigned dy = (flips & 2u) ? 6u - pair * 2u : pair * 2u;
+                const unsigned dx = (flips & 1u) ? 6u - column * 2u : column * 2u;
+                sRingBlock[flips][pair][column] = (uint8_t)(PpuGpu3DS_MortonIndex(dy, dx) / 2u);
             }
         }
     }
@@ -2333,13 +2344,23 @@ bool PpuGpu3DS_RingTakeDirty(PpuGpu3DSCache* cache, unsigned index, size_t* offs
 
 static uint32_t ring_chunk_digest(PpuGpu3DSCache* cache, const uint8_t* vram, unsigned chunk) {
     if (cache->chunkDigestStamp[chunk] == cache->ringStamp) return cache->chunkDigest[chunk];
-    const uint8_t* bytes = vram + (size_t)chunk * PPU_GPU3DS_RING_CHUNK;
-    uint32_t hash = 2166136261u;
-    for (unsigned offset = 0; offset < PPU_GPU3DS_RING_CHUNK; offset += 4u) {
-        uint32_t word;
-        memcpy(&word, bytes + offset, sizeof(word));
-        hash = (hash ^ word) * 16777619u;
+    /* Four FNV-1a lanes, one word in four each: the multiplies do not wait on
+     * each other, and the next lines are fetched while these are hashed (the
+     * character data is cold by the time it is looked at). */
+    const uint32_t* words = (const uint32_t*)(vram + (size_t)chunk * PPU_GPU3DS_RING_CHUNK);
+    uint32_t a = 2166136261u, b = 2166136261u ^ 1u, c = 2166136261u ^ 2u, d = 2166136261u ^ 3u;
+    for (unsigned i = 0; i < PPU_GPU3DS_RING_CHUNK / 4u; i += 8u) {
+        __builtin_prefetch(words + i + 16u);
+        a = (a ^ words[i]) * 16777619u;
+        b = (b ^ words[i + 1u]) * 16777619u;
+        c = (c ^ words[i + 2u]) * 16777619u;
+        d = (d ^ words[i + 3u]) * 16777619u;
+        a = (a ^ words[i + 4u]) * 16777619u;
+        b = (b ^ words[i + 5u]) * 16777619u;
+        c = (c ^ words[i + 6u]) * 16777619u;
+        d = (d ^ words[i + 7u]) * 16777619u;
     }
+    const uint32_t hash = ((a * 31u + b) * 31u + c) * 31u + d;
     cache->chunkDigest[chunk] = hash;
     cache->chunkDigestStamp[chunk] = cache->ringStamp;
     return hash;
@@ -2358,7 +2379,7 @@ static void ring_mark_dirty(PpuGpu3DSRing* ring, unsigned cell) {
 
 /* Decoded cells of this frame, in ordinary cached memory: the memo copies from
  * here, not from the ring's texture memory. Indexed like cache->ringMemo. */
-static uint16_t sRingMemoPixels[PPU_GPU3DS_RING_MEMO_SIZE][64];
+static uint16_t sRingMemoPixels[PPU_GPU3DS_RING_MEMO_SIZE][64] __attribute__((aligned(8)));
 
 static void ring_copy_cell(uint16_t* dest, const uint16_t* src) {
     uint32_t* d = (uint32_t*)dest;
@@ -2400,10 +2421,29 @@ static void ring_decode_cell(PpuGpu3DSCache* cache, PpuGpu3DSRing* ring, const u
             cache->bankLutGeneration[0][bankIndex] = generation;
             cache->bankLutValid[0][bankIndex] = true;
         }
-        for (unsigned pixel = 0; pixel < 64u; pixel += 2u) {
-            const uint8_t pair = source[pixel >> 1u];
-            dest[order[pixel]] = lut[pair & 0x0fu];
-            dest[order[pixel + 1u]] = lut[pair >> 4u];
+        /* Two rows at a time, a 2x2 block per byte column: each source column
+         * of the block is two adjacent texels, one 32-bit store. A vertical
+         * flip swaps the rows, a horizontal one the block's two words. Same
+         * texels as the per-pixel scatter, a third of the stores. */
+        const unsigned flips = (entry >> 10u) & 3u;
+        const unsigned swapWords = flips & 1u;
+        uint32_t* const words = (uint32_t*)dest;
+        const uint32_t* const rows = (const uint32_t*)source;
+        for (unsigned pair = 0; pair < 4u; ++pair) {
+            uint32_t top = rows[pair * 2u], bottom = rows[pair * 2u + 1u];
+            if (flips & 2u) {
+                const uint32_t swap = top;
+                top = bottom;
+                bottom = swap;
+            }
+            const uint8_t* const blocks = sRingBlock[flips][pair];
+            for (unsigned column = 0; column < 4u; ++column, top >>= 8u, bottom >>= 8u) {
+                const uint32_t left = lut[top & 0x0fu] | ((uint32_t)lut[bottom & 0x0fu] << 16u);
+                const uint32_t right = lut[(top >> 4u) & 0x0fu] | ((uint32_t)lut[(bottom >> 4u) & 0x0fu] << 16u);
+                uint32_t* const block = words + blocks[column];
+                block[swapWords] = left;
+                block[swapWords ^ 1u] = right;
+            }
         }
     } else {
         for (unsigned pixel = 0; pixel < 64u; ++pixel) {
