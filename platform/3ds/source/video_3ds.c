@@ -95,6 +95,54 @@ static bool FrameIsWide(const struct PpuLines3dsFrame *lines)
     return PortViewHeight() == PORT_VIEW_FULL_HEIGHT && lines->height == PORT_VIEW_FULL_HEIGHT;
 }
 
+// The escape's room tint (the game's BuildRoomTintPalette and UpdatePaletteInterpolation): every few
+// frames the game rewrites all 256 BG colours as the base palette it keeps at 0x02020400 plus one
+// offset per channel, ramped in and out, so every cached tile would be decoded again (D17). When
+// PLTT's BG half is exactly that, the renderer decodes from the base, which does not change, and adds
+// the offset as it draws the BG layers (PpuGpu3DSFrameView::bgTint). A colour that the game clamps
+// (a channel near 0 or 31) ramps by less in the game; it is accepted and drawn at the current
+// offset, clamped, so during a ramp it runs ahead of the game's by a step or a few. Anything else (the grayscale of
+// the escape's end, palettes unrelated to the base) fails the test and is drawn as it is.
+// gVideo3dsBgTintOff (PEEK/POKE) turns it off, to compare.
+volatile u8 gVideo3dsBgTintOff;
+
+static bool FindBgTint(const uint16_t *palette, const uint16_t *base, int8_t tint[3])
+{
+    unsigned short counts[3][63];
+    unsigned int i, channel;
+
+    if (palette[0] != base[0])
+        return false;
+    memset(counts, 0, sizeof(counts));
+    for (i = 1; i < 256; i++)
+        for (channel = 0; channel < 3; channel++) {
+            int d = (int)((palette[i] >> (channel * 5)) & 31u) - (int)((base[i] >> (channel * 5)) & 31u);
+            counts[channel][d + 31]++;
+        }
+    for (channel = 0; channel < 3; channel++) {
+        unsigned int best = 31;
+        for (i = 0; i < 63; i++)
+            if (counts[channel][i] > counts[channel][best])
+                best = i;
+        tint[channel] = (int8_t)((int)best - 31);
+    }
+    if (tint[0] == 0 && tint[1] == 0 && tint[2] == 0)
+        return false;
+    for (i = 1; i < 256; i++)
+        for (channel = 0; channel < 3; channel++) {
+            int b = (int)((base[i] >> (channel * 5)) & 31u);
+            int p = (int)((palette[i] >> (channel * 5)) & 31u);
+            int d = tint[channel];
+            if (p == b + d)
+                continue;
+            // A channel the room offset clamps ramps by less: between its base and the full offset.
+            if (d > 0 ? (p >= b && p < b + d) : (p <= b && p > b + d))
+                continue;
+            return false;
+        }
+    return true;
+}
+
 static void FillView(PpuGpu3DSFrameView *view, bool wide)
 {
     struct PpuLines3dsFrame lines;
@@ -123,6 +171,9 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
     view->memory.vram = (uint8_t *)WL4_3DS_VRAM_HOST;
     view->memory.bg_palette = (uint16_t *)WL4_3DS_PLTT_HOST;
     view->memory.obj_palette = (uint16_t *)(WL4_3DS_PLTT_HOST + 0x200);
+    if (!gVideo3dsBgTintOff &&
+        FindBgTint(view->memory.bg_palette, (const uint16_t *)(WL4_3DS_EWRAM_HOST + 0x20400u), view->bgTint))
+        view->bgTilePalette = (const uint16_t *)(WL4_3DS_EWRAM_HOST + 0x20400u);
     view->memory.oam_mem = sOamMergeSeeded ? sOamMerged : (uint16_t *)WL4_3DS_OAM_HOST;
     view->ioPerLine = lines.io;
     view->dispcntPerLine = lines.dispcnt;

@@ -298,6 +298,12 @@ typedef struct PpuGpu3DSFrameView {
      * view's: WL4's Full View, where the game opens WIN1 over the whole GBA screen to keep its
      * blend out of the rest (port/include/port/view.h). */
     bool windowsToViewEdges;
+    /* A uniform tint of the BG palette the renderer applies itself: when the frontend finds that every BG colour is
+     * a base palette's plus one offset per channel (WL4's escape, which recolours all 256 every few frames), the
+     * tiles are decoded from bgTilePalette, which does not change, and the BG layers are drawn with bgTint added
+     * (5-bit units, -31..31; clamped per channel as the game does). NULL: decode from memory.bg_palette, no tint. */
+    const uint16_t* bgTilePalette;
+    int8_t bgTint[3];
     /* OAM Y at or past objYWrap, or flagged in objYNegative, is above the top
      * (y - 256): the frame's logical height, as mode1.c's
      * mode1_obj_y_wrap_threshold, and the port's per-entry metadata. */

@@ -53,7 +53,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
-| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene ~44 fps, not merged); PROFILE build of cda3f37 on the Old 2DS, .18 on the New 3DS |
+| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene 59-60 fps with the GPU tint, not merged); PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
 
 ## Decisions log
 
@@ -139,7 +139,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
-- **D17 (2026-12-06) The escape scene: 26 -> ~44 fps on the Old 2DS, and what is left.** After
+- **D17 (2026-12-06) The escape scene: 26 -> 59-60 fps on the Old 2DS.** After
   D16 (30 fps), on `perf/old3ds-60fps`, Full View on, frame skip off (owner: "quiero FPS
   reales", and 3D later): (1) a layer whose consecutive bands differ only in horizontal scroll
   (the ripple) is drawn from its ring as one group, a quad per band at its own scroll, instead of
@@ -180,6 +180,19 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   ring key's generation overlapped its palette-free bit (after 8192 steps of a bank its cells
   kept their colours); fixed. The escape's tint stays the one load that keeps that scene under
   60 on an Old 3DS; what is left is drawing it on the GPU (not exact where a channel clamps).
+  Owner: "Adelante" to the GPU tint. `video_3ds.c` (`FindBgTint`) compares PLTT's BG half with
+  the base palette the game keeps at 0x02020400: per channel the most common offset; accepted
+  when colour 0 is equal and every channel of every colour is base + offset, or (a colour the
+  room offset clamps, which ramps by less) between base and base + offset. The renderer then
+  decodes the BG tiles from the base (`PpuGpu3DSFrameView::bgTilePalette`; it does not change,
+  so nothing is recoloured) and `ResetTev` adds the offset to the BG layers in one or two TEV
+  stages (GPU_ADD of d << 3, GPU_SUBTRACT of -d << 3, before brighten/darken): the texture's
+  channel comes in as (c << 3) | (c >> 2), so with the combiners' saturation and the 5-bit
+  target that is exactly clamp(c + d). Only a clamped colour in the middle of a ramp is ahead of
+  the game's by a few steps. OBJ, the backdrop and the iris keep the real palette. The escape's
+  grayscale (states 15-17) and any other palette fail the test and are drawn as before. SITE
+  POKE `gVideo3dsBgTintOff` 1 turns it off for an A/B. Portal 59-60 fps (slowest frame 16-17 ms,
+  0-1 late a second; it was 47-48), level 60, the grayscale phase 56.
 - **D16 (2026-12-06) Raster effects without the register emulation.** Owner: the escape (portal
   open, timer running) "va muy mal" on the Old 2DS: 26-28 steps a second. Timed on the console:
   the HBlank interrupt took ~300 ms a second, 228 lines a frame of the escape ripple
