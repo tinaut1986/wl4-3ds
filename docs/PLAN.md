@@ -53,7 +53,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
-| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here; .24 on the Old 2DS, .18 on the New 3DS |
+| `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06, not pushed); work goes on here (D16, D17: escape scene ~44 fps, not merged); PROFILE build of 07514a3 on the Old 2DS, .18 on the New 3DS |
 
 ## Decisions log
 
@@ -139,6 +139,24 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D17 (2026-12-06) The escape scene: 26 -> ~44 fps on the Old 2DS, and what is left.** After
+  D16 (30 fps), on `perf/old3ds-60fps`, Full View on, frame skip off (owner: "quiero FPS
+  reales", and 3D later): (1) a layer whose consecutive bands differ only in horizontal scroll
+  (the ripple) is drawn from its ring as one group, a quad per band at its own scroll, instead of
+  one pass per band (`bands_differ_in_hofs_only`, `build_text_bg_ring_group`; SITE POKE
+  `gPpuGpu3DSWaveGroupDisable` 1 for an A/B): 30 -> 40. (2) An HBlank alone while the game waits
+  in its main-loop halt runs its handler in `PortFrameRun` instead of resuming the coroutine
+  (two context switches a line), and `PortLookupGbaFunction` remembers its last answers: 40 ->
+  42-44. (3) 4bpp ring cells decode two rows at a time (a 32-bit store per 2x2 block column,
+  texels identical) and the character digest runs four FNV lanes with prefetch: ringdigest 56 ->
+  32 ms/s, 44-46 fps. Left: the game rewrites every BG bank every frame (the tint pulse,
+  `UpdatePaletteInterpolation`), so ~3.8k ring cells are recoloured a frame (~2 ms); with the
+  palette frozen the scene is at 60. The loop is serial (game ~5.7 + build ~8 + draw ~1.8 ms):
+  at ~16 ms a frame a third of the frames miss the VBlank, hence ~44 with ~280 ms/s idle. 60
+  needs the frame under ~14 ms. Options for the owner: the tint as a GPU colour offset (not
+  bit-identical where a channel clamps), recolouring over two frames (a frame of mixed tint), or
+  the game step on the other core while the previous frame is built (a VRAM/palette/OAM snapshot
+  per frame; also what 3D will need).
 - **D16 (2026-12-06) Raster effects without the register emulation.** Owner: the escape (portal
   open, timer running) "va muy mal" on the Old 2DS: 26-28 steps a second. Timed on the console:
   the HBlank interrupt took ~300 ms a second, 228 lines a frame of the escape ripple
