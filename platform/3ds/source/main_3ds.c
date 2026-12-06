@@ -326,7 +326,11 @@ int main(void)
     unsigned ftpRetry = 0;
     Thread watchdog;
 
+    // Each start-up step is logged: a start that hangs before the screens show anything
+    // (both black) leaves where it stopped.
+    Os3dsLogQuiet("Wario Land 4 3DS %s: starting", WL4_3DS_VERSION);
     Os3dsInstallExceptionHandler();
+    Os3dsLogQuiet("start: exception handler and patch pool ready");
 #ifdef WL4_3DS_FTP
     Os3dsSetCrashRestart(CrashRestart);
 #endif
@@ -340,6 +344,7 @@ int main(void)
             osSetSpeedupEnable(true);
     }
     gfxInitDefault();
+    Os3dsLogQuiet("start: graphics ready");
     consoleInit(GFX_BOTTOM, &sConsole);
     sConsoleReady = 1;
     mkdir("sdmc:/3ds", 0777);
