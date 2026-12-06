@@ -33,6 +33,7 @@
 #include "bottom_3ds.h"
 #include "bottom_game_3ds.h"
 #include "settings_3ds.h"
+#include "states_3ds.h"
 #include "debug_link_3ds.h"
 #include "ftp_server_3ds.h"
 #include "port/input_script.h"
@@ -465,6 +466,7 @@ int main(void)
             Os3dsLog("Full View %s", Settings3dsGet()->fullView ? "on" : "off");
         }
         Bottom3dsInput(down, &held);
+        States3dsService();  // a save state job, between two frames
         {
             uint16_t keys = ReadKeys(held);
             if (sReplay)

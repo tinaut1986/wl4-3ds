@@ -9,6 +9,9 @@
  *   SITE PEEK <address> <length>          hex of up to 256 bytes; GBA addresses (0x02..., 0x03...)
  *                                         are translated into the GBA block, as the game does
  *   SITE POKE <address> <hex bytes>       write them (main thread, between frames)
+ *   SITE STATESAVE                        take a save state now (states_3ds.h); replies its id
+ *   SITE STATELOAD <id>                   load that state
+ *   SITE STATELIST                        the states: id=frame/mode/submode each
  *
  * Anything that touches the game runs on the main thread between frames (DebugLink_Poll); the
  * FTP thread waits for it. */

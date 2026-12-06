@@ -245,7 +245,7 @@ because it needs agbcc and libclang (`pip install libclang`).
 
 ## Runtime
 
-`wl4.exe [ROM] [--scale N] [--frames N [--dump FILE] [--shots FILE] [--wav FILE] [--from-step S]] [--input FILE] [--save FILE] [--full-view] [--mgba-colors] [--selftest] [--test-bios] [--test-io] [--fault rom-write|unmapped|stack-overflow] [--asan-probe]`
+`wl4.exe [ROM] [--scale N] [--frames N [--dump FILE] [--shots FILE] [--wav FILE] [--from-step S]] [--input FILE] [--save FILE] [--state-save FRAME FILE] [--state-load FILE] [--full-view] [--mgba-colors] [--selftest] [--test-bios] [--test-io] [--fault rom-write|unmapped|stack-overflow] [--asan-probe]`
 
 With no `--frames` or tests, the game runs in a window (`port/platform/sdl/sdl_frontend.c`), at
 `--scale` times 240x160 (default 3). The window scales in whole steps. The keys are mGBA's
@@ -380,6 +380,12 @@ every VBlank. `--shots FILE` writes the picture then, as 240x160 RGB bytes after
 `--wav FILE` writes the sound, 16-bit stereo at 65536 Hz.
 `--from-step S` starts all three at the frame on which main-loop step S finishes, to look at a
 late scene without gigabytes of dump (each frame is 419 KiB).
+`--state-save FRAME FILE` writes a save state (`port/include/port/save_state.h`) at the first
+frame from FRAME on where one can be taken, and `--state-load FILE` starts the run from one; frame
+and step numbers go on from the state's, so `--frames`, `--from-step` and `--input` count as in an
+uninterrupted run. The 3DS writes the same files (`states/*.wl4s`). A run loaded from a state
+dumps the same memory as the uninterrupted run, frame for frame, which is how the states were
+checked.
 `--input FILE` presses keys from a script, by steps of the game's main loop rather than by
 frames, so that mGBA can press the same keys on the same steps. In the window, they add to the
 keys you press. Each line is `STEP KEYS`: from

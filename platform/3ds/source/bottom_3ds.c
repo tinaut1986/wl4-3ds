@@ -8,12 +8,14 @@
 #include <citro2d.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "audio_3ds.h"
 #include "os_3ds.h"
 #include "ppu_lines_3ds.h"
 #include "screenshot_3ds.h"
 #include "settings_3ds.h"
+#include "states_3ds.h"
 #include "ui_kit_3ds.h"
 #include "video_3ds.h"
 #include "port/frame.h"
@@ -34,10 +36,10 @@
 #define DEBUG_WIDTH 56
 #define PAUSE_FRAMES 3  // START held this long for one press
 
-enum Tab { TAB_STATUS, TAB_MAP, TAB_OPTIONS, TAB_DEBUG, TAB_COUNT };
+enum Tab { TAB_STATUS, TAB_MAP, TAB_STATES, TAB_OPTIONS, TAB_DEBUG, TAB_COUNT };
 
-// The kit's icons: 1 status bars, 0 map grid, 3 sliders, 2 bug.
-static const int kTabIcons[TAB_COUNT] = { 1, 0, 3, 2 };
+// The kit's icons: 1 status bars, 0 map grid, 4 floppy disk, 3 sliders, 2 bug.
+static const int kTabIcons[TAB_COUNT] = { 1, 0, 4, 3, 2 };
 #define TAB_X(i) (4.0f + (i) * 34.0f)
 #define TAB_Y 3.0f
 #define TAB_W 30.0f
@@ -73,6 +75,13 @@ struct Shown {
     char notice[48];  // an FTP install in progress, shown on every tab
     char log[LOG_LINES][LOG_WIDTH];
     char toast[32];   // the answer to the last button, for a moment
+    // STATES
+    int16_t statesScroll;
+    uint32_t statesModal;  // the id of the state whose details are open, or 0
+    uint8_t statesArm;     // the action waiting for its second tap
+    uint8_t statesJob, statesCanSave, statesThumb;
+    uint16_t statesCount, statesSerial;
+    char statesMessage[40];
 };
 
 static bool sActive;
@@ -88,6 +97,23 @@ static unsigned sPauseFrames;
 static char sToast[32];
 static uint32_t sToastFrame;
 static bool sMapFollow = true;  // the MAP tab shows the passage being played until one is tapped
+
+// STATES (states_3ds.h): the list scrolls by dragging; a tap on a row opens its details, whose
+// load, overwrite and delete buttons ask for a second tap within STATE_ARM_FRAMES.
+#define STATE_ARM_FRAMES 120
+#define STATE_MESSAGE_FRAMES 180
+enum { STATE_ARM_NONE, STATE_ARM_LOAD, STATE_ARM_OVERWRITE, STATE_ARM_DELETE };
+static int sStatesScroll;
+static struct States3dsEntry sStatesModal;  // id 0: closed
+static unsigned sStatesModalNumber;
+static uint8_t sStatesArm;
+static uint32_t sStatesArmFrame;
+static uint16_t sStatesSerial;  // counts finished jobs, so the screen is drawn again after each
+static enum States3dsJob sStatesLastJob;
+static bool sDragging, sDragMoved;
+static int sDragStartY, sDragStartScroll, sDragStartX;
+static C3D_Tex sThumbTex;
+static bool sThumbTexReady, sThumbShown;
 
 // --- Colours (Metroid's bottom screen) --------------------------------------------------------
 
@@ -227,6 +253,18 @@ static Box OptionBox(unsigned i)
 }
 // DEBUG: the screenshot button.
 static const Box kShotBox = { 214, TOP + 2, 100, 22 };
+// STATES: the new state button, the list, and the details' buttons.
+static const Box kStateNewBox = { 16, TOP + 2, 288, 22 };
+#define STATE_LIST_Y0 (TOP + 30.0f)
+#define STATE_LIST_Y1 208.0f
+#define STATE_ROW_PITCH 30.0f
+#define STATE_ROW_H 28.0f
+static Box StateActionBox(unsigned i)  // 0 load, 1 overwrite, 2 delete
+{
+    Box b = { 18.0f + i * 96.0f, 158, 92, 22 };
+    return b;
+}
+static const Box kStateBackBox = { 116, 210, 88, 22 };
 
 // --- Touch -------------------------------------------------------------------------------------
 
@@ -273,6 +311,147 @@ static void TapDebug(int x, int y)
               : "SCREENSHOT FAILED");
 }
 
+static void Touch(int x, int y, bool remote);
+
+// --- STATES -------------------------------------------------------------------------------------
+
+static bool StateArmed(int action)
+{
+    return sStatesArm == action && UiFrame() - sStatesArmFrame < STATE_ARM_FRAMES;
+}
+
+static int StatesMaxScroll(void)
+{
+    int content = States3dsCount() * (int)STATE_ROW_PITCH, view = (int)(STATE_LIST_Y1 - STATE_LIST_Y0);
+    return content > view ? content - view : 0;
+}
+
+static void CloseStateModal(void)
+{
+    sStatesModal.id = 0;
+    sStatesArm = STATE_ARM_NONE;
+    sThumbShown = false;
+}
+
+static void OpenStateAt(int y)
+{
+    int index = (int)((y - STATE_LIST_Y0 + sStatesScroll) / STATE_ROW_PITCH);
+    struct States3dsEntry entry;
+
+    if (y < STATE_LIST_Y0 || y >= STATE_LIST_Y1 || !States3dsAt(index, &entry))
+        return;
+    sStatesModal = entry;
+    sStatesModalNumber = (unsigned)(States3dsCount() - index);
+    sStatesArm = STATE_ARM_NONE;
+    sThumbShown = false;
+    if (entry.hasThumb)
+        States3dsRequestThumb(entry.id);
+}
+
+static void TapStateModal(int x, int y)
+{
+    const bool enabled[3] = { sStatesModal.loadable, States3dsCanSave(), true };
+    const int actions[3] = { STATE_ARM_LOAD, STATE_ARM_OVERWRITE, STATE_ARM_DELETE };
+    unsigned i;
+
+    if (Hit(kStateBackBox, x, y)) {
+        CloseStateModal();
+        return;
+    }
+    for (i = 0; i < 3; i++) {
+        if (!Hit(StateActionBox(i), x, y) || !enabled[i])
+            continue;
+        if (!StateArmed(actions[i])) {
+            sStatesArm = (uint8_t)actions[i];
+            sStatesArmFrame = UiFrame();
+            return;
+        }
+        sStatesArm = STATE_ARM_NONE;
+        if (actions[i] == STATE_ARM_LOAD)
+            States3dsRequestLoad(sStatesModal.id);
+        else if (actions[i] == STATE_ARM_OVERWRITE)
+            States3dsRequestOverwrite(sStatesModal.id);
+        else
+            States3dsRequestDelete(sStatesModal.id);
+        CloseStateModal();
+        return;
+    }
+}
+
+// remote: a tap with no finger behind it (SITE TOUCH), which opens a row at once instead of
+// starting a drag.
+static void TapStates(int x, int y, bool remote)
+{
+    if (States3dsCurrentJob() != STATES3DS_JOB_NONE && States3dsCurrentJob() != STATES3DS_JOB_THUMB)
+        return;
+    if (sStatesModal.id) {
+        TapStateModal(x, y);
+        return;
+    }
+    if (Hit(kStateNewBox, x, y)) {
+        if (States3dsCanSave())
+            States3dsRequestSave();
+        return;
+    }
+    if (y < STATE_LIST_Y0 || y >= STATE_LIST_Y1)
+        return;
+    if (remote) {
+        OpenStateAt(y);
+        return;
+    }
+    sDragging = true;
+    sDragMoved = false;
+    sDragStartX = x;
+    sDragStartY = y;
+    sDragStartScroll = sStatesScroll;
+}
+
+// Once a frame: the list the first time the tab is looked at, the picture a job read, and the
+// end of each job.
+static void StatesTick(void)
+{
+    enum States3dsJob job = States3dsCurrentJob();
+    uint32_t id;
+    const uint16_t *thumb;
+
+    if (sShown.tab == TAB_STATES && !States3dsScanned() && job == STATES3DS_JOB_NONE)
+        States3dsRequestScan();
+    if (job != sStatesLastJob) {
+        if (job == STATES3DS_JOB_NONE)
+            sStatesSerial++;
+        sStatesLastJob = job;
+    }
+    if ((thumb = States3dsTakeThumb(&id)) != NULL && id == sStatesModal.id) {
+        // RGB565 rows from the top into a 256x128 RGBA8 texture, tiled by the GPU's transfer.
+        size_t bytes = 256 * 128 * 4;
+        u32 *linear;
+        if (!sThumbTexReady && C3D_TexInit(&sThumbTex, 256, 128, GPU_RGBA8)) {
+            C3D_TexSetFilter(&sThumbTex, GPU_LINEAR, GPU_LINEAR);
+            C3D_TexSetWrap(&sThumbTex, GPU_CLAMP_TO_EDGE, GPU_CLAMP_TO_EDGE);
+            sThumbTexReady = true;
+        }
+        if (sThumbTexReady && (linear = linearAlloc(bytes)) != NULL) {
+            memset(linear, 0, bytes);
+            for (int y = 0; y < STATES3DS_THUMB_H; y++) {
+                for (int x = 0; x < STATES3DS_THUMB_W; x++) {
+                    uint16_t px = thumb[y * STATES3DS_THUMB_W + x];
+                    u32 red = ((px >> 11) & 31u) * 255u / 31u, green = ((px >> 5) & 63u) * 255u / 63u,
+                        blue = (px & 31u) * 255u / 31u;
+                    linear[y * 256 + x] = red << 24 | green << 16 | blue << 8 | 0xFFu;
+                }
+            }
+            GSPGPU_FlushDataCache(linear, bytes);
+            C3D_SyncDisplayTransfer(linear, GX_BUFFER_DIM(256, 128), (u32 *)sThumbTex.data, GX_BUFFER_DIM(256, 128),
+                                    GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(1) | GX_TRANSFER_RAW_COPY(0)
+                                        | GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8)
+                                        | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGBA8)
+                                        | GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO));
+            linearFree(linear);
+            sThumbShown = true;
+        }
+    }
+}
+
 void Bottom3dsInput(uint32_t down, uint32_t *held)
 {
     touchPosition touch;
@@ -280,28 +459,54 @@ void Bottom3dsInput(uint32_t down, uint32_t *held)
     if (!sActive)
         return;
     UiFrameTick();
+    StatesTick();
     if (sPauseFrames > 0) {
         *held |= KEY_START;
         sPauseFrames--;
     }
+    if (sDragging) {
+        if (hidKeysHeld() & KEY_TOUCH) {
+            int dy;
+            hidTouchRead(&touch);
+            dy = touch.py - sDragStartY;
+            if (dy > 6 || dy < -6)
+                sDragMoved = true;
+            if (sDragMoved) {
+                int scroll = sDragStartScroll - dy, max = StatesMaxScroll();
+                sStatesScroll = scroll < 0 ? 0 : scroll > max ? max : scroll;
+            }
+        } else {
+            sDragging = false;
+            if (!sDragMoved && sShown.tab == TAB_STATES)
+                OpenStateAt(sDragStartY);
+        }
+    }
     if (!(down & KEY_TOUCH))
         return;
     hidTouchRead(&touch);
-    Bottom3dsTap(touch.px, touch.py);
+    UiNoteTap(touch.px, touch.py);
+    Touch(touch.px, touch.py, false);
 }
 
 void Bottom3dsTap(int x, int y)
 {
-    unsigned i;
-
     if (!sActive)
         return;
     UiNoteTap(x, y);
+    Touch(x, y, true);
+}
+
+static void Touch(int x, int y, bool remote)
+{
+    unsigned i;
+
     for (i = 0; i < TAB_COUNT; i++) {
         Box tab = { TAB_X(i), TAB_Y, TAB_W, TAB_H };
         if (Hit(tab, x, y)) {
             if (i == TAB_MAP && sShown.tab != TAB_MAP)
                 sMapFollow = true;
+            if (i != sShown.tab)
+                CloseStateModal();
             sShown.tab = (uint8_t)i;
             return;
         }
@@ -312,6 +517,9 @@ void Bottom3dsTap(int x, int y)
         break;
     case TAB_MAP:
         TapMap(x, y);
+        break;
+    case TAB_STATES:
+        TapStates(x, y, remote);
         break;
     case TAB_OPTIONS:
         TapOptions(x, y);
@@ -342,6 +550,21 @@ static void Gather(struct Shown *s)
     memset(s->toast, 0, sizeof(s->toast));
     if (sToast[0] && UiFrame() - sToastFrame < 120)
         memcpy(s->toast, sToast, sizeof(s->toast));
+    {
+        uint32_t frame;
+        const char *message = States3dsMessage(&frame);
+        s->statesScroll = (int16_t)sStatesScroll;
+        s->statesModal = sStatesModal.id;
+        s->statesArm = StateArmed(sStatesArm) ? sStatesArm : STATE_ARM_NONE;
+        s->statesJob = (uint8_t)States3dsCurrentJob();
+        s->statesCanSave = States3dsCanSave();
+        s->statesThumb = sThumbShown;
+        s->statesCount = (uint16_t)States3dsCount();
+        s->statesSerial = sStatesSerial;
+        memset(s->statesMessage, 0, sizeof(s->statesMessage));
+        if (message[0] && UiFrame() - frame < STATE_MESSAGE_FRAMES)
+            snprintf(s->statesMessage, sizeof(s->statesMessage), "%s", message);
+    }
 }
 
 // --- Drawing: pieces ---------------------------------------------------------------------------
@@ -553,6 +776,164 @@ static void DrawMap(const struct Shown *s)
         UiTextCentered(SCREEN_W / 2, y + 12, 1.0f, "WHAT THE SAVE HAS COLLECTED", COL_DIM);
 }
 
+static const char *ModeName(const struct PortStateInfo *info)
+{
+    switch (info->mainMode) {
+    case 0: return "INTRO / CUTSCENE";
+    case 1: return "PYRAMID";
+    case 2:
+    case 4: {
+        const char *stage = info->passage < BOTTOM_GAME_PASSAGES && info->level < BOTTOM_GAME_STAGES
+                                ? kStageNames[info->passage][info->level]
+                                : NULL;
+        return stage ? stage : "LEVEL";
+    }
+    case 6: return "MINIGAMES";
+    case 7: return "ITEM SHOP";
+    case 8: return "DEMO";
+    case 9: return "FILE SELECT";
+    case 12: return "CREDITS";
+    default: return "GAME";
+    }
+}
+
+static void FormatTime(uint64_t t, char *out, size_t cap)
+{
+    time_t when = (time_t)t;  // the console's clock is local time
+    struct tm *tm = t ? gmtime(&when) : NULL;
+
+    out[0] = 0;
+    if (tm)
+        snprintf(out, cap, "%04d-%02d-%02d %02d:%02d", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour,
+                 tm->tm_min);
+}
+
+static void DrawStateRow(float y, const struct States3dsEntry *e, unsigned number)
+{
+    const float c0 = STATE_LIST_Y0, c1 = STATE_LIST_Y1;
+    bool level = e->info.mainMode == 2 || e->info.mainMode == 4;
+    char line[48], when[24];
+
+    {
+        // A row partly scrolled out is cut at the list's edges.
+        float top = y < c0 ? c0 : y, bottom = y + STATE_ROW_H > c1 ? c1 : y + STATE_ROW_H;
+        Rect(8, top, 296, bottom - top, COL_PANEL);
+        if (y >= c0)
+            Rect(8, y, 296, 1, COL_PANEL_LINE);
+    }
+    snprintf(line, sizeof(line), "%u.  %s", number, ModeName(&e->info));
+    UiTextMaxWClipped(14, y + 5, 1.0f, line, COL_TEXT, c0, c1, 190);
+    FormatTime(e->info.time, when, sizeof(when));
+    if (when[0])
+        UiTextClipped(298 - UiTextLength(when) * 6.0f, y + 5, 1.0f, when, COL_DIM, c0, c1);
+    if (level && e->info.passage < BOTTOM_GAME_PASSAGES)
+        UiTextClipped(14, y + 16, 1.0f, kPassageNames[e->info.passage], Rgb(kPassageRgb[e->info.passage]), c0, c1);
+    if (!e->loadable)
+        UiTextClipped(298 - 11 * 6.0f, y + 16, 1.0f, "CANNOT LOAD", COL_WARN, c0, c1);
+    else if (e->info.build[0])
+        UiTextMaxWClipped(298 - UiTextLength(e->info.build) * 6.0f, y + 16, 1.0f, e->info.build, COL_DIM, c0, c1,
+                          140);
+}
+
+static void DrawStateModal(const struct Shown *s)
+{
+    const struct States3dsEntry *e = &sStatesModal;
+    static const char *const kLabels[3] = { "LOAD", "OVERWRITE", "DELETE" };
+    const bool enabled[3] = { e->loadable, s->statesCanSave != 0, true };
+    const uint8_t actions[3] = { STATE_ARM_LOAD, STATE_ARM_OVERWRITE, STATE_ARM_DELETE };
+    char line[48], when[24];
+    unsigned i;
+
+    snprintf(line, sizeof(line), "SAVE STATE %u", sStatesModalNumber);
+    Panel(6, TOP, 308, 204, line);
+    // The picture, 160x96, in a frame.
+    Rect(16, TOP + 16, 164, 100, RGBA(4, 6, 12));
+    if (s->statesThumb && sThumbTexReady) {
+        static const Tex3DS_SubTexture sub = { STATES3DS_THUMB_W, STATES3DS_THUMB_H, 0.0f, 1.0f,
+                                               STATES3DS_THUMB_W / 256.0f, 1.0f - STATES3DS_THUMB_H / 128.0f };
+        C2D_Image image = { &sThumbTex, &sub };
+        C2D_DrawImageAt(image, 18, TOP + 18, 0.5f, NULL, 160.0f / STATES3DS_THUMB_W, 96.0f / STATES3DS_THUMB_H);
+    } else {
+        UiTextCentered(98, TOP + 62, 1.0f, e->hasThumb ? "..." : "NO PICTURE", COL_DIM);
+    }
+    // What it holds.
+    UiTextWrapped(188, TOP + 18, 1.0f, ModeName(&e->info), 120, 10, COL_TEXT, 0, SCREEN_H);
+    if ((e->info.mainMode == 2 || e->info.mainMode == 4) && e->info.passage < BOTTOM_GAME_PASSAGES)
+        UiText(188, TOP + 42, 1.0f, kPassageShort[e->info.passage], Rgb(kPassageRgb[e->info.passage]));
+    FormatTime(e->info.time, when, sizeof(when));
+    if (when[0]) {
+        when[10] = 0;
+        UiText(188, TOP + 58, 1.0f, when, COL_DIM);
+        UiText(188, TOP + 68, 1.0f, when + 11, COL_DIM);
+    }
+    snprintf(line, sizeof(line), "FRAME %lu", (unsigned long)e->info.frames);
+    UiText(188, TOP + 84, 1.0f, line, COL_DIM);
+
+    for (i = 0; i < 3; i++) {
+        Box b = StateActionBox(i);
+        bool armed = enabled[i] && s->statesArm == actions[i];
+        uint32_t body, edge, ink;
+        if (!enabled[i]) {
+            body = RGBA(30, 34, 40), edge = RGBA(60, 66, 78), ink = RGBA(90, 100, 115);
+        } else if (armed) {
+            body = RGBA(120, 90, 20), edge = RGBA(220, 180, 70), ink = RGBA(255, 235, 150);
+        } else if (i == 2) {
+            body = RGBA(64, 22, 22), edge = RGBA(180, 60, 60), ink = RGBA(255, 170, 170);
+        } else if (i == 1) {
+            body = RGBA(24, 60, 34), edge = RGBA(70, 150, 90), ink = RGBA(200, 240, 205);
+        } else {
+            body = UI_BLUE_BODY, edge = UI_BLUE_BORDER, ink = COL_TEXT;
+        }
+        UiButton(b.x, b.y, b.w, b.h, armed ? "OK?" : kLabels[i], ink, body, edge);
+    }
+    UiTextCentered(SCREEN_W / 2, 188, 1.0f,
+                   !e->loadable           ? "ANOTHER ROM OR A NEWER FORMAT: CANNOT LOAD"
+                   : !s->statesCanSave    ? "OVERWRITE: NOT AT THIS MOMENT"
+                                          : "TAP TWICE TO CONFIRM",
+                   e->loadable ? COL_DIM : COL_WARN);
+    UiButton(kStateBackBox.x, kStateBackBox.y, kStateBackBox.w, kStateBackBox.h, "BACK", COL_TEXT, UI_BLUE_BODY,
+             UI_BLUE_BORDER);
+}
+
+static void DrawStates(const struct Shown *s)
+{
+    int count = s->statesCount, i;
+    bool can = s->statesCanSave != 0;
+
+    if (s->statesModal) {
+        DrawStateModal(s);
+        return;
+    }
+    UiButton(kStateNewBox.x, kStateNewBox.y, kStateNewBox.w, kStateNewBox.h, "NEW SAVE STATE",
+             can ? RGBA(200, 240, 205) : RGBA(90, 100, 115), can ? RGBA(24, 60, 34) : RGBA(30, 34, 40),
+             can ? RGBA(70, 150, 90) : RGBA(60, 66, 78));
+    UiTabIcon(4, kStateNewBox.x + 16, kStateNewBox.y + kStateNewBox.h / 2, can ? RGBA(200, 240, 205) : RGBA(90, 100, 115),
+              0);
+    if (count == 0)
+        UiTextCentered(SCREEN_W / 2, 120, 1.0f, States3dsScanned() ? "NO SAVE STATES YET" : "", COL_DIM);
+    for (i = 0; i < count; i++) {
+        float y = STATE_LIST_Y0 + i * STATE_ROW_PITCH - s->statesScroll;
+        struct States3dsEntry e;
+        if (y + STATE_ROW_H <= STATE_LIST_Y0)
+            continue;
+        if (y >= STATE_LIST_Y1)
+            break;
+        if (States3dsAt(i, &e))
+            DrawStateRow(y, &e, (unsigned)(count - i));
+    }
+    if (StatesMaxScroll() > 0) {
+        float track = STATE_LIST_Y1 - STATE_LIST_Y0;
+        float thumbY = STATE_LIST_Y0 + (float)s->statesScroll / StatesMaxScroll() * (track - 24);
+        Rect(310, STATE_LIST_Y0, 2, track, RGBA(40, 50, 70));
+        Rect(310, thumbY, 2, 24, COL_TAB_ON_LINE);
+    }
+    UiTextCentered(SCREEN_W / 2, 216, 1.0f,
+                   s->statesMessage[0] ? s->statesMessage
+                   : !can              ? "SAVING: NOT AT THIS MOMENT"
+                                       : "TAP A STATE FOR ITS DETAILS",
+                   s->statesMessage[0] ? COL_GOLD : COL_DIM);
+}
+
 static void OptionRow(unsigned i, const char *name, const char *detail, const char *value, bool on)
 {
     float y = OPTION_ROW_Y(i);
@@ -622,12 +1003,21 @@ void Bottom3dsDraw(void)
     case TAB_MAP:
         DrawMap(&sShown);
         break;
+    case TAB_STATES:
+        DrawStates(&sShown);
+        break;
     case TAB_OPTIONS:
         DrawOptions(&sShown);
         break;
     default:
         DrawDebug(&sShown);
         break;
+    }
+    if (sShown.statesJob != STATES3DS_JOB_NONE && sShown.statesJob != STATES3DS_JOB_THUMB
+        && sShown.statesJob != STATES3DS_JOB_SCAN) {
+        static const char *const kWait[] = { "", "", "SAVING...", "SAVING...", "LOADING...", "DELETING...", "" };
+        Frame(70, 96, 180, 48, RGBA(10, 14, 24), COL_TAB_ON_LINE);
+        UiTextCentered(SCREEN_W / 2, 110, 2.0f, kWait[sShown.statesJob], COL_TEXT);
     }
     if (sShown.notice[0] || sShown.toast[0]) {
         const char *text = sShown.notice[0] ? sShown.notice : sShown.toast;
