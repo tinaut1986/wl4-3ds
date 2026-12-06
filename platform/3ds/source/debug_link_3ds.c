@@ -13,6 +13,7 @@
 #include "port/profile.h"
 #include "port/view.h"
 #include "screenshot_3ds.h"
+#include "video_3ds.h"
 #include "states_3ds.h"
 
 #include <3ds.h>
@@ -55,7 +56,7 @@ static unsigned sPokeLength;
 static int sTouchX, sTouchY;
 static uint32_t sStateId;
 static char sResult[LINK_RESULT_MAX];
-static volatile unsigned sFps, sGameMs, sVideoMs, sWaitMs, sAudioMs;
+static volatile unsigned sFps, sShown, sGameMs, sVideoMs, sWaitMs, sAudioMs;
 // port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
 static uint64_t sProfileTicks[PORT_PROFILE_COUNT];
 static volatile unsigned sProfileMs[PORT_PROFILE_COUNT];
@@ -242,10 +243,10 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
         const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
         snprintf(reply, cap,
-                 "200 frame=%u steps=%u fps=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
+                 "200 frame=%u steps=%u fps=%u shown=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
                  " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u logic=%u | ktraps=%lu patched=%lu"
                  " unpatched=%lu skip=%u | worst=%u.%u (game %u.%u) late=%u gpu=%u.%u gpuworst=%u.%u | fault pc+0 %lu -8 %lu -4 %lu",
-                 PortFrameCount(), PortFrameSteps(), sFps, PortViewFullViewOption(), PortViewWidth(),
+                 PortFrameCount(), PortFrameSteps(), sFps, sShown, PortViewFullViewOption(), PortViewWidth(),
                  PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs,
                  sProfileMs[PORT_PROFILE_SOUND_MAIN], sProfileMs[PORT_PROFILE_APU], sProfileMs[PORT_PROFILE_HBLANK],
                  sProfileMs[PORT_PROFILE_VIDEO_BUILD], sProfileMs[PORT_PROFILE_VIDEO_DRAW],
@@ -373,6 +374,12 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         RunOnMainThread(LINK_OP_STATE_LOAD, reply, cap);
         return true;
     }
+    if (!strcmp(verb, "SLOW")) {
+        // Extra work for each drawn frame, to try the frame skip on a scene that cannot keep 60.
+        gVideo3dsExtraUs = (unsigned)strtoul(args, NULL, 0);
+        snprintf(reply, cap, "200 Each drawn frame takes %u us more.", gVideo3dsExtraUs);
+        return true;
+    }
     if (!strcmp(verb, "TOUCH")) {
         if (sscanf(args, "%d %d", &sTouchX, &sTouchY) != 2 || sTouchX < 0 || sTouchX > 319 || sTouchY < 0
             || sTouchY > 239) {
@@ -440,9 +447,10 @@ void DebugLink_Poll(uint32_t *held, uint32_t *down)
     }
 }
 
-void DebugLink_SetFps(unsigned fps)
+void DebugLink_SetFps(unsigned fps, unsigned shown)
 {
     sFps = fps;
+    sShown = shown;
 }
 
 uint64_t PortProfileTicks(void)

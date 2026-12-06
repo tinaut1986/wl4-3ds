@@ -27,7 +27,8 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
 void DebugLink_Poll(uint32_t *held, uint32_t *down);
 
 /* Main thread: the frames shown per second over the last second, for SITE STATE. */
-void DebugLink_SetFps(unsigned fps);
+// Game steps and frames drawn in the last second.
+void DebugLink_SetFps(unsigned fps, unsigned shown);
 // Milliseconds of the last second spent in the game logic, the video's own work, waiting for the
 // GPU frame and the audio (SITE STATE).
 void DebugLink_SetTimes(unsigned gameMs, unsigned videoMs, unsigned waitMs, unsigned audioMs);

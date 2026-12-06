@@ -139,6 +139,15 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D14 (2026-12-06) Frame skip, as MZM's.** Owner, seeing frame drops on the Old 2DS: "un frame
+  skip similar al de mzm". OPTIONS -> FRAME SKIP (`frame_skip` in settings.cfg): AUTO (default)
+  skips the drawing of a step that is more than half a refresh behind a clock of game time, so
+  the game keeps 60 steps a second and the picture judders; 30 FPS draws every other step and
+  sleeps the other to the clock; OFF draws every step. The clock counts a step as 4482000 ticks, a
+  little over the 3DS refresh, so a scene that keeps 60 never skips by rounding. While frames are
+  skipped the drawn one uses an OAM where each slot hidden now keeps what it showed in a skipped
+  step (MZM's merge; attribute 3, the affine parameters, stays current). Old 2DS, Full View level
+  with `SITE SLOW 6000`: OFF 35 fps and a slower game, AUTO 60 steps and 30 shown.
 - **D13 (2026-12-06) Old 3DS performance, first round.** Measured on the New 3DS with
   `no-speedup.flag` and on the owner's Old 2DS (same figures within a few %), level of state 3, ms
   per second: renderer build ~240, game logic ~130-150 (m4a mixer ~20 of it), APU ~122, the

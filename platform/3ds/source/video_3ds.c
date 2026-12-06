@@ -30,6 +30,9 @@ static enum Video3dsStyle sStyle = VIDEO3DS_SCALED;
 static struct Video3dsStats sStats;
 // Each OAM entry above the top of a Full View (OAM keeps 8 bits of Y: port/view.h).
 static uint8_t sObjYNegative[128];
+// The OAM a frame drawn after skipped ones uses (Video3dsOamTick), while sOamMergeSeeded.
+static uint16_t sOamMerged[0x400 / 2];
+static bool sOamMergeSeeded;
 // Each OAM entry the game parked off the GBA screen (see below).
 static uint8_t sObjParked[128];
 static aptHookCookie sAptHook;
@@ -120,7 +123,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
     view->memory.vram = (uint8_t *)WL4_3DS_VRAM_HOST;
     view->memory.bg_palette = (uint16_t *)WL4_3DS_PLTT_HOST;
     view->memory.obj_palette = (uint16_t *)(WL4_3DS_PLTT_HOST + 0x200);
-    view->memory.oam_mem = (uint16_t *)WL4_3DS_OAM_HOST;
+    view->memory.oam_mem = sOamMergeSeeded ? sOamMerged : (uint16_t *)WL4_3DS_OAM_HOST;
     view->ioPerLine = lines.io;
     view->dispcntPerLine = lines.dispcnt;
     view->affineRefX = lines.bg2x;
@@ -128,7 +131,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
     view->objYWrap = PORT_SCREEN_HEIGHT;
     view->bg3HofsBase = -1;
     if (wide) {
-        const uint16_t *oam = (const uint16_t *)WL4_3DS_OAM_HOST;
+        const uint16_t *oam = view->memory.oam_mem;
         unsigned int i;
 
         // The 512x256 maps cover the view: each layer is drawn across it from its own map.
@@ -229,6 +232,52 @@ unsigned long long Video3dsTakeWaitTicks(void)
     return t;
 }
 
+// An entry that draws something: not hidden, not part of the OBJ window, not one of the game's
+// parked entries (ResetFreeOam: Y 255, X 255, tile 0).
+static bool OamSlotShown(const uint16_t *oam, unsigned int i)
+{
+    uint16_t a0 = oam[i * 4], a1 = oam[i * 4 + 1];
+
+    if ((a0 & 0x0300u) == 0x0200u)  // not affine, and the hide bit
+        return false;
+    if (((a0 >> 10) & 3u) == 2u)
+        return false;
+    return !(a0 == 0x00FFu && a1 == 0x00FFu && oam[i * 4 + 2] == 0);
+}
+
+// As MZM's (port/port_bios.c there): the OR of each slot's visibility over the steps since the
+// last drawn frame. A slot shown now takes this step's entry; a slot hidden now keeps the entry
+// it showed in a skipped step, so a sprite blinked off in the drawn step but on in a skipped one
+// is still drawn, and blinking reads as on instead of strobing. A sprite that really went away
+// stays one drawn frame longer. Only attributes 0-2 move: attribute 3 holds the affine
+// parameters, which stay this step's.
+void Video3dsOamTick(void)
+{
+    const uint16_t *now = (const uint16_t *)WL4_3DS_OAM_HOST;
+    unsigned int i;
+
+    if (!sOamMergeSeeded) {
+        memcpy(sOamMerged, now, sizeof(sOamMerged));
+        sOamMergeSeeded = true;
+        return;
+    }
+    for (i = 0; i < 128; i++) {
+        if (OamSlotShown(now, i) || !OamSlotShown(sOamMerged, i))
+            memcpy(&sOamMerged[i * 4], &now[i * 4], 3 * sizeof(uint16_t));
+        sOamMerged[i * 4 + 3] = now[i * 4 + 3];
+    }
+}
+
+volatile unsigned gVideo3dsExtraUs;
+
+void Video3dsSkipFrame(unsigned long long waitTicks)
+{
+    // A paced skip sleeps instead of waiting for the GPU frame: the profile counts it as waiting.
+    sFrameWaitTicks = waitTicks;
+    sWaitTicks += waitTicks;
+    sStats.skipped++;
+}
+
 void Video3dsRenderFrame(void)
 {
     PpuGpu3DSFrameView view;
@@ -250,6 +299,12 @@ void Video3dsRenderFrame(void)
     wide = FrameIsWide(&lines);
     FillView(&view, wide);
     sStats.frames++;
+    if (gVideo3dsExtraUs != 0) {
+        // Busy, not asleep: a slow build keeps the CPU.
+        u64 until = svcGetSystemTick() + (u64)gVideo3dsExtraUs * (SYSCLOCK_ARM11 / 1000000u);
+        while (svcGetSystemTick() < until) {
+        }
+    }
     // The frame is built while the GPU may still draw the previous one when the renderer can
     // (build ahead); otherwise the GPU frame is claimed first (docs of port_ppu_gpu_3ds.h).
     ahead = PortPpuGpu3DS_BuildsAhead();
@@ -299,6 +354,8 @@ void Video3dsRenderFrame(void)
         PORT_PROFILE_END(PORT_PROFILE_VIDEO_BOTTOM, start);
     }
     sFrameActive = false;
+    // The next drawn frame starts its merge from the step it follows.
+    sOamMergeSeeded = false;
 }
 
 void Video3dsGetStats(struct Video3dsStats *out)

@@ -308,6 +308,60 @@ static void Watchdog(void *arg)
     }
 }
 
+// Frame skip (settings_3ds.h), as MZM's (port/port_bios.c there). The game steps 60 times a second
+// whatever is drawn; a clock of where game time has got to, one refresh a step, decides:
+//   AUTO: draw while the game is not behind real time; while it is behind, skip the drawing and
+//         go straight to the next step, so the game catches up: the picture judders, the game
+//         does not slow down.
+//   30:   draw every other step; on the skipped one, sleep until real time reaches the clock, so a
+//         pair lasts two refreshes however long the drawing took.
+// After a stall (the HOME menu, a slow SD write) the clock starts again from now instead of
+// chasing it. A step is counted a little longer than the 3DS refresh (4481136 ticks), so a scene
+// that keeps 60 never falls behind the clock by rounding and never skips.
+#define FRAME_SKIP_STEP_TICKS 4482000LL
+
+static u64 sSkipClock;
+static unsigned sSkipParity;
+
+// Decides for the step that just ran; true skips its drawing. *sleptTicks: the pacing sleep.
+static bool FrameSkipThisStep(unsigned mode, u64 *sleptTicks)
+{
+    u64 now = svcGetSystemTick();
+    s64 drift;
+
+    *sleptTicks = 0;
+    if (mode == SETTINGS3DS_SKIP_OFF) {
+        sSkipClock = 0;
+        return false;
+    }
+    if (sSkipClock == 0)
+        sSkipClock = now;
+    sSkipClock += FRAME_SKIP_STEP_TICKS;
+    drift = (s64)(sSkipClock - now);  // > 0: the game is ahead of real time
+    if (drift < -4 * FRAME_SKIP_STEP_TICKS || drift > 4 * FRAME_SKIP_STEP_TICKS) {
+        sSkipClock = now;
+        sSkipParity = 0;
+        return false;
+    }
+    if (mode == SETTINGS3DS_SKIP_30) {
+        sSkipParity ^= 1;
+        if (sSkipParity == 0)
+            return false;
+        if (drift > 0) {
+            svcSleepThread(drift * 1000000000LL / SYSCLOCK_ARM11);
+            *sleptTicks = (u64)drift;
+        }
+        return true;
+    }
+    // AUTO: drawing waits for the screen, so the game is never ahead for long; a lead is dropped,
+    // and only a step more than half a refresh late is skipped.
+    if (drift > 0) {
+        sSkipClock = now;
+        return false;
+    }
+    return drift < -FRAME_SKIP_STEP_TICKS / 2;
+}
+
 #ifdef WL4_3DS_FTP
 // The crash screen's way out (Os3dsSetCrashRestart): the teardown main() does, then the restart.
 static bool CrashRestart(void)
@@ -328,7 +382,7 @@ int main(void)
 {
     char romPath[256];
     u64 started, last, gameTicks, videoTicks, audioTicks;
-    unsigned int lastFrames = 0;
+    unsigned int lastFrames = 0, shownFrames = 0;
     unsigned long lastTraps = 0;
     int running = 1;
     int relaunch = 0;
@@ -503,7 +557,19 @@ int main(void)
             }
         }
         t1 = svcGetSystemTick();
-        Video3dsRenderFrame();
+        {
+            unsigned skipMode = Settings3dsGet()->frameSkip;
+            u64 slept;
+
+            if (skipMode != SETTINGS3DS_SKIP_OFF)
+                Video3dsOamTick();
+            if (FrameSkipThisStep(skipMode, &slept)) {
+                Video3dsSkipFrame(slept);
+            } else {
+                Video3dsRenderFrame();
+                shownFrames++;
+            }
+        }
         t2 = svcGetSystemTick();
 #if defined(WL4_3DS_FTP) && defined(PPU_GPU3DS_PROFILE)
         DebugLink_FramePhases(t2 - t1 - Video3dsFrameWaitTicks());
@@ -535,7 +601,7 @@ int main(void)
             unsigned int frames = PortFrameCount() - lastFrames;
             unsigned long traps = Os3dsTrapCount() - lastTraps;
 #ifdef WL4_3DS_FTP
-            DebugLink_SetFps(frames);
+            DebugLink_SetFps(frames, shownFrames);
             // Where each second went, in ms: game logic, video, audio and saves.
             {
                 u64 wait = Video3dsTakeWaitTicks();
@@ -562,11 +628,12 @@ int main(void)
             }
 #endif
             if (Bottom3dsActive())
-                Bottom3dsSetRates(frames, frames ? traps / frames : 0);
+                Bottom3dsSetRates(frames, shownFrames, frames ? traps / frames : 0);
             else
                 ConsoleStatus(frames, traps, (unsigned long long)((now - started) / 1000));
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
+            shownFrames = 0;
             // The first untranslated accesses (a GBA address the game used as it is), in the log
             // with the step: each is a pointer that missed its translation.
             {

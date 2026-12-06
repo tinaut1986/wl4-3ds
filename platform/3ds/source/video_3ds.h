@@ -15,6 +15,7 @@ struct Video3dsStats {
     unsigned long drawn;     // frames the GPU drew
     unsigned long failed;    // frames the renderer could not express (screen kept)
     unsigned long dropped;   // frames the GPU was too busy to start
+    unsigned long skipped;   // frames not drawn (frame skip)
     unsigned long gpuFallbacks, buildUnsupported;  // the renderer's own counters
 };
 
@@ -22,6 +23,13 @@ struct Video3dsStats {
 bool Video3dsInit(void);
 // Draws the frame the game just finished (at VBlank) and presents it.
 void Video3dsRenderFrame(void);
+// A game frame that is not drawn (frame skip): the screen keeps the last picture.
+void Video3dsSkipFrame(unsigned long long waitTicks);
+// After each game step while frames may be skipped: folds the step's OAM into the one the next
+// drawn frame uses, so a sprite the game blinks on and off is not lost in the skipped frames.
+void Video3dsOamTick(void);
+// Microseconds of extra work for each drawn frame (SITE SLOW): a slow scene on demand.
+extern volatile unsigned gVideo3dsExtraUs;
 void Video3dsSetStyle(enum Video3dsStyle style);
 enum Video3dsStyle Video3dsStyle(void);
 void Video3dsGetStats(struct Video3dsStats *out);

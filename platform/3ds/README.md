@@ -44,8 +44,13 @@ button flashes and once a second. Five icon tabs, chosen by touch:
 - **STATES**: save states (below): **NEW SAVE STATE**, then the list, newest first, dragged to
   scroll. A tap on a state opens its picture and data with **LOAD**, **OVERWRITE** and **DELETE**,
   each asking for a second tap.
-- **OPTIONS**: Full View and the picture size as toggle buttons, kept in `settings.cfg` in the
-  data folder (`source/settings_3ds.c`, one `key=value` a line); the shortcuts; the version.
+- **OPTIONS**: Full View, the picture size and the frame skip as buttons, kept in `settings.cfg`
+  in the data folder (`source/settings_3ds.c`, one `key=value` a line); the shortcuts; the version.
+  Frame skip (`frame_skip`, as MZM's): **AUTO** (default) does not draw a frame when the game has
+  fallen behind real time, so a slow scene judders instead of slowing the game down; **30 FPS**
+  draws every other frame, paced; **OFF** draws every frame. The game always runs 60 steps a
+  second; while frames are skipped, a sprite the game blinks is drawn if it showed in any skipped
+  step (`Video3dsOamTick`).
 - **DEBUG**: the counters below, once a second, the last log lines and a **SCREENSHOT** button
   (the same files as `SITE SHOT`).
 
@@ -112,7 +117,8 @@ Makefile builds without it.
   `curl -T wl4-3ds.cia -Q "+ALLO <size>" -Q "-SITE INSTALL /3ds/Wario Land 4 3DS/update.cia" "ftp://IP:5000/3ds/Wario%20Land%204%203DS/update.cia"`
 - `SITE KEYS <A+B+LEFT|NONE> [frames]`: holds 3DS buttons for N frames.
 - `SITE SHOT`: the screens as shown, to `debug/shot-top.bmp` and `debug/shot-bottom.bmp`.
-- `SITE STATE`: frame, steps, fps, Full View, the game's mode and sub-mode.
+- `SITE STATE`: frame, steps, fps (game steps a second), shown (frames drawn a second), Full View,
+  the game's mode and sub-mode.
 - `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses
   (`0x03000C3C`) are translated into the GBA block.
 - `SITE PERF <mask>`: skips a part of the frame to measure it by difference (1 the sound
@@ -120,6 +126,8 @@ Makefile builds without it.
   SITE STATE also gives the last second's worst frame of CPU work, the frames that came late
   and the GPU's drawing time. A build made with `PROFILE=1` adds `SITE PHASES`: the renderer's
   phases in microseconds over the last second and in its slowest frame.
+- `SITE SLOW <us>`: each drawn frame takes that much longer (busy), a slow scene on demand to try
+  the frame skip; 0 to stop.
 - `SITE STATESAVE`: takes a save state now and replies its id; `SITE STATELOAD <id>` loads one;
   `SITE STATELIST` lists them as `id=frame/mode/submode`. The files can be copied to the PC and
   loaded there with `wl4 --state-load` (`port/README.md`).

@@ -25,7 +25,7 @@ void Bottom3dsInput(uint32_t down, uint32_t *held);
 // A tap at (x, y), as the touch screen gives it (Bottom3dsInput, or SITE TOUCH).
 void Bottom3dsTap(int x, int y);
 // Main thread, once a second: the counters the DEBUG tab shows that main measures.
-void Bottom3dsSetRates(unsigned fps, unsigned long trapsPerFrame);
+void Bottom3dsSetRates(unsigned fps, unsigned shown, unsigned long trapsPerFrame);
 // Main thread: a line of the log, for the DEBUG tab (Os3dsLog sends them here).
 void Bottom3dsLogLine(const char *line);
 // video_3ds.c, inside the frame (between C3D_FrameBegin and C3D_FrameEnd): draws the screen if

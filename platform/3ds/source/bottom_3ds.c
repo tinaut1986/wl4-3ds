@@ -70,7 +70,7 @@ static const char *const kDifficulty[3] = { "NORMAL", "HARD", "S-HARD" };
 struct Shown {
     uint8_t tab, mapPassage;
     struct BottomGame game;
-    uint8_t fullView, pixelPerfect;
+    uint8_t fullView, pixelPerfect, frameSkip;
     char debug[DEBUG_LINES][DEBUG_WIDTH];
     char notice[48];  // an FTP install in progress, shown on every tab
     char log[LOG_LINES][LOG_WIDTH];
@@ -89,7 +89,7 @@ static C3D_RenderTarget *sTarget;
 static struct Shown sShown, sDrawn;
 static bool sDrawnValid;
 static uint32_t sDrawnFrame;
-static unsigned sFps;
+static unsigned sFps, sShownFps;
 static unsigned long sTrapsPerFrame;
 static char sLog[LOG_LINES][LOG_WIDTH];
 static char sDebug[DEBUG_LINES][DEBUG_WIDTH];
@@ -163,14 +163,15 @@ static void FormatDebug(void)
     Video3dsGetStats(&video);
     PpuLines3dsLast(&lines);
     BottomGameRead(&game);
-    snprintf(sDebug[n++], DEBUG_WIDTH, "FPS %u   I/O TRAPS/FRAME %lu", sFps, sTrapsPerFrame);
+    snprintf(sDebug[n++], DEBUG_WIDTH, "FPS %u  SHOWN %u  I/O TRAPS/FRAME %lu", sFps, sShownFps, sTrapsPerFrame);
     {
         unsigned long kernelTraps, patched, unpatched;
         Os3dsPatchStats(&kernelTraps, &patched, &unpatched);
         snprintf(sDebug[n++], DEBUG_WIDTH, "KERNEL TRAPS %lu  PATCHED %lu/%lu  UNTRANSLATED %lu", kernelTraps,
                  patched, patched + unpatched, Os3dsRedirectCount());
     }
-    snprintf(sDebug[n++], DEBUG_WIDTH, "GPU %lu  FAILED %lu  BUSY %lu", video.drawn, video.failed, video.dropped);
+    snprintf(sDebug[n++], DEBUG_WIDTH, "GPU %lu  FAILED %lu  BUSY %lu  SKIPPED %lu", video.drawn, video.failed,
+             video.dropped, video.skipped);
     snprintf(sDebug[n++], DEBUG_WIDTH, "UNSUPPORTED %lu  DISPCNT %04X%s", video.buildUnsupported,
              (unsigned)lines.dispcnt[0], lines.uniform ? "" : "*");
     snprintf(sDebug[n++], DEBUG_WIDTH, "VIEW %dX%d  MODE %d/%d", PortViewWidth(), PortViewHeight(), game.mainMode,
@@ -206,9 +207,10 @@ bool Bottom3dsActive(void)
     return sActive;
 }
 
-void Bottom3dsSetRates(unsigned fps, unsigned long trapsPerFrame)
+void Bottom3dsSetRates(unsigned fps, unsigned shown, unsigned long trapsPerFrame)
 {
     sFps = fps;
+    sShownFps = shown;
     sTrapsPerFrame = trapsPerFrame;
     FormatDebug();
 }
@@ -300,6 +302,8 @@ static void TapOptions(int x, int y)
         Settings3dsSetFullView(!settings->fullView);
     else if (Hit(OptionBox(1), x, y))
         Settings3dsSetPixelPerfect(!settings->pixelPerfect);
+    else if (Hit(OptionBox(2), x, y))
+        Settings3dsSetFrameSkip((settings->frameSkip + 1u) % SETTINGS3DS_SKIP_MODES);
 }
 
 static void TapDebug(int x, int y)
@@ -541,6 +545,7 @@ static void Gather(struct Shown *s)
         s->mapPassage = s->game.passage;
     s->fullView = settings->fullView;
     s->pixelPerfect = settings->pixelPerfect;
+    s->frameSkip = settings->frameSkip;
     memcpy(s->debug, sDebug, sizeof(s->debug));
     memset(s->notice, 0, sizeof(s->notice));
 #ifdef WL4_3DS_FTP
@@ -946,10 +951,17 @@ static void OptionRow(unsigned i, const char *name, const char *detail, const ch
 
 static void DrawOptions(const struct Shown *s)
 {
-    Panel(6, TOP, 308, 102, "DISPLAY");
+    static const char *const kSkip[SETTINGS3DS_SKIP_MODES] = { "OFF", "AUTO", "30 FPS" };
+    static const char *const kSkipDetail[SETTINGS3DS_SKIP_MODES] = {
+        "EVERY FRAME, MAY SLOW DOWN", "SKIP A FRAME WHEN LATE", "EVERY OTHER FRAME",
+    };
+
+    Panel(6, TOP, 308, 142, "DISPLAY");
     OptionRow(0, "FULL VIEW", "LEVELS AT 400X240  1:1", s->fullView ? "ON" : "OFF", s->fullView);
     OptionRow(1, "PICTURE SIZE", "OTHER SCREENS", s->pixelPerfect ? "1:1" : "1.5X", s->pixelPerfect);
-    UiTextCentered(SCREEN_W / 2, TOP + 118, 1.0f, "TAP A BUTTON TO CHANGE IT", COL_DIM);
+    OptionRow(2, "FRAME SKIP", kSkipDetail[s->frameSkip % SETTINGS3DS_SKIP_MODES],
+              kSkip[s->frameSkip % SETTINGS3DS_SKIP_MODES], s->frameSkip != SETTINGS3DS_SKIP_OFF);
+    UiTextCentered(SCREEN_W / 2, TOP + 158, 1.0f, "TAP A BUTTON TO CHANGE IT", COL_DIM);
     UiTextCentered(SCREEN_W / 2, SCREEN_H - 14, 1.0f, "WARIO LAND 4 3DS " WL4_3DS_VERSION, COL_DIM);
 }
 
