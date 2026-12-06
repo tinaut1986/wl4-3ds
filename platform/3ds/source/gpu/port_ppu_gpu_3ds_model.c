@@ -3760,6 +3760,28 @@ void PpuGpu3DS_SetMapSpaceEnabled(bool enabled) {
     sMapSpaceEnabled = enabled;
 }
 
+/* Which slots the layer being rebuilt has recorded: slots[] names each tile once,
+ * so retain_refresh compares a layer's distinct tiles, not every quad (a level's
+ * map repeats a few hundred tiles over ~900 quads; wl4-3ds D13). The stamp moves
+ * on at each rebuild, which starts with retain_release. */
+static uint32_t sRecordMark[PPU_GPU3DS_SLOT_COUNT];
+static uint32_t sRecordStamp;
+/* Layers whose tilemap edit was patched instead of rebuilt (build_bg_map). */
+uint32_t gPpuGpu3DSMapPatches;
+uint32_t gPpuGpu3DSPatchMiss[6];
+/* The quads of the layer being patched as its last build left them, in that
+ * build's window: a patch reads them while it rewrites the layer's own. */
+static uint16_t sOldEntry[PPU_GPU3DS_MAP_MAX_QUADS], sOldSlot[PPU_GPU3DS_MAP_MAX_QUADS];
+static unsigned sOldRowLo, sOldColLo, sOldRows, sOldCols;
+
+static void retain_new_stamp(void) {
+    /* A fresh set of marks for the layer recorded next; 0 is never a stamp. */
+    if (++sRecordStamp == 0) {
+        memset(sRecordMark, 0, sizeof(sRecordMark));
+        sRecordStamp = 1;
+    }
+}
+
 static void retain_release(PpuGpu3DSCache* cache, unsigned bg) {
     PpuGpu3DSRetainedMap* retained = &cache->retained[bg];
     for (unsigned index = 0; index < retained->slotCount; ++index) {
@@ -3773,11 +3795,17 @@ static void retain_release(PpuGpu3DSCache* cache, unsigned bg) {
     retained->tileFirst = MODE1_VRAM_SIZE;
     retained->tileLast = 0;
     retained->valid = false;
+    retained->quadCount = 0;
+    retain_new_stamp();
 }
 
 static void retain_record(PpuGpu3DSCache* cache, unsigned bg, uint16_t slot,
                           uint32_t tileOffset, uint32_t tileBytes) {
     PpuGpu3DSRetainedMap* retained = &cache->retained[bg];
+    if (slot < PPU_GPU3DS_SLOT_COUNT) {
+        if (sRecordMark[slot] == sRecordStamp) return;
+        sRecordMark[slot] = sRecordStamp;
+    }
     if (retained->slotCount >= PPU_GPU3DS_MAP_MAX_QUADS) return;
     retained->slots[retained->slotCount++] = slot;
     /* A pinned slot leaves the LRU list. It can never be an eviction victim,
@@ -4092,6 +4120,39 @@ static bool build_bg_map(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
         return true;
     }
 
+    /* The window of tiles the geometry covers. Exactly the visible tiles moved
+     * with every 8 px of scroll, and each move rebuilt the layer: several
+     * layers crossing a tile edge in one frame cost an Old 3DS ~7 ms (wl4-3ds
+     * D13). A window kept from an earlier build serves while the visible tiles
+     * stay inside it (the bands draw their rows of it with a scroll offset); a
+     * new one gets PPU_GPU3DS_MAP_MARGIN tiles on each side, as far as the
+     * slice holds them. */
+    {
+        const PpuGpu3DSRetainedMap* kept = &cache->retained[bg];
+        if (kept->valid && (kept->bgcnt & ~3u) == (sharedBgcnt & ~3u) &&
+            rowLo >= kept->rowLo && rowHi < (unsigned)kept->rowLo + kept->rows &&
+            colLo >= kept->colLo && colHi < (unsigned)kept->colLo + kept->cols) {
+            rowLo = kept->rowLo;
+            rowHi = kept->rowLo + kept->rows - 1u;
+            colLo = kept->colLo;
+            colHi = kept->colLo + kept->cols - 1u;
+        } else {
+            for (unsigned margin = PPU_GPU3DS_MAP_MARGIN; margin > 0; --margin) {
+                const unsigned mRow = rowLo < margin ? rowLo : margin;
+                const unsigned mCol = colLo < margin ? colLo : margin;
+                const size_t quads = (size_t)(rowHi - rowLo + 1u + mRow + margin) *
+                                     (colHi - colLo + 1u + mCol + margin);
+                if (quads <= PPU_GPU3DS_MAP_MAX_QUADS) {
+                    rowLo -= mRow;
+                    colLo -= mCol;
+                    rowHi += margin;
+                    colHi += margin;
+                    break;
+                }
+            }
+        }
+    }
+
     const unsigned rows = rowHi - rowLo + 1u;
     const unsigned cols = colHi - colLo + 1u;
     if ((size_t)rows * cols > PPU_GPU3DS_MAP_MAX_QUADS) {
@@ -4102,6 +4163,7 @@ static bool build_bg_map(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
     }
 
     const uint16_t bgcnt = sharedBgcnt;
+    bool patch = false;
     {
         const unsigned mapSize = (bgcnt >> 14u) & 3u;
         const uint32_t screenBytes =
@@ -4165,12 +4227,53 @@ static bool build_bg_map(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
             }
             why = PPU_GPU3DS_MAP_REBUILD_WINDOW;
         }
-        cmd->mapRebuild[why] += 1u;
-        retain_release(cache, bg);
-        cache->retained[bg].signature = signature;
-        /* Rebuilt from scratch, so the sampled banks are re-learned below and
-         * the stored generation is recomputed from them once they are known. */
-        cache->retained[bg].bankMask = 0;
+        /* The tilemap changed (a level streaming in its next column) or the
+         * window moved past its margin: a patch keeps the slot of every quad
+         * whose tile, at the same map position, is the same entry as in the
+         * last build, and looks up only the rest. The stored slots must still
+         * show what VRAM holds, as retaining would require. The old slots stay
+         * pinned, so once a layer pins half a slice's worth it is rebuilt from
+         * scratch instead, leaving the atlas room for the rest.
+         * gPpuGpu3DSPatchMiss counts why a patch was refused: no valid build,
+         * another BGCNT, no overlap, no complete build or too many pins,
+         * palette, stale tiles. */
+        if (why == PPU_GPU3DS_MAP_REBUILD_TILEMAP) {
+            PpuGpu3DSRetainedMap* retained = &cache->retained[bg];
+            bool sourcesChanged = false;
+            unsigned miss = !retained->valid ? 0u : retained->bgcnt != bgcnt ? 1u
+                    : !(rowLo < (unsigned)retained->rowLo + retained->rows &&
+                        retained->rowLo < rowLo + rows &&
+                        colLo < (unsigned)retained->colLo + retained->cols &&
+                        retained->colLo < colLo + cols) ? 2u
+                    : retained->quadCount != (unsigned)retained->rows * retained->cols ||
+                              retained->slotCount > PPU_GPU3DS_MAP_MAX_QUADS / 2u ? 3u
+                    : retained->paletteSignature != paletteGeneration ? 4u : 6u;
+            if (miss == 6u && !(retain_tiles_current(cache, bg, frame) ||
+                                retain_refresh(cache, frame->memory.vram, bg, atlas, &sourcesChanged)))
+                miss = 5u;
+            patch = miss == 6u;
+            if (!patch) gPpuGpu3DSPatchMiss[miss]++;
+        }
+        if (patch) {
+            PpuGpu3DSRetainedMap* retained = &cache->retained[bg];
+            ++gPpuGpu3DSMapPatches;
+            sOldRowLo = retained->rowLo;
+            sOldColLo = retained->colLo;
+            sOldRows = retained->rows;
+            sOldCols = retained->cols;
+            memcpy(sOldEntry, retained->quadEntry, retained->quadCount * sizeof(uint16_t));
+            memcpy(sOldSlot, retained->quadSlot, retained->quadCount * sizeof(uint16_t));
+            retained->valid = false;  /* until the quads are all written */
+            cache->retained[bg].signature = signature;
+            retain_new_stamp();
+        } else {
+            cmd->mapRebuild[why] += 1u;
+            retain_release(cache, bg);
+            cache->retained[bg].signature = signature;
+            /* Rebuilt from scratch, so the sampled banks are re-learned below and
+             * the stored generation is recomputed from them once they are known. */
+            cache->retained[bg].bankMask = 0;
+        }
     }
     *vertexCursor = (size_t)bg * PPU_GPU3DS_MAP_SLICE_VERTICES;
     *indexCursor = (size_t)bg * PPU_GPU3DS_MAP_SLICE_INDICES;
@@ -4210,17 +4313,31 @@ static bool build_bg_map(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
                     (uint16_t)(1u << (unsigned)(entry >> 12u));
             if (!quad_room(cmd, vertexCursor, indexCursor)) return false;
 
+            const unsigned quad = r * cols + c;
+            /* Where this tile was in the last build's window, if it was. */
+            const unsigned oldRow = rowLo + r - sOldRowLo, oldCol = colLo + c - sOldColLo;
+            const unsigned oldQuad = oldRow * sOldCols + oldCol;
             uint16_t slot;
-            if (!PpuGpu3DS_CacheTile(cache, frame->memory.vram,
-                                     (PpuGpu3DSTileKey){
-                                             .vramOffset = tileOffset,
-                                             .paletteBank = (uint8_t)(entry >> 12u),
-                                             .bpp8 = bpp8,
-                                             .domain = PPU_GPU3DS_PALETTE_BG,
-                                     },
-                                     atlas, &slot))
-                return false;
-            retain_record(cache, bg, slot, tileOffset, tileBytes);
+            if (patch && oldRow < sOldRows && oldCol < sOldCols && sOldEntry[oldQuad] == entry) {
+                slot = sOldSlot[oldQuad];
+            } else {
+                if (!PpuGpu3DS_CacheTile(cache, frame->memory.vram,
+                                         (PpuGpu3DSTileKey){
+                                                 .vramOffset = tileOffset,
+                                                 .paletteBank = (uint8_t)(entry >> 12u),
+                                                 .bpp8 = bpp8,
+                                                 .domain = PPU_GPU3DS_PALETTE_BG,
+                                         },
+                                         atlas, &slot))
+                    return false;
+                retain_record(cache, bg, slot, tileOffset, tileBytes);
+                /* Should a patch still fill slots[], the frame falls back and
+                 * the next one rebuilds the layer from scratch. */
+                if (patch && cache->retained[bg].slotCount >= PPU_GPU3DS_MAP_MAX_QUADS)
+                    return false;
+            }
+            cache->retained[bg].quadEntry[quad] = entry;
+            cache->retained[bg].quadSlot[quad] = slot;
             const unsigned tilesPerRow =
                     PPU_GPU3DS_ATLAS_SIDE / PPU_GPU3DS_TILE_SIDE;
             const float slotLeft =
@@ -4267,6 +4384,7 @@ static bool build_bg_map(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
     map->cols = (uint16_t)cols;
     map->bgcnt = bgcnt;
     map->valid = true;
+    cache->retained[bg].quadCount = (uint16_t)(rows * cols);
     cmd->mapLayerMask |= (uint8_t)(1u << bg);
     cmd->mapSliceVertices[bg] =
             (uint32_t)(*vertexCursor - (size_t)bg * PPU_GPU3DS_MAP_SLICE_VERTICES);

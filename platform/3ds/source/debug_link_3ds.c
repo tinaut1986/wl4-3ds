@@ -64,6 +64,7 @@ static volatile unsigned sProfileMs[PORT_PROFILE_COUNT];
 static volatile unsigned sWorstTenths, sWorstGame, sLate, sGpuAverage, sGpuWorst;
 
 #ifdef PPU_GPU3DS_PROFILE
+#include "port_ppu_gpu_3ds.h"
 #include "port_ppu_gpu_3ds_model.h"
 
 static const char *const kPhaseNames[PPU_GPU3DS_PHASE_COUNT] = {
@@ -299,6 +300,21 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         unsigned int i;
         for (i = 0; i < PPU_GPU3DS_PHASE_COUNT && n > 0 && (unsigned)n < cap; i++)
             n += snprintf(reply + n, cap - n, " %s=%u(%u)", kPhaseNames[i], sPhaseSumUs[i], sPhaseWorstUs[i]);
+        if (n > 0 && (unsigned)n < cap)
+        {
+            // Totals since the start: map rebuilds by reason (new, tilemap, palette, tiles, window).
+            PortPpuGpu3DSStats gpu;
+            PortPpuGpu3DS_GetStats(&gpu);
+            if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " miss=%lu,%lu,%lu,%lu,%lu,%lu refreshes=%lu patches=%lu rebuilds=%lu,%lu,%lu,%lu,%lu",
+                              (unsigned long)gPpuGpu3DSPatchMiss[0], (unsigned long)gPpuGpu3DSPatchMiss[1],
+                              (unsigned long)gPpuGpu3DSPatchMiss[2], (unsigned long)gPpuGpu3DSPatchMiss[3],
+                              (unsigned long)gPpuGpu3DSPatchMiss[4], (unsigned long)gPpuGpu3DSPatchMiss[5],
+                              (unsigned long)gpu.mapRefreshes, (unsigned long)gPpuGpu3DSMapPatches,
+                              (unsigned long)gpu.mapRebuildReason[0], (unsigned long)gpu.mapRebuildReason[1],
+                              (unsigned long)gpu.mapRebuildReason[2], (unsigned long)gpu.mapRebuildReason[3],
+                              (unsigned long)gpu.mapRebuildReason[4]);
+        }
         if (n > 0 && (unsigned)n < cap)
             snprintf(reply + n, cap - n, " ringwhy=%u%u%u%u", (unsigned)gPpuGpu3DSRingWhy[0],
                      (unsigned)gPpuGpu3DSRingWhy[1], (unsigned)gPpuGpu3DSRingWhy[2], (unsigned)gPpuGpu3DSRingWhy[3]);

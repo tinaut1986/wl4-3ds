@@ -21,6 +21,9 @@ enum {
      * buffer, so a layer that has not changed keeps last frame's vertices
      * while its neighbours are rebuilt. */
     PPU_GPU3DS_MAP_MAX_QUADS = 1024,
+    /* Tiles of map geometry built past each side of what is visible, so small
+     * scrolls keep the layer's quads (build_bg_map). */
+    PPU_GPU3DS_MAP_MARGIN = 2,
     PPU_GPU3DS_MAP_SLICE_VERTICES = PPU_GPU3DS_MAP_MAX_QUADS * 4,
     PPU_GPU3DS_MAP_SLICE_INDICES = PPU_GPU3DS_MAP_MAX_QUADS * 6,
     PPU_GPU3DS_MAP_TILE_SNAPSHOT = 24576,
@@ -103,6 +106,13 @@ typedef struct PpuGpu3DSRetainedMap {
      * full copy, and far beats checking each tile against its scattered
      * cache entry. */
     uint32_t tileFirst, tileLast;
+    /* The tilemap entry and atlas slot of each quad, row by row, as the last
+     * build_bg_map made them; quadCount is rows * cols once a build finished,
+     * 0 otherwise. A tilemap edit (a level streaming in its next column)
+     * then redoes only the quads whose entry changed (wl4-3ds D13). */
+    uint16_t quadEntry[PPU_GPU3DS_MAP_MAX_QUADS];
+    uint16_t quadSlot[PPU_GPU3DS_MAP_MAX_QUADS];
+    uint16_t quadCount;
     bool valid;
 } PpuGpu3DSRetainedMap;
 
@@ -527,6 +537,9 @@ extern volatile uint8_t gPpuGpu3DSBandMergeDisable;
 extern uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits;
 extern volatile uint8_t gPpuGpu3DSRingDisable, gPpuGpu3DSRingMemoDisable;
 extern uint32_t gPpuGpu3DSBankChanges[16];
+/* Layers patched instead of rebuilt, and why a patch was refused (build_bg_map). */
+extern uint32_t gPpuGpu3DSMapPatches;
+extern uint32_t gPpuGpu3DSPatchMiss[6];
 void PpuGpu3DS_SetMapSpaceEnabled(bool enabled);
 /* Gives view ring `index` (bg * 2 + variant) its storage in `pixels` (256 x 512 RGBA5551, 256 KiB); NULL takes it away. */
 void PpuGpu3DS_RingSetStorage(PpuGpu3DSCache* cache, unsigned index, uint16_t* pixels);
