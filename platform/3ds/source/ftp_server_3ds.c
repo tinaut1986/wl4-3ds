@@ -370,7 +370,7 @@ static void CmdSite(Session *s, char *arg)
         // Start the game again (also from its crash screen: os_3ds.c's Fatal watches for it).
         sRelaunchAt = osGetTime() + 1000;
         sPhase = FTP_PHASE_RESTARTING;
-        Reply(s, "200 The game restarts in 1 s.");
+        Reply(s, "200 The game restarts 1 s after this client disconnects (QUIT).");
         return;
     }
     if (!strcmp(sub, "INSTALL")) {
@@ -389,7 +389,8 @@ static void CmdSite(Session *s, char *arg)
         if (CiaInstall_File(vpath, error, sizeof(error))) {
             sRelaunchAt = osGetTime() + FTP_RELAUNCH_DELAY_MS;
             sPhase = FTP_PHASE_RESTARTING;
-            Reply(s, "200 Installed %s; the game restarts in %d s.", vpath, FTP_RELAUNCH_DELAY_MS / 1000);
+            Reply(s, "200 Installed %s; the game restarts in %d s, once this client disconnects.", vpath,
+                  FTP_RELAUNCH_DELAY_MS / 1000);
         } else {
             sPhase = FTP_PHASE_IDLE;
             Reply(s, "550 Install failed: %s", error);
@@ -686,7 +687,10 @@ const char *FtpServer_Notice(char *out, unsigned cap)
         return out;
     case FTP_PHASE_RESTARTING: {
         unsigned long long now = osGetTime(), at = sRelaunchAt;
-        snprintf(out, cap, "RESTARTING IN %u S", now >= at ? 0 : (unsigned)((at - now + 999) / 1000));
+        if (now >= at && sCtrl >= 0)
+            snprintf(out, cap, "RESTART: WAITING FOR FTP CLIENT");
+        else
+            snprintf(out, cap, "RESTARTING IN %u S", now >= at ? 0 : (unsigned)((at - now + 999) / 1000));
         return out;
     }
     default:
@@ -694,7 +698,27 @@ const char *FtpServer_Notice(char *out, unsigned cap)
     }
 }
 
+// How long a restart waits for the client to leave before it gives up.
+#define FTP_RELAUNCH_WAIT_MS 10000
+
 bool FtpServer_RelaunchDue(void)
 {
-    return sPhase == FTP_PHASE_RESTARTING && osGetTime() >= sRelaunchAt;
+    unsigned long long now;
+
+    if (sPhase != FTP_PHASE_RESTARTING)
+        return false;
+    now = osGetTime();
+    if (now < sRelaunchAt)
+        return false;
+    // The game leaves only once no client is connected: ending the process with a client's
+    // connection open hung the system's start of the next one every time (both screens black,
+    // the new process never reached main). A client that does not leave cancels the restart.
+    if (sCtrl >= 0) {
+        if (now >= sRelaunchAt + FTP_RELAUNCH_WAIT_MS) {
+            sPhase = FTP_PHASE_IDLE;
+            Os3dsLogQuiet("Restart cancelled: an FTP client is still connected; disconnect it and ask again");
+        }
+        return false;
+    }
+    return true;
 }
