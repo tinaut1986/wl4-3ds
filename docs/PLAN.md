@@ -37,8 +37,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 |---|---|---|
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
-| `staging` | `main` merged back, plus `fix/first-level-crash` | not pushed since the merge |
-| `feat/save-states` | P5.2 save states (D12) | tested on the New 3DS; for the owner to try |
+| `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | not pushed; save states tested on the New 3DS, for the owner to try |
 
 ## Decisions log
 
