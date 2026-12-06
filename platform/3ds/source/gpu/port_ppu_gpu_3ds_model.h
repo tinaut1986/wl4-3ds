@@ -156,6 +156,22 @@ typedef struct PpuGpu3DSRing {
     uint32_t dirtyFirst, dirtyLast;
     uint32_t dirtyCells[PPU_GPU3DS_RING_CELLS / 32];
     bool dirty;
+    /* Per ring row: what its cells were last brought up to date from (the map
+     * entries, their zones, the columns and the palettes). A row seen again
+     * unchanged is skipped without looking at its cells, which was most of
+     * the ring's cost: ~6000 cells a frame looked at for ~6 decoded. */
+    struct PpuGpu3DSRingRowSeen {
+        uint32_t row, firstTileX, cLo, cHi, available, screenBase, generations, epoch;
+        int shadowBase;
+        uint8_t sources;
+        bool valid;
+    } rowSeen[PPU_GPU3DS_RING_ROWS];
+    uint16_t rowEntries[PPU_GPU3DS_RING_ROWS][64];
+    uint8_t rowZones[PPU_GPU3DS_RING_ROWS][64];
+    /* Bumped when every cell loses its key (a new character base or depth):
+     * every row is looked at again. Stale character data clears the rows of
+     * the cells it touches instead. */
+    uint32_t epoch;
 } PpuGpu3DSRing;
 
 enum { PPU_GPU3DS_MEMO_SIZE = 512, PPU_GPU3DS_RING_MEMO_SIZE = 1024 };
@@ -530,7 +546,8 @@ extern uint32_t gPpuGpu3DSLastBands, gPpuGpu3DSLastVertices, gPpuGpu3DSLastBatch
 
 extern uint32_t gPpuGpu3DSRingWhy[4];
 extern volatile uint8_t gPpuGpu3DSBandMergeDisable;
-extern uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits;
+extern uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits, gPpuGpu3DSRingVisits,
+        gPpuGpu3DSRingRowSkips;
 extern volatile uint8_t gPpuGpu3DSRingDisable, gPpuGpu3DSRingMemoDisable;
 extern uint32_t gPpuGpu3DSBankChanges[16];
 /* Layers patched instead of rebuilt, and why a patch was refused (build_bg_map). */

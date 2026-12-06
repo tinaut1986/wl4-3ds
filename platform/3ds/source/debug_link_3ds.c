@@ -319,6 +319,11 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
                 n += snprintf(reply + n, cap - n, " bandsn=%lu verts=%lu batches=%llu",
                               (unsigned long)gpu.lastBands, (unsigned long)gpu.lastVertices,
                               (unsigned long long)gpu.batches);
+            // Ring cells looked at, decoded (of them copied from the memo) and chunks gone stale, since the start.
+            if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " ring rowskips=%lu visits=%lu cells=%lu memo=%lu stale=%lu",
+                              (unsigned long)gPpuGpu3DSRingRowSkips, (unsigned long)gPpuGpu3DSRingVisits, (unsigned long)gPpuGpu3DSRingCells,
+                              (unsigned long)gPpuGpu3DSRingMemoHits, (unsigned long)gPpuGpu3DSRingStale);
             {
                 extern void PortPpuGpu3DS_BatchHistogram(uint32_t out[9]);
                 uint32_t h[9];

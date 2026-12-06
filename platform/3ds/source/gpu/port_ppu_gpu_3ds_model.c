@@ -18,7 +18,7 @@
 uint32_t gPpuGpu3DSRingWhy[4];
 /* Debug: poke 1 to keep every ring band its own draw (merge_band_runs). */
 volatile uint8_t gPpuGpu3DSBandMergeDisable;
-uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits;
+uint32_t gPpuGpu3DSRingCells, gPpuGpu3DSRingStale, gPpuGpu3DSRingMemoHits, gPpuGpu3DSRingVisits, gPpuGpu3DSRingRowSkips;
 uint32_t gPpuGpu3DSBankChanges[16]; /* frames each BG palette bank changed in */
 
 /* Phase timing (PPU_GPU3DS_PROFILE): the host benchmark and the console build
@@ -2291,6 +2291,8 @@ volatile uint8_t gPpuGpu3DSRingDisable;
 /* Debug: poke 1 to decode every ring cell instead of copying repeats, to tell a
  * memo fault from a ring one (tmc-link.py poke gPpuGpu3DSRingMemoDisable 01). */
 volatile uint8_t gPpuGpu3DSRingMemoDisable;
+/* Row skipping on (1) or off (0): SITE POKE for an A/B. */
+volatile uint8_t gPpuGpu3DSRingRowSkip = 1;
 static uint8_t sRingMorton[4][64];
 static bool sRingMortonReady;
 
@@ -2432,6 +2434,7 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
     PROFILE_BEGIN(PPU_GPU3DS_PHASE_RINGDIGEST);
     if (!ring->contextValid || ring->charBase != charBase || ring->bpp8 != bpp8) {
         memset(ring->key, 0, sizeof(ring->key));
+        ++ring->epoch;
         ring->charBase = charBase;
         ring->bpp8 = bpp8;
         ring->chunkEnd = chunkFirst;
@@ -2453,8 +2456,11 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                 if (ring->key[cell] == 0 || (ring->key[cell] & 0x40000000u) != 0) continue;
                 const unsigned chunk =
                         (charBase + (uint32_t)(ring->key[cell] & 0x03ffu) * tileBytes) / PPU_GPU3DS_RING_CHUNK;
-                if (chunk < PPU_GPU3DS_RING_CHUNKS && (stale[chunk / 32u] & (1u << (chunk % 32u))) != 0)
+                if (chunk < PPU_GPU3DS_RING_CHUNKS && (stale[chunk / 32u] & (1u << (chunk % 32u))) != 0) {
                     ring->key[cell] = 0;
+                    /* Cells are column-major: the low bits are the ring row, which is looked at again. */
+                    ring->rowSeen[cell & (PPU_GPU3DS_RING_ROWS - 1u)].valid = false;
+                }
             }
         }
     }
@@ -2463,6 +2469,11 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
     PROFILE_BEGIN(PPU_GPU3DS_PHASE_RINGCELLS);
     const unsigned shadowCols = (unsigned)(frame->wsCols > 0 ? frame->wsCols : 0);
     const int shadowBase = frame->wsShadowBaseTile[bg];
+    /* The palettes' generations only go up, so their sum changes whenever one does. */
+    uint32_t generations = cache->bg256Generation + (frame->zones ? frame->zones->generation : 0u);
+    for (unsigned bank = 0; bank < 16u; ++bank) generations += cache->bgBankGeneration[bank];
+    const uint8_t sources = (uint8_t)((shadowSource ? 1u : 0u) | (viewRelative ? 2u : 0u) | (wideMap ? 4u : 0u) |
+                                      (bpp8 ? 8u : 0u));
     for (unsigned R = rowLo; R <= rowHi; ++R) {
         const unsigned ringRow = R & (PPU_GPU3DS_RING_ROWS - 1u);
         const uint16_t* shadowRow = NULL;
@@ -2481,6 +2492,35 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                 shadowRow && frame->wsShadowZone && frame->zones && !bpp8
                         ? frame->wsShadowZone + (((size_t)bg * 32u + ringRow) * shadowCols)
                         : NULL;
+        /* The row as its cells will read it: up to 64 entries (and zones). Affine maps are not
+         * remembered. */
+        struct PpuGpu3DSRingRowSeen* const seen = &ring->rowSeen[ringRow];
+        uint16_t rowNow[64];
+        unsigned rowCount = 0;
+        bool remember = affineTiles == 0 && gPpuGpu3DSRingRowSkip != 0;
+        if (remember) {
+            if (shadowSource) {
+                if (available > 64u) remember = false;
+                else if (shadowRow) memcpy(rowNow, shadowRow, (size_t)available * sizeof(uint16_t)), rowCount = available;
+            } else {
+                memcpy(rowNow, vramRow, 64u);
+                rowCount = 32u;
+                if (wideMap) {
+                    memcpy(rowNow + 32u, vramRow + 0x800u, 64u);
+                    rowCount = 64u;
+                }
+            }
+        }
+        if (remember && seen->valid && seen->row == R && seen->firstTileX == firstTileX && seen->cLo == cLo &&
+            seen->cHi == cHi && seen->available == available && seen->screenBase == screenBase &&
+            seen->generations == generations && seen->epoch == ring->epoch && seen->shadowBase == shadowBase &&
+            seen->sources == sources && memcmp(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t)) == 0 &&
+            (!zoneRow || memcmp(ring->rowZones[ringRow], zoneRow, rowCount) == 0)) {
+            ++gPpuGpu3DSRingRowSkips;
+            continue;
+        }
+        seen->valid = false;
+        gPpuGpu3DSRingVisits += cHi - cLo + 1u;
         for (unsigned c = cLo; c <= cHi; ++c) {
             const unsigned A = firstTileX + c;
             uint16_t entry = 0;
@@ -2587,6 +2627,15 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
             }
             ring_decode_cell(cache, ring, source, entry, bpp8, cell, generation, NULL, bankColors);
             ring->key[cell] = storedKey;
+        }
+        if (remember) {
+            *seen = (struct PpuGpu3DSRingRowSeen){
+                .row = R, .firstTileX = firstTileX, .cLo = cLo, .cHi = cHi, .available = available,
+                .screenBase = screenBase, .generations = generations, .epoch = ring->epoch,
+                .shadowBase = shadowBase, .sources = sources, .valid = true,
+            };
+            memcpy(ring->rowEntries[ringRow], rowNow, rowCount * sizeof(uint16_t));
+            if (zoneRow) memcpy(ring->rowZones[ringRow], zoneRow, rowCount);
         }
     }
     PROFILE_END(PPU_GPU3DS_PHASE_RINGCELLS);
