@@ -76,11 +76,19 @@ static enum Target Classify(uint32_t address, uint32_t *host)
         *host = address & 0xFFFu;
         return TARGET_IO;
     }
+    // The GBA decodes 28 address bits: a pointer read from the open bus (0xE3A02004) reaches
+    // IWRAM's mirror at 0x03A02004 there. Only from 0x40000000 up, where a 3DS application maps
+    // nothing (below it are the linear heap, shared memory and the GPU's VRAM).
+    if (address >= 0x40000000u && GbaHostAddress(address & 0x0FFFFFFFu) != (address & 0x0FFFFFFFu)
+        && (address & 0x0FFFFFFFu) - IO_GUEST_BASE >= 0x01000000u) {
+        *host = GbaHostAddress(address & 0x0FFFFFFFu);
+        return TARGET_REDIRECT;
+    }
     if (GbaHostAddress(address) != address) {
         *host = GbaHostAddress(address);
         return TARGET_REDIRECT;
     }
-    if (address < BIOS_SIZE) {
+    if (address < BIOS_SIZE || (address >= 0x40000000u && (address & 0x0FFFFFFFu) < BIOS_SIZE)) {
         unsigned int i;
         for (i = 0; i < sizeof(sOpenBus) / sizeof(sOpenBus[0]); i++)
             ((volatile uint32_t *)sOpenBus)[i] = OPEN_BUS;
