@@ -2618,8 +2618,10 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                     bankColors ? frame->zones->generation
                     : bpp8     ? cache->bg256Generation
                                : cache->bgBankGeneration[(entry >> 12u) & 15u];
+            /* Bits: 31 decoded, 30 blank, 29 no opaque pixel (palette-free), 16-28 the
+             * generation, 0-15 the entry. */
             const uint32_t key = blank ? 0x40000000u
-                                       : (entry | ((generation & 0x3fffu) << 16u) | 0x80000000u);
+                                       : (entry | ((generation & 0x1fffu) << 16u) | 0x80000000u);
             const uint32_t held = ring->key[cell];
             const bool sameVariant = ring->variant[cell] == variant;
             if (held == key && sameVariant) continue;
