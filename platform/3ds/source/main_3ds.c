@@ -326,6 +326,7 @@ int main(void)
     int relaunch = 0;
     FILE *trace;
     unsigned ftpRetry = 0;
+    unsigned traceStart = 0, traceCount = 0;
     Thread watchdog;
 
     // Each start-up step is logged: a start that hangs before the screens show anything
@@ -417,14 +418,20 @@ int main(void)
         }
     }
 
-    // iwram-trace.flag in the data folder: IWRAM after each of the first frames, to compare with
-    // the PC build's --dump (debug/iwram.bin: frame and step, then the 32 KiB, per frame).
+    // iwram-trace.flag in the data folder: IWRAM, then EWRAM, after each frame whose main-loop
+    // step is in [START, START + COUNT) ("START COUNT" in the file; empty: the first 1800 frames),
+    // to compare with the PC build's --dump (debug/iwram.bin: frame and step, then the 32 KiB of
+    // IWRAM and the 256 KiB of EWRAM, per frame).
     trace = fopen(WL4_3DS_DATA_DIR "iwram-trace.flag", "r");
     if (trace) {
+        if (fscanf(trace, "%u %u", &traceStart, &traceCount) != 2) {
+            traceStart = 0;
+            traceCount = TRACE_FRAMES;
+        }
         fclose(trace);
         mkdir(WL4_3DS_DATA_DIR "debug", 0777);
         trace = fopen(WL4_3DS_DATA_DIR "debug/iwram.bin", "wb");
-        Os3dsLog("Tracing IWRAM for %u frames", (unsigned)TRACE_FRAMES);
+        Os3dsLog("Tracing IWRAM and EWRAM for steps %u to %u", traceStart, traceStart + traceCount - 1);
     }
 
     {
@@ -470,11 +477,13 @@ int main(void)
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
         }
-        if (trace) {
+        if (trace && PortFrameSteps() >= traceStart) {
             uint32_t header[2] = { PortFrameCount(), PortFrameSteps() };
             fwrite(header, sizeof(header), 1, trace);
             fwrite((const void *)WL4_3DS_IWRAM_HOST, 0x8000, 1, trace);
-            if (PortFrameCount() >= TRACE_FRAMES) {
+            fwrite((const void *)WL4_3DS_EWRAM_HOST, 0x40000, 1, trace);
+            fflush(trace);
+            if (PortFrameSteps() + 1 >= traceStart + traceCount) {
                 fclose(trace);
                 trace = NULL;
                 Os3dsLog("IWRAM trace written");
@@ -521,6 +530,17 @@ int main(void)
                 ConsoleStatus(frames, traps, (unsigned long long)((now - started) / 1000));
             lastFrames = PortFrameCount();
             lastTraps = Os3dsTrapCount();
+            // The first untranslated accesses (a GBA address the game used as it is), in the log
+            // with the step: each is a pointer that missed its translation.
+            {
+                static unsigned int logged;
+                uint32_t redirects[8][2];
+                unsigned int n = Os3dsRedirectLog(redirects, 8);
+                for (; logged < n; logged++)
+                    Os3dsLogQuiet("untranslated access at step %u: pc exe+%06lX address %08lX", PortFrameSteps(),
+                                  (unsigned long)(redirects[logged][0] - 0x00100000u),
+                                  (unsigned long)redirects[logged][1]);
+            }
             last = now;
         }
     }
