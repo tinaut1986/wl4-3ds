@@ -451,6 +451,10 @@ static void BeforeAccess(uintptr_t address, int isWrite, uintptr_t pc)
     sTrapPc = pc;
     if (offset >= PORT_IO_SIZE)
         return;
+    // The sound hardware runs behind (PortAudioFlush): bring it up to now before the game
+    // reads or changes it, its timers included.
+    if ((offset + 3 >= REG_SOUND_FIRST && offset < REG_SOUND_END) || (offset + 3 >= 0x100 && offset < 0x110))
+        PortAudioFlush();
     if (!isWrite && Touches(offset, REG_DISPSTAT, 4) && !PortFrameInInterrupt()) {
         // Advance ordinary display polls so scanline waits finish. IRQ callbacks instead
         // read the event being handled. Advancing there can consume VBlank inside an HBlank

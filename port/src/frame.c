@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#include "port/audio.h"
 #include "port/game_thread.h"
 #include "port/gba_io.h"
 #include "port/gba_memory.h"
@@ -201,6 +202,7 @@ int PortFrameRun(void)
         events = PortIoAdvance();
         sWake = Requested() != 0;
         if (events & PORT_IO_VBLANK_STARTED) {
+            PortAudioFlush();
             sFrames++;
             if (!(gInterruptCheck & 1) && gMainTimer != sLastStepTimer) {
                 sSteps++;

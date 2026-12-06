@@ -28,8 +28,16 @@ void PortAudioWrite(unsigned int offset, uint8_t value);
 // DMA 1 or 2 started (source != 0) or stopped (0) feeding FIFO A (0) or B (1).
 void PortAudioSetFifoDma(int fifo, uint32_t source);
 
-// Moves the hardware on by a number of CPU cycles, producing samples.
+// Moves the hardware on by a number of CPU cycles. The samples are made later, in one go, by
+// PortAudioFlush(): the registers hold still until the game touches one, and producing them a
+// line at a time cost the 3DS a SetUpTimers and the loop set-up 912 times a frame.
 void PortAudioRun(unsigned int cycles);
+
+// Makes the samples for the cycles run so far. Called before anything that changes or reads
+// what the hardware does (a sound, timer or FIFO DMA register; gba_io.c and PortAudioWrite see
+// to it), before PortAudioTake, and at each VBlank (frame.c), so the FIFO DMA reads the sound
+// engine's buffer no later than in the frame it was meant for.
+void PortAudioFlush(void);
 
 // Copies out up to maxFrames stereo frames (left, right) produced since the last call, and
 // returns how many. Frames not taken before the buffer fills are dropped, oldest first.
