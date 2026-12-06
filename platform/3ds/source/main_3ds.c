@@ -268,6 +268,11 @@ static void ConsoleStatus(unsigned int frames, unsigned long traps, unsigned lon
 // core) that writes to log.txt where the game was when frames stop for 3 seconds. The HOME
 // menu stops frames too; the line is then harmless.
 static volatile bool sWatchdogRun = true;
+volatile uint8_t gMain3dsPhase;
+static const char *const kMainPhases[MAIN3DS_PHASES] = {
+    "input", "game", "video build", "video begin (GPU frame)", "video commit", "video draw",
+    "video end (bottom, FrameEnd)", "audio", "save", "stats",
+};
 
 static void Watchdog(void *arg)
 {
@@ -286,16 +291,18 @@ static void Watchdog(void *arg)
             reported = false;
             continue;
         }
-        if (++still >= 6 && !reported && frames > 0) {
+        // Also before the first frame: the start-up hangs seen so far stopped at frame 0 or soon after.
+        if (++still >= 6 && !reported) {
             struct BottomGame game;
             uint32_t pc, lr;
 
             BottomGameRead(&game);
             Os3dsLastTrap(&pc, &lr);
             Os3dsLogQuiet("watchdog: no frame for 3 s at frame %u step %u, mode %d/%d room %u; "
-                          "last I/O at exe+%lX (lr exe+%lX)",
+                          "last I/O at exe+%lX (lr exe+%lX); main thread in %s",
                           frames, PortFrameSteps(), game.mainMode, game.subMode, game.room,
-                          (unsigned long)(pc - 0x00100000u), (unsigned long)(lr - 0x00100000u));
+                          (unsigned long)(pc - 0x00100000u), (unsigned long)(lr - 0x00100000u),
+                          gMain3dsPhase < MAIN3DS_PHASES ? kMainPhases[gMain3dsPhase] : "?");
             reported = true;
         }
     }
@@ -449,6 +456,7 @@ int main(void)
         static unsigned lateFrames;
         u32 held, down;
 
+        gMain3dsPhase = MAIN3DS_INPUT;
         hidScanInput();
         held = hidKeysHeld();
         down = hidKeysDown();
@@ -477,6 +485,7 @@ int main(void)
             PortIoWrite16(REG_KEYINPUT, (uint16_t)(~keys & KEYS_ALL));
         }
         t0 = svcGetSystemTick();
+        gMain3dsPhase = MAIN3DS_GAME;
         if (!PortFrameRun()) {
             Os3dsLog("The game stopped after %u frames", PortFrameCount());
             break;
@@ -499,8 +508,11 @@ int main(void)
 #if defined(WL4_3DS_FTP) && defined(PPU_GPU3DS_PROFILE)
         DebugLink_FramePhases(t2 - t1 - Video3dsFrameWaitTicks());
 #endif
+        gMain3dsPhase = MAIN3DS_AUDIO;
         Audio3dsFrame();
+        gMain3dsPhase = MAIN3DS_SAVE;
         PortSaveFrame();
+        gMain3dsPhase = MAIN3DS_STATS;
         t3 = svcGetSystemTick();
         gameTicks += t1 - t0;
         videoTicks += t2 - t1;

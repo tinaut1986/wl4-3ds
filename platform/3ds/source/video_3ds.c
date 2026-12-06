@@ -253,16 +253,20 @@ void Video3dsRenderFrame(void)
     // The frame is built while the GPU may still draw the previous one when the renderer can
     // (build ahead); otherwise the GPU frame is claimed first (docs of port_ppu_gpu_3ds.h).
     ahead = PortPpuGpu3DS_BuildsAhead();
+    gMain3dsPhase = MAIN3DS_VIDEO_BEGIN;
     ok = ahead || BeginTop();
     {
         PORT_PROFILE_BEGIN(start);
+        gMain3dsPhase = MAIN3DS_VIDEO_BUILD;
         ok = ok && PortPpuGpu3DS_Preflight(&view);
         PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
     }
+    gMain3dsPhase = MAIN3DS_VIDEO_BEGIN;
     if (ahead)
         ok = BeginTop() && ok;
     {
         PORT_PROFILE_BEGIN(start);
+        gMain3dsPhase = MAIN3DS_VIDEO_COMMIT;
         ok = ok && PortPpuGpu3DS_Commit(&view);
         PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
     }
@@ -274,6 +278,7 @@ void Video3dsRenderFrame(void)
         // "draw": the GPU commands for the frame (the renderer's batches, both eyes) and the
         // picture on the top screen.
         PORT_PROFILE_BEGIN(start);
+        gMain3dsPhase = MAIN3DS_VIDEO_DRAW;
         ok = ok && PortPpuGpu3DS_DrawPrepared();
         if (ok)
             DrawTop((C3D_Tex *)PortPpuGpu3DS_OutputTexture(), &view, wide);
@@ -288,6 +293,7 @@ void Video3dsRenderFrame(void)
     }
     {
         PORT_PROFILE_BEGIN(start);
+        gMain3dsPhase = MAIN3DS_VIDEO_END;
         Bottom3dsDraw();
         C3D_FrameEnd(0);
         PORT_PROFILE_END(PORT_PROFILE_VIDEO_BOTTOM, start);
