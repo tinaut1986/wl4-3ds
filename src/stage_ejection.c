@@ -35,7 +35,7 @@ struct AGB_ALIGN Dma3RegsStageEjection {
     GBA_PTR(void*) dst;
     u32 control;
 };
-#define DMA3_STAGE_EJECTION ((volatile struct Dma3RegsStageEjection *)0x040000D4)
+#define DMA3_STAGE_EJECTION ((volatile struct Dma3RegsStageEjection *)GBA_HW(0x040000D4))
 
 s32 UpdateStageEjectionExitState(void)
 {
@@ -67,12 +67,12 @@ void InitializeStageEjection(void)
     InitializeVideoMemory();
 
     GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionObjPalette);
-    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x05000200);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)GBA_HW(0x05000200));
     DMA3_STAGE_EJECTION->control = 0x80000100;
     DMA3_STAGE_EJECTION->control;
 
     GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionBgPalette);
-    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x05000000);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)GBA_HW(0x05000000));
     DMA3_STAGE_EJECTION->control = 0x80000100;
     DMA3_STAGE_EJECTION->control;
     {
@@ -90,7 +90,7 @@ void InitializeStageEjection(void)
     }
 
     GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionBgTiles);
-    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x06000000);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)GBA_HW(0x06000000));
     DMA3_STAGE_EJECTION->control = 0x80000500;
     DMA3_STAGE_EJECTION->control;
     {
@@ -109,7 +109,7 @@ void InitializeStageEjection(void)
     }
 
     GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionObjTiles);
-    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x06010000);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)GBA_HW(0x06010000));
     DMA3_STAGE_EJECTION->control = 0x80002000;
     DMA3_STAGE_EJECTION->control;
     {
@@ -129,7 +129,7 @@ void InitializeStageEjection(void)
 
     if (gUnk_3003C4A == 0) {
         GP_SET(DMA3_STAGE_EJECTION->src, &sStageEjectionPassageExtraPalettes[(gCurrentPassage - 1) << 5]);
-        GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x050003C0);
+        GP_SET(DMA3_STAGE_EJECTION->dst, (void*)GBA_HW(0x050003C0));
         DMA3_STAGE_EJECTION->control = 0x80000010;
         DMA3_STAGE_EJECTION->control;
         {
@@ -149,7 +149,7 @@ void InitializeStageEjection(void)
     }
 
     GP_SET(DMA3_STAGE_EJECTION->src, &sStageEjectionPassagePalettes[gCurrentPassage << 5]);
-    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x050003A0);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)GBA_HW(0x050003A0));
     DMA3_STAGE_EJECTION->control = 0x80000010;
     DMA3_STAGE_EJECTION->control;
     {
@@ -168,15 +168,15 @@ void InitializeStageEjection(void)
     }
 
     GP_SET(DMA3_STAGE_EJECTION->src, sStageEjectionBgTilemap);
-    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)0x0600C000);
+    GP_SET(DMA3_STAGE_EJECTION->dst, (void*)GBA_HW(0x0600C000));
     DMA3_STAGE_EJECTION->control = 0x80000400;
     DMA3_STAGE_EJECTION->control;
 
-    *(vu16*)0x04000008 = 0x1880;
+    *(vu16*)GBA_HW(0x04000008) = 0x1880;
     m4aSongNumStart(0x1CEU);
     VoiceSetPlay(6);
     InitMinigameScoreDisplay();
-    *(vu16*)0x04000000 = 0x1100;
+    *(vu16*)GBA_HW(0x04000000) = 0x1100;
 
     gStageEjectionParticleIndex = 0;
     gStageEjectionParticleSpawnTimer = 0;
@@ -232,8 +232,8 @@ void InitializeStageEjection(void)
         gStageEntryMainSpriteState[7] = 0x1000;
         gStageEntryMainSpriteState[8] = 0x1000;
         gStageEntrySequenceTimer = zero;
-        *(vu16*)0x04000012 = zero;
-        *(vu16*)0x04000010 = zero;
+        *(vu16*)GBA_HW(0x04000012) = zero;
+        *(vu16*)GBA_HW(0x04000010) = zero;
     }
 }
 
@@ -728,5 +728,5 @@ void UpdateStageEjectionEffects(void)
 
     angle = (gStageEntryHorizontalScroll[1] + 0x96) & 0xFFF;
     gStageEntryHorizontalScroll[1] = angle;
-    *(volatile u16*)0x04000012 = angle >> 4;
+    *(volatile u16*)GBA_HW(0x04000012) = angle >> 4;
 }

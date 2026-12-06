@@ -15,9 +15,9 @@ void AnimateRouletteResultTiles(void)
     }
     phase &= 15;
     if (phase == 0) {
-        dma = (volatile u32 *)0x040000D4;
+        dma = (volatile u32 *)GBA_HW(0x040000D4);
         dma[0] = (u32)sRouletteResultFlashTiles;
-        dma[1] = 0x06017000;
+        dma[1] = GBA_HW(0x06017000);
         dma[2] = 0x80000800;
         dma[2];
     } else if (phase == 8) {
@@ -33,7 +33,7 @@ void AnimateRouletteResultTiles(void)
         source0 = sRouletteTopResultTiles;
         source1 = sRouletteMiddleResultTiles;
         source2 = sRouletteBottomResultTiles;
-        dmaRegs = (volatile u32 *)0x040000D4;
+        dmaRegs = (volatile u32 *)GBA_HW(0x040000D4);
         control = 0x80000080;
         busy = 0x80000000;
         do {
@@ -51,7 +51,7 @@ void AnimateRouletteResultTiles(void)
             dmaRegs[0] = (u32)address;
             {
                 u8 *base;
-                base = (u8 *)0x06017000;
+                base = (u8 *)GBA_HW(0x06017000);
                 address = base + offset;
             }
             dmaRegs[1] = (u32)address;
@@ -77,7 +77,7 @@ void AnimateRouletteResultTiles(void)
             dmaRegs[0] = (u32)address;
             {
                 u8 *base;
-                base = (u8 *)0x06017100;
+                base = (u8 *)GBA_HW(0x06017100);
                 address = offset + base;
             }
             dmaRegs[1] = (u32)address;
@@ -106,7 +106,7 @@ void AnimateRouletteResultTiles(void)
             dmaRegs[0] = (u32)address;
             {
                 u8 *base;
-                base = (u8 *)0x06017200;
+                base = (u8 *)GBA_HW(0x06017200);
                 address = offset + base;
             }
             dmaRegs[1] = (u32)address;

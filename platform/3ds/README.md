@@ -1,0 +1,133 @@
+# Wario Land 4 3DS
+
+Native Nintendo 3DS port of *Wario Land 4*, built from the decompilation and BioRhythmicStudios'
+PC port. Plan and status: [`docs/PLAN.md`](../../docs/PLAN.md).
+
+## Installing and running
+
+1. Install `wl4-3ds.cia` with FBI. (There is no 3DSX: see the Makefile.)
+2. Put your own Wario Land 4 ROM, **USA/Europe** (`AWAE`, MD5
+   `5fe47355a33e3fabec2a1607af88a404`), in `sdmc:/3ds/Wario Land 4 3DS/` as `rom.gba` (any
+   `.gba` file in that folder is also found).
+3. For sound, the DSP firmware must be dumped to `sdmc:/3ds/dspfirm.cdc` (DSP1, or Luma's
+   "Dump DSP firmware").
+
+The game saves to `wl4.sav` in the same folder (32 KiB, mGBA's `.sav` format, so a save from
+an emulator can be copied in).
+
+## Controls
+
+| 3DS | GBA |
+|---|---|
+| A / X | A |
+| B / Y | B |
+| D-pad / Circle Pad | D-pad |
+| L, R, START, SELECT | the same |
+| SELECT + L | picture size: 1.5x or 1:1 (saved) |
+| SELECT + R | Full View on/off: the levels at 400x240, 1:1 (saved) |
+| touch | the bottom screen's tabs and buttons |
+| START + SELECT + L + R | quit |
+
+## The bottom screen
+
+Drawn by the GPU (citro2d) in the same frame as the top screen (`source/bottom_3ds.c`), in the
+look of the Metroid and Minish Cap ports: the drawing kit (`source/ui_kit_3ds.c`: the 5x7 pixel
+font, buttons with a press flash, the tab icons, clock/Wi-Fi/battery) is Metroid's
+`port_bottom_ui.c` moved to citro2d. It is redrawn only when what it shows changes, while a
+button flashes and once a second. Four icon tabs, chosen by touch:
+
+- **STATUS**: Wario's eight hearts and the heart gauge, coins, the escape timer; the passage and
+  level being played with this attempt's jewel pieces (the jewel's four quarters), CD and
+  Keyzer; the score and difficulty; **PAUSE/RESUME**, which presses START for the game.
+- **MAP**: the six passages as buttons (the one being played until another is tapped); the
+  chosen passage's levels and boss with what the save has collected.
+- **OPTIONS**: Full View and the picture size as toggle buttons, kept in `settings.cfg` in the
+  data folder (`source/settings_3ds.c`, one `key=value` a line); the shortcuts; the version.
+- **DEBUG**: the counters below, once a second, the last log lines and a **SCREENSHOT** button
+  (the same files as `SITE SHOT`).
+
+The game's values are read in `source/bottom_game_3ds.c` (the game's headers and libctru's cannot
+share a file).
+
+While the FTP server receives or installs a build, a banner says so on every tab. Before the
+game starts (no ROM, a bad ROM) and on a crash, the text console has the bottom screen.
+
+### The DEBUG counters (for testing)
+
+- `frame` / `steps`: frames run, and steps of the game's main loop.
+- `fps`, `I/O traps/frame`: every access the game makes to a GBA register goes through the
+  exception handler (see below), so this is the number to watch for speed.
+- `untranslated accesses`: GBA addresses the game reached without going through the port's
+  translation, with the first few `pc exe+OFFSET addr ADDRESS`. Each is a bug to fix at that
+  place in the source (`build/wl4-3ds.map` gives the function for the offset). The access was
+  still carried out correctly.
+- `DISPCNT`, `GPU drawn / failed / busy`, `unsupported`: the renderer. `failed` frames are frames
+  the GPU renderer could not express; the screen then keeps its last picture.
+- `sound`, `late frames`.
+
+`log.txt` in the data folder keeps the messages; a crash writes `crash.txt` there (registers,
+the faulting address, the instruction as `exe+OFFSET`) and shows it.
+
+## How it works
+
+- **Memory** (`source/mem_3ds.c`, `include/gba/gba_hw.h`): the ROM at its GBA address
+  `0x08000000`; EWRAM, IWRAM, palette, VRAM, OAM and SRAM in a block right after it; the game's
+  constant GBA addresses are translated at compile time (`GBA_HW()`), stored pointers and
+  register values at run time.
+- **I/O registers** (`source/os_3ds.c`, `source/arm_access.c`): the register page is left
+  unmapped. Each access faults; the handler decodes the ARM load/store, runs it against the PC
+  port's register model (`port/src/gba_io.c`: DMA, interrupts, timers, sound registers) and
+  resumes the game after it.
+- **The frame** (`port/src/frame.c`): the game runs on a coroutine until it waits for VBlank;
+  the display moves on line by line, running HBlank DMA and interrupts; `source/ppu_lines_3ds.c`
+  records the display registers of every line.
+- **Picture** (`source/video_3ds.c`, `source/gpu/`): Minish Cap's PICA200 GBA renderer draws the
+  frame on the GPU. No software renderer.
+- **Sound** (`source/audio_3ds.c`): the PC port's model of the GBA sound hardware, to NDSP.
+
+## FTP
+
+The game runs an FTP server on port 5000 (Minish Cap's, `source/ftp_server_3ds.c`); the bottom
+screen shows its address. Anonymous, one client at a time, passive mode, the SD card as `/`; the
+game's files are in `/3ds/Wario Land 4 3DS/` (`log.txt`, `crash.txt`, `wl4.sav`). `FTP=0` in the
+Makefile builds without it.
+
+- `SITE INSTALL <path>`: installs that CIA (this game's title only) and restarts the game into it
+  after 10 s; the bottom screen shows the progress. From the PC:
+  `curl -T wl4-3ds.cia -Q "+ALLO <size>" -Q "-SITE INSTALL /3ds/Wario Land 4 3DS/update.cia" "ftp://IP:5000/3ds/Wario%20Land%204%203DS/update.cia"`
+- `SITE KEYS <A+B+LEFT|NONE> [frames]`: holds 3DS buttons for N frames.
+- `SITE SHOT`: the screens as shown, to `debug/shot-top.bmp` and `debug/shot-bottom.bmp`.
+- `SITE STATE`: frame, steps, fps, Full View, the game's mode and sub-mode.
+- `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses
+  (`0x03000C3C`) are translated into the GBA block.
+
+## Full View
+
+The levels drawn at 400x240, one game pixel to one screen pixel, showing more of the room around
+Wario, like Minish Cap's Full View. Off by default. The game side is shared with the PC build
+(`port/include/port/view.h`). On the 3DS, `source/ppu_lines_3ds.c` records the per-line registers
+at the view's height (each GBA line covers 1.5 view lines) and `source/video_3ds.c` gives the GPU
+renderer the view's size, every layer drawn across it from its own 512x256 map (`bgRepeatMask`),
+the sprites' full Y (`objYNegative`) and windows that reach the view's edges
+(`windowsToViewEdges`, added to the renderer for this). The renderer is built for 400x240
+(`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size. A room smaller than the
+view is drawn whole, centred, black around it.
+
+## Building
+
+With devkitPro (devkitARM, libctru, citro3d, citro2d): `make -C platform/3ds`. CI does the same
+in `devkitpro/devkitarm` (`.github/workflows/build-3ds.yml`); the CIA is in the run's artifacts.
+
+On Windows, from devkitPro's msys2 bash: put a `python3` on the PATH, give `BUILD` and `TARGET`
+as Windows paths (`BUILD=D:/.../platform/3ds/build TARGET=D:/.../platform/3ds/wl4-3ds`), because
+the Windows `ld.exe` cannot read msys paths in the object response file, and pass devkitPro's
+`BANNERTOOL=/opt/devkitpro/tools/bin/bannertool.exe MAKEROM=/opt/devkitpro/tools/bin/makerom.exe`
+(`tools/bin` holds Linux binaries).
+
+Without devkitARM (the cloud workspace), two type-checking passes with clang:
+
+```sh
+platform/3ds/tools/check_arm_syntax.sh            # the game, 32-bit ARM, WL4_3DS
+platform/3ds/tools/check_3ds_syntax.sh --fetch    # the frontend, with libctru/newlib headers
+cc -o /tmp/aat platform/3ds/tests/arm_access_test.c platform/3ds/source/arm_access.c && /tmp/aat
+```

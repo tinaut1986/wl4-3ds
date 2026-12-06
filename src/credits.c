@@ -127,7 +127,7 @@ void CreditsVBlankMain(void)
     m4aSoundVSync();
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
 
@@ -157,22 +157,22 @@ void CreditsVBlankTreasureDma(void)
     m4aSoundVSync();
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
 
     frames = sCreditsTreasureFrameGfxPointers;
     state = (u8*)&gCreditsTreasureState;
     dma[0] = (u32)GP(frames[state[4]]);
-    dma[1] = 0x06010720;
+    dma[1] = GBA_HW(0x06010720);
     dma[2] = 0x80000030;
     dma[2];
     dma[0] = (u32)(GP(frames[state[4]]) + 0x60);
-    dma[1] = 0x06010b20;
+    dma[1] = GBA_HW(0x06010b20);
     dma[2] = 0x80000030;
     dma[2];
     dma[0] = (u32)(GP(frames[state[4]]) + 0xc0);
-    dma[1] = 0x06010f20;
+    dma[1] = GBA_HW(0x06010f20);
     dma[2] = 0x80000030;
     dma[2];
 
@@ -195,14 +195,14 @@ void CreditsVBlankTreasureDma(void)
 
 void CreditsVCountUpdateBgOffset(void)
 {
-    while ((*(vu16*)0x04000004 & 2) == 0) {
+    while ((*(vu16*)GBA_HW(0x04000004) & 2) == 0) {
 #ifdef PORTABLE
         // The GBA display keeps scanning while this IRQ waits for HBlank.
         // Native I/O advances on explicit events, so advance this wait here.
         PortIoAdvance();
 #endif
     }
-    *(vu16*)0x04000014 = gBg0XPosition;
+    *(vu16*)GBA_HW(0x04000014) = gBg0XPosition;
 }
 
 void InitializeCredits(void)
@@ -228,54 +228,54 @@ void InitializeCredits(void)
 
     dma = (vu32*)REG_ADDR_DMA3;
     dma[0] = (u32)sCreditsObjTiles;
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80002400;
     dma[2];
     dma[0] = (u32)sCreditsBackgroundTiles;
-    dma[1] = 0x06003C00;
+    dma[1] = GBA_HW(0x06003C00);
     dma[2] = 0x80001200;
     dma[2];
     dma[0] = (u32)sCreditsBackgroundTilemap;
-    dma[1] = 0x06006800;
+    dma[1] = GBA_HW(0x06006800);
     dma[2] = 0x800009A0;
     dma[2];
     dma[0] = (u32)sCreditsObjPalette;
-    paletteDest = 0x05000200;
+    paletteDest = GBA_HW(0x05000200);
     dma[1] = paletteDest;
     dma[2] = 0x80000100;
     dma[2];
     dma[0] = (u32)sCreditsBackgroundPalette;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000100;
     dma[2];
     dma[0] = (u32)sCreditsForegroundTiles;
-    dma[1] = 0x06008000;
+    dma[1] = GBA_HW(0x06008000);
     dma[2] = 0x80000400;
     dma[2];
     dma[0] = (u32)sCreditsForegroundTilemap;
-    dma[1] = 0x06008800;
+    dma[1] = GBA_HW(0x06008800);
     dma[2] = 0x80000800;
     dma[2];
     dma[0] = (u32)sCreditsOverlayTiles;
-    dma[1] = 0x06009800;
+    dma[1] = GBA_HW(0x06009800);
     dma[2] = 0x80000400;
     dma[2];
 
     if (gDifficulty == 1) {
         dma[0] = (u32)sCreditsNormalDifficultyObjTiles;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsNormalDifficultyObjTiles + 0x2E0);
-        dma[1] = 0x06010400;
+        dma[1] = GBA_HW(0x06010400);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsNormalDifficultyObjTiles + 0x5C0);
-        dma[1] = 0x06010800;
+        dma[1] = GBA_HW(0x06010800);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsNormalDifficultyObjTiles + 0x8A0);
-        dma[1] = 0x06010C00;
+        dma[1] = GBA_HW(0x06010C00);
         dma[2] = 0x80000170;
         dma[2];
         {
@@ -286,26 +286,26 @@ void InitializeCredits(void)
 
             gfxBase = sCreditsNormalDifficultyExtraTiles;
             dma[0] = (u32)gfxBase;
-            dma[1] = 0x06010380;
+            dma[1] = GBA_HW(0x06010380);
             smallDmaCount = 0x80000040;
             dma[2] = smallDmaCount;
             dma[2];
             dmaSource = (u32)gfxBase;
             dmaSource += 0x80;
             dma[0] = dmaSource;
-            dma[1] = 0x06010780;
+            dma[1] = GBA_HW(0x06010780);
             dma[2] = smallDmaCount;
             dma[2];
             gfxOffset = 0x100;
             dmaSource = (u32)gfxBase + gfxOffset;
             dma[0] = dmaSource;
-            dma[1] = 0x06010B80;
+            dma[1] = GBA_HW(0x06010B80);
             dma[2] = smallDmaCount;
             dma[2];
             gfxOffset += 0x80;
             dmaSource = (u32)gfxBase + gfxOffset;
             dma[0] = dmaSource;
-            dma[1] = 0x06010F80;
+            dma[1] = GBA_HW(0x06010F80);
             dma[2] = smallDmaCount;
             dma[2];
         }
@@ -315,19 +315,19 @@ void InitializeCredits(void)
         dma[2];
     } else if (gDifficulty > 1) {
         dma[0] = (u32)sCreditsHardDifficultyObjTiles;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsHardDifficultyObjTiles + 0x2E0);
-        dma[1] = 0x06010400;
+        dma[1] = GBA_HW(0x06010400);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsHardDifficultyObjTiles + 0x5C0);
-        dma[1] = 0x06010800;
+        dma[1] = GBA_HW(0x06010800);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)(sCreditsHardDifficultyObjTiles + 0x8A0);
-        dma[1] = 0x06010C00;
+        dma[1] = GBA_HW(0x06010C00);
         dma[2] = 0x80000170;
         dma[2];
         dma[0] = (u32)sCreditsHardDifficultyObjPalette;
@@ -1769,12 +1769,12 @@ u32 UpdateCreditsSequence(void)
                     caseTable = GBA_AS(caseTable, sCreditsSceneTilemaps);
                     dmaState = &gCreditsTreasureState;
                     caseDma[0] = (u32)GP(caseTable[dmaState->treasureIndex]);
-                    caseDma[1] = 0x06000000;
+                    caseDma[1] = GBA_HW(0x06000000);
                     caseDma[2] = 0x80001E00;
                     caseDma[2];
                     caseTable = sCreditsScenePalettes;
                     caseDma[0] = (u32)GP(caseTable[dmaState->treasureIndex]);
-                    caseDma[1] = 0x050001E0;
+                    caseDma[1] = GBA_HW(0x050001E0);
                     caseDma[2] = 0x80000010;
                     caseDma[2];
                     REG_DISPCNT = 0x1E00;
@@ -1887,20 +1887,20 @@ u32 UpdateCreditsSequence(void)
                     *(vu16*)caseDma = 0;
                     caseDma = (vu32*)REG_ADDR_DMA3;
                     caseDma[0] = (u32)&dmaFill;
-                    caseDma[1] = 0x06000000;
+                    caseDma[1] = GBA_HW(0x06000000);
                     caseDma[2] = 0x81000010;
                     caseDma[2];
                     if (gLanguage == 0 && caseState->treasureIndex == 13) {
                         dmaFill = 0;
                         caseDma[0] = (u32)&dmaFill;
-                        caseDma[1] = 0x0600A000;
+                        caseDma[1] = GBA_HW(0x0600A000);
                         caseDma[2] = 0x81000280;
                         caseDma[2];
                     } else {
                         caseDma = (vu32*)REG_ADDR_DMA3;
                         caseTable = sCreditsCaptionTilemaps;
                         caseDma[0] = (u32)GP(caseTable[caseState->treasureIndex]);
-                        caseDma[1] = 0x0600A000;
+                        caseDma[1] = GBA_HW(0x0600A000);
                         caseDma[2] = 0x80000280;
                         caseDma[2];
                         REG_DISPCNT = 0x1B00;
@@ -1977,19 +1977,19 @@ u32 UpdateCreditsTreasureDrop(void)
                 gCreditsTreasureDrop.y = anim->dropY;
                 dma = (vu32*)REG_ADDR_DMA3;
                 dma[0] = (u32)GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]);
-                dma[1] = 0x06011800;
+                dma[1] = GBA_HW(0x06011800);
                 dma[2] = 0x80000040;
                 dma[2];
                 dma[0] = (u32)(GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]) + 0x80);
-                dma[1] = 0x06011C00;
+                dma[1] = GBA_HW(0x06011C00);
                 dma[2] = 0x80000040;
                 dma[2];
                 dma[0] = (u32)(GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]) + 0x100);
-                dma[1] = 0x06012000;
+                dma[1] = GBA_HW(0x06012000);
                 dma[2] = 0x80000040;
                 dma[2];
                 dma[0] = (u32)(GP(sCreditsGoldenTreasureGfxPointers[state->treasureIndex]) + 0x180);
-                dma[1] = 0x06012400;
+                dma[1] = GBA_HW(0x06012400);
                 dma[2] = 0x80000040;
                 dma[2];
             }

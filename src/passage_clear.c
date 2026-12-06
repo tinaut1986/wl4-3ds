@@ -60,7 +60,7 @@ s32 UpdatePassageClearSequence(void)
     if (timer == 56) {
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg1Tilemap1;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         (void)dma[2];
     }
@@ -68,7 +68,7 @@ s32 UpdatePassageClearSequence(void)
     if (timer == 68) {
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg1Tilemap2;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         (void)dma[2];
     }
@@ -132,7 +132,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBgPalette;
-        dma[1] = 0x05000000;
+        dma[1] = GBA_HW(0x05000000);
         dma[2] = 0x80000030;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -142,7 +142,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearObjPalette;
-        dma[1] = 0x05000200;
+        dma[1] = GBA_HW(0x05000200);
         dma[2] = 0x80000100;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -152,7 +152,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBgTiles;
-        dma[1] = 0x06000000;
+        dma[1] = GBA_HW(0x06000000);
         dma[2] = 0x80002A00;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -162,7 +162,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearObjTiles;
-        dma[1] = 0x06010000;
+        dma[1] = GBA_HW(0x06010000);
         dma[2] = 0x80002800;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -172,7 +172,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg0Tilemap;
-        dma[1] = 0x0600C000;
+        dma[1] = GBA_HW(0x0600C000);
         dma[2] = 0x80000400;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -182,7 +182,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg1Tilemap0;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dma[2] = 0x80000400;
         (void)dma[2];
         while (dma[2] & 0x80000000)
@@ -192,7 +192,7 @@ void InitializePassageClear(void)
         volatile u32* dma;
         dma = (volatile u32*)REG_ADDR_DMA3;
         dma[0] = (u32)sPassageClearBg2Tilemap;
-        dma[1] = 0x0600E000;
+        dma[1] = GBA_HW(0x0600E000);
         dma[2] = 0x80000400;
         (void)dma[2];
     }
@@ -338,7 +338,7 @@ void UpdatePassageClearBlendFade(void)
     if (remainder == 0) {
         gStageTransitionBlendEvb++;
         gStageTransitionBlendEva--;
-        *(volatile u16*)0x04000052 = (gStageTransitionBlendEva << 8) | gStageTransitionBlendEvb;
+        *(volatile u16*)GBA_HW(0x04000052) = (gStageTransitionBlendEva << 8) | gStageTransitionBlendEvb;
         if (gStageTransitionBlendEvb == 16) {
             gPassageClearBlendFadeActive = remainder;
         }
@@ -357,15 +357,15 @@ void UpdatePassageClearPaletteCycle(void)
     value = *source;
     state = source;
     if (value <= 9) {
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         offset = *state - 1;
     } else {
-        dma = (volatile u32*)0x040000D4;
+        dma = (volatile u32*)GBA_HW(0x040000D4);
         value = *state;
         offset = 17 - value;
     }
     dma[0] = (u32)(sPassageClearPaletteCycleFrames + offset * 32);
-    dma[1] = 0x05000020;
+    dma[1] = GBA_HW(0x05000020);
     dma[2] = 0x80000010;
     (void)dma[2];
     if (gStageEntrySequenceTimer % 3 == 0) {

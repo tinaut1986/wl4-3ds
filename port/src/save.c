@@ -1,4 +1,5 @@
 #include "port/save.h"
+#include "port/host_address.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -10,7 +11,7 @@
 #define SAVE_SIZE 0x8000u
 #define QUIET_FRAMES 30
 #define RETRY_FRAMES 300  // at most one automatic attempt per five seconds of game frames
-#define SRAM ((uint8_t *)(uintptr_t)GBA_SRAM_BASE)
+#define SRAM ((uint8_t *)PortHostAddress(GBA_SRAM_BASE))
 
 static char sPath[1024];
 static char sError[1792];
@@ -18,6 +19,7 @@ static int sOpen;
 static uint8_t sWritten[SAVE_SIZE];  // last successfully persisted SRAM
 static uint8_t sSeen[SAVE_SIZE];     // latest SRAM, including changes made during a failure
 static unsigned int sQuietFrames, sRetryFrames;
+static int sPending;  // sSeen may differ from sWritten (saves comparing them every frame)
 
 const char *PortSaveError(void)
 {
@@ -101,6 +103,7 @@ int PortSaveOpen(const char *path)
     memcpy(sSeen, SRAM, SAVE_SIZE);
     sQuietFrames = QUIET_FRAMES;
     sRetryFrames = 0;
+    sPending = 0;
     sError[0] = 0;
     sOpen = 1;
     printf("Save file: %s%s\n", path, missing ? " (none yet)" : "");
@@ -116,14 +119,16 @@ void PortSaveFrame(void)
     if (memcmp(SRAM, sSeen, SAVE_SIZE) != 0) {
         memcpy(sSeen, SRAM, SAVE_SIZE);
         sQuietFrames = 0;
+        sPending = 1;
     } else if (sQuietFrames < QUIET_FRAMES) {
         sQuietFrames++;
     }
-    if (memcmp(sSeen, sWritten, SAVE_SIZE) == 0) {
+    if (!sPending) {
         if (sError[0])
             Recovered();
     } else if (sQuietFrames >= QUIET_FRAMES && !sRetryFrames) {
-        Write();
+        if (Write() == 0)
+            sPending = 0;  // written, or back to what was written
     }
 }
 

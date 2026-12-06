@@ -6,7 +6,9 @@
 #include "port/game_thread.h"
 #include "port/gba_io.h"
 #include "port/gba_memory.h"
+#include "port/host_address.h"
 #include "port/ppu.h"
+#include "port/view.h"
 
 #define REG_IE 0x200
 #define REG_IF 0x202
@@ -67,11 +69,12 @@ static void HandleInterrupts(void)
     uint16_t requested;
 
     while ((PortIoRead16(REG_IME) & 1) && (requested = Requested()) != 0) {
-        uint32_t vector = *(volatile uint32_t *)(uintptr_t)INTR_VECTOR;
+        uint32_t vector = *(volatile uint32_t *)PortHostAddress(INTR_VECTOR);
         unsigned int n;
         uint16_t flag;
 
-        if (vector != (uint32_t)(uintptr_t)gInterruptHandlerBuffer && vector != IRQ_HANDLER_IN_ROM) {
+        if (PortGuestAddress(vector) != PortGuestAddress((uintptr_t)gInterruptHandlerBuffer)
+            && vector != IRQ_HANDLER_IN_ROM) {
             fprintf(stderr, "Interrupt 0x%04X requested with the interrupt vector at 0x%08X, not irq_handler\n",
                     requested, vector);
             abort();
@@ -170,7 +173,7 @@ int PortFrameDump(FILE *file)
     if (fwrite(&header, sizeof(header), 1, file) != 1)
         return -1;
     for (i = 0; i < sizeof(kRegions) / sizeof(kRegions[0]); i++) {
-        const void *p = kRegions[i].base ? (const void *)kRegions[i].base : PortIoHost();
+        const void *p = kRegions[i].base ? (const void *)PortHostAddress(kRegions[i].base) : PortIoHost();
         if (fwrite(p, 1, kRegions[i].size, file) != kRegions[i].size)
             return -1;
     }
@@ -181,19 +184,22 @@ int PortFrameShot(FILE *file)
 {
     struct PortFrameDumpHeader header = { PORT_FRAME_SHOT_MAGIC, sFrames };
     const uint32_t *frame = PortPpuFrame();
-    uint8_t rgb[PORT_SCREEN_WIDTH * 3];
+    // The canvas: 240x160, or 400x240 with Full View (port/include/port/view.h) for the whole run.
+    unsigned int width = (unsigned int)PortViewCanvasWidth(), height = (unsigned int)PortViewCanvasHeight();
+    int same = PortPpuFrameWidth() == (int)width && PortPpuFrameHeight() == (int)height;
+    uint8_t rgb[PORT_VIEW_FULL_WIDTH * 3];
     unsigned int x, y;
 
     if (fwrite(&header, sizeof(header), 1, file) != 1)
         return -1;
-    for (y = 0; y < PORT_SCREEN_HEIGHT; y++) {
-        for (x = 0; x < PORT_SCREEN_WIDTH; x++) {
-            uint32_t pixel = frame[y * PORT_SCREEN_WIDTH + x];
+    for (y = 0; y < height; y++) {
+        for (x = 0; x < width; x++) {
+            uint32_t pixel = same ? frame[y * width + x] : 0;
             rgb[x * 3] = (uint8_t)pixel;
             rgb[x * 3 + 1] = (uint8_t)(pixel >> 8);
             rgb[x * 3 + 2] = (uint8_t)(pixel >> 16);
         }
-        if (fwrite(rgb, 1, sizeof(rgb), file) != sizeof(rgb))
+        if (fwrite(rgb, 1, width * 3, file) != width * 3)
             return -1;
     }
     return 0;

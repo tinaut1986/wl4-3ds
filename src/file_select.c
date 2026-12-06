@@ -7,7 +7,7 @@
 #include "interrupt_callbacks.h"
 #include "save_file.h"
 
-#define DMA3 ((vu32 *)0x040000D4)
+#define DMA3 ((vu32 *)GBA_HW(0x040000D4))
 
 extern u32 DecompressRoomBackground(u32 arg0, const u8* src, u8* dst);
 extern void UploadColorFadePalettes(void);
@@ -115,15 +115,15 @@ void FileSelectVBlankCallback(void)
     m4aSoundVSync();
     dma = DMA3;
     dma[0] = (u32)gOamBuffer;
-    dma[1] = 0x07000000;
+    dma[1] = GBA_HW(0x07000000);
     dma[2] = 0x84000100;
     dma[2];
-    *(vu16*)0x04000018 = gBg2XPosition;
-    *(vu16*)0x0400001A = gBg2YPosition;
-    *(vu16*)0x04000014 = gBg1XPosition;
-    *(vu16*)0x04000016 = gBg1YPosition;
-    *(vu16*)0x04000010 = gBg0XPosition;
-    *(vu16*)0x04000012 = gBg0YPosition;
+    *(vu16*)GBA_HW(0x04000018) = gBg2XPosition;
+    *(vu16*)GBA_HW(0x0400001A) = gBg2YPosition;
+    *(vu16*)GBA_HW(0x04000014) = gBg1XPosition;
+    *(vu16*)GBA_HW(0x04000016) = gBg1YPosition;
+    *(vu16*)GBA_HW(0x04000010) = gBg0XPosition;
+    *(vu16*)GBA_HW(0x04000012) = gBg0YPosition;
 }
 
 void FileSelectSoundMainCallback(void)
@@ -139,20 +139,20 @@ u32 InitializeFileSelect(void)
     u32 narrowedMode;
     u32 count;
 
-    *(vu16*)0x04000208 = 0;
-    *(vu16*)0x04000004 &= 0xFFEF;
-    *(vu16*)0x04000200 &= 0xFFFD;
-    *(vu16*)0x04000208 = 1;
+    *(vu16*)GBA_HW(0x04000208) = 0;
+    *(vu16*)GBA_HW(0x04000004) &= 0xFFEF;
+    *(vu16*)GBA_HW(0x04000200) &= 0xFFFD;
+    *(vu16*)GBA_HW(0x04000208) = 1;
     InterruptCallbackSetVBlank(FileSelectSoundMainCallback);
 
-    *(vu16*)0x04000050 = 0x00FF;
-    *(vu16*)0x04000054 = 0x0010;
-    *(vu16*)0x04000000 = 0;
+    *(vu16*)GBA_HW(0x04000050) = 0x00FF;
+    *(vu16*)GBA_HW(0x04000054) = 0x0010;
+    *(vu16*)GBA_HW(0x04000000) = 0;
     InitializeVideoMemory();
     gOamSlotsUsed = 0;
     ResetFreeOam();
 
-    while ((u16)(*(vu16*)0x04000006 - 21) <= 139) {
+    while ((u16)(*(vu16*)GBA_HW(0x04000006) - 21) <= 139) {
     }
 
     {
@@ -162,9 +162,9 @@ u32 InitializeFileSelect(void)
         u32 dmaAddress;
         register u32 scanline PIN("r0");
 
-        dmaAddress = 0x040000D4;
+        dmaAddress = GBA_HW(0x040000D4);
         ((vu32*)dmaAddress)[0] = (u32)sFileSelectBackgroundTiles;
-        ((vu32*)dmaAddress)[1] = 0x06000000;
+        ((vu32*)dmaAddress)[1] = GBA_HW(0x06000000);
         ((vu32*)dmaAddress)[2] = 0x80002000;
         (void)((vu32*)dmaAddress)[2];
 
@@ -179,27 +179,27 @@ u32 InitializeFileSelect(void)
             } while (scanline <= 139);
         }
 
-        scanline = 0x040000D4;
+        scanline = GBA_HW(0x040000D4);
         ((vu32*)scanline)[0] = (u32)paletteSource;
-        ((vu32*)scanline)[1] = 0x05000000;
+        ((vu32*)scanline)[1] = GBA_HW(0x05000000);
         ((vu32*)scanline)[2] = 0x80000100;
         (void)((vu32*)scanline)[2];
         ((vu32*)scanline)[0] = (u32)objectPaletteSource;
-        ((vu32*)scanline)[1] = 0x05000200;
+        ((vu32*)scanline)[1] = GBA_HW(0x05000200);
         ((vu32*)scanline)[2] = 0x80000100;
         (void)((vu32*)scanline)[2];
 
-        LZ77UnCompVram(graphicsSource, (void*)0x06004000);
+        LZ77UnCompVram(graphicsSource, (void*)GBA_HW(0x06004000));
     }
 
-    LZ77UnCompVram((const u32*)sFileSelectSpriteTiles, (void*)0x06010000);
+    LZ77UnCompVram((const u32*)sFileSelectSpriteTiles, (void*)GBA_HW(0x06010000));
 
     {
         u8* destination;
         register s32 remaining PIN("r2");
         register u8 zero PIN("r0");
 
-        destination = (u8*)0x06003FE0;
+        destination = (u8*)GBA_HW(0x06003FE0);
         zero = 0;
         remaining = 31;
         do {
@@ -208,7 +208,7 @@ u32 InitializeFileSelect(void)
         } while (remaining >= 0);
     }
 
-    *(vu16*)0x05000000 = 0;
+    *(vu16*)GBA_HW(0x05000000) = 0;
     InitializeSaveFileStatuses();
 
     {
@@ -218,12 +218,12 @@ u32 InitializeFileSelect(void)
         register u32 dmaCount PIN("r0");
 
         backgroundSource = sFileSelectBaseTilemapCompressed;
-        workPointer = (u8*)0x0201F040;
+        workPointer = (u8*)GBA_HW(0x0201F040);
         decompressedSize = (s32)DecompressRoomBackground(0, backgroundSource, workPointer);
         ASM_BARRIER(: "+r"(decompressedSize));
         dma = DMA3;
         dma[0] = (u32)workPointer;
-        dma[1] = 0x0600D000;
+        dma[1] = GBA_HW(0x0600D000);
         dmaCount = (u32)(decompressedSize / 2);
         mode = 0x80000000;
         dma[2] = dmaCount | mode;
@@ -241,7 +241,7 @@ u32 InitializeFileSelect(void)
         decompressedSize = (s32)DecompressRoomBackground(0, backgroundSource, workPointer);
         ASM_BARRIER(: "+r"(decompressedSize));
         dma[0] = (u32)workPointer;
-        dma[1] = 0x0600E000;
+        dma[1] = GBA_HW(0x0600E000);
         dmaCount = (u32)(decompressedSize / 2);
         dma[2] = dmaCount | mode;
         (void)dma[2];
@@ -252,7 +252,7 @@ u32 InitializeFileSelect(void)
         register u16 tile PIN("r1");
         register s32 remaining PIN("r2");
 
-        destination = (vu16*)0x0600C000;
+        destination = (vu16*)GBA_HW(0x0600C000);
         remaining = 0x01FE;
         tile = remaining;
         remaining = 1024;
@@ -267,11 +267,11 @@ u32 InitializeFileSelect(void)
         mode = gUnk_3003BF8[13];
     }
     if (mode == 1) {
-        LZ77UnCompVram((const u32*)sFileSelectStyle1SpriteTiles, (void*)0x06015800);
+        LZ77UnCompVram((const u32*)sFileSelectStyle1SpriteTiles, (void*)GBA_HW(0x06015800));
     } else if (mode == 2) {
-        LZ77UnCompVram((const u32*)sFileSelectStyle2SpriteTiles, (void*)0x06015800);
+        LZ77UnCompVram((const u32*)sFileSelectStyle2SpriteTiles, (void*)GBA_HW(0x06015800));
     } else if (mode == 3) {
-        LZ77UnCompVram((const u32*)sFileSelectStyle3SpriteTiles, (void*)0x06015800);
+        LZ77UnCompVram((const u32*)sFileSelectStyle3SpriteTiles, (void*)GBA_HW(0x06015800));
     }
 
     {
@@ -284,16 +284,16 @@ u32 InitializeFileSelect(void)
         vu16* scrollRegister;
 
         gSpriteAiDropTimer = 0;
-        *(vu16*)0x0400000C = 0x3C07;
-        *(vu16*)0x0400000A = 0x3A06;
-        *(vu16*)0x04000008 = 0x7801;
+        *(vu16*)GBA_HW(0x0400000C) = 0x3C07;
+        *(vu16*)GBA_HW(0x0400000A) = 0x3A06;
+        *(vu16*)GBA_HW(0x04000008) = 0x7801;
         gBldy = 16;
 
         blendAlphaEvbPointer = &gBlendAlphaEvb;
         byteZero = 0;
         *blendAlphaEvbPointer = byteZero;
 
-        blendAlphaRegister = (vu16*)0x04000052;
+        blendAlphaRegister = (vu16*)GBA_HW(0x04000052);
         halfwordZero = 0;
         blendValue = 16;
         *blendAlphaRegister = blendValue;
@@ -313,11 +313,11 @@ u32 InitializeFileSelect(void)
 
         dma = (vu32*)((u8*)blendAlphaRegister + 0x82);
         dma[0] = (u32)gOamBuffer;
-        dma[1] = 0x07000000;
+        dma[1] = GBA_HW(0x07000000);
         dma[2] = 0x84000100;
         (void)dma[2];
 
-        scrollRegister = (vu16*)0x04000018;
+        scrollRegister = (vu16*)GBA_HW(0x04000018);
         *scrollRegister = halfwordZero;
         scrollRegister++;
         *scrollRegister = halfwordZero;
@@ -377,7 +377,7 @@ u32 InitializeFileSelect(void)
                 *workPointer = *selectedFilePointer != 0;
                 SetFileSelectInteractionMode(3);
 
-                windowRegister = (vu16*)0x04000040;
+                windowRegister = (vu16*)GBA_HW(0x04000040);
                 callZero = 0;
                 *windowRegister = windowZero;
                 windowRegister += 2;
@@ -387,8 +387,8 @@ u32 InitializeFileSelect(void)
                 windowRegister += 2;
                 *windowRegister = windowZero;
 
-                *(vu8*)0x0400004A = 63;
-                windowBoundary = (vu8*)0x04000049;
+                *(vu8*)GBA_HW(0x0400004A) = 63;
+                windowBoundary = (vu8*)GBA_HW(0x04000049);
                 boundaryValue = 31;
                 *windowBoundary = boundaryValue;
                 windowBoundary--;
@@ -423,9 +423,9 @@ u32 InitializeFileSelect(void)
 
     gColorFading.type = 2;
     PrepareColorFadeBuffers();
-    *(vu16*)0x04000000 = 0x5700;
-    *(vu16*)0x04000050 = 0x00EF;
-    *(vu16*)0x04000054 = 8;
+    *(vu16*)GBA_HW(0x04000000) = 0x5700;
+    *(vu16*)GBA_HW(0x04000050) = 0x00EF;
+    *(vu16*)GBA_HW(0x04000054) = 8;
     SetFileSelectVBlankCallback();
 
     return mode;
@@ -544,7 +544,7 @@ void DrawFileSelectDifficultyTiles(u8 saveIndex)
     address = 151;
     address <<= 1;
     tilemapOffset += address;
-    address = 0x0600D040;
+    address = GBA_HW(0x0600D040);
     bottomRow = (vu16*)(tilemapOffset + address);
     address -= 64;
     topRow = (vu16*)(tilemapOffset + address);
@@ -672,9 +672,9 @@ void DrawFileSelectScoreTiles(u8 idx, u8 hidden)
         rowOffset = 206;
         rowOffset <<= 1;
         tilemapOffset += rowOffset;
-        bottomBase = 0x0600D040;
+        bottomBase = GBA_HW(0x0600D040);
         bottom = (vu16*)(tilemapOffset + bottomBase);
-        topBase = 0x0600D000;
+        topBase = GBA_HW(0x0600D000);
         top = (vu16*)(tilemapOffset + topBase);
         remaining = 5;
         do {
@@ -805,9 +805,9 @@ void DrawFileSelectTreasureCountTiles(u8 idx, u8 hidden)
         /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
         ASM_BARRIER(: "+r"(rowOffset));
         combinedOffset = tilemapOffset + rowOffset;
-        bottomBase = 0x0600D040;
+        bottomBase = GBA_HW(0x0600D040);
         bottomRow = (vu16*)(combinedOffset + bottomBase);
-        topBase = 0x0600D000;
+        topBase = GBA_HW(0x0600D000);
         /* Preserve the original agbcc allocation/lifetime; emits no instructions. */
         ASM_BARRIER(: "+r"(topBase));
         topRow = (vu16*)(combinedOffset + topBase);
@@ -949,8 +949,8 @@ void DrawFileSelectCollectionTiles(u8 idx, u32 hidden)
         secondaryPointer = secondaryBase;
         primaryPointer = primary;
         tilemapOffset += 204;
-        thirdRow = (vu16*)(tilemapOffset + 0x0600D080);
-        rowBase = 0x0600D040;
+        thirdRow = (vu16*)(tilemapOffset + GBA_HW(0x0600D080));
+        rowBase = GBA_HW(0x0600D040);
         secondRow = (vu16*)(tilemapOffset + rowBase);
         rowBase -= 64;
         firstRow = (vu16*)(tilemapOffset + rowBase);
@@ -1055,9 +1055,9 @@ void DrawFileSelectSaveNameTiles(u8 saveIndex)
     u32 offset;
 
     index = saveIndex;
-    destination = (vu16*)0x0600C044;
+    destination = (vu16*)GBA_HW(0x0600C044);
     if (index != 0) {
-        destination = (vu16*)0x0600C284;
+        destination = (vu16*)GBA_HW(0x0600C284);
     }
     saveBase = gUnk_3003BF8;
     offset = index << 3;
@@ -1163,7 +1163,7 @@ void DrawFileSelectLabelTiles(void)
     {
         vu16* base;
 
-        base = (vu16*)0x0600C4AC;
+        base = (vu16*)GBA_HW(0x0600C4AC);
         ASM_BARRIER(: "+r"(base));
         index = 0;
         source = sFileSelectLabelTileData;
@@ -1194,19 +1194,19 @@ void DrawFileSelectLabelTiles(void)
 void FinalizeFileSelect(void)
 {
     InterruptCallbackSetVBlank(FileSelectSoundMainCallback);
-    *(vu8*)0x04000049 = 0x3F;
-    *(vu16*)0x04000050 = 0xFF;
-    *(vu16*)0x04000054 = 0x10;
+    *(vu8*)GBA_HW(0x04000049) = 0x3F;
+    *(vu16*)GBA_HW(0x04000050) = 0xFF;
+    *(vu16*)GBA_HW(0x04000054) = 0x10;
     if ((s8)gStageEntrySoftResetDisabled != 2) {
         LoadSelectedFileState();
     }
     BuildSelectedSaveValidationHeader();
     gOamSlotsUsed = 0;
     ResetFreeOam();
-    *(vu16*)0x04000040 = 0;
-    *(vu16*)0x04000044 = 0;
-    *(vu16*)0x04000042 = 0;
-    *(vu16*)0x04000046 = 0;
+    *(vu16*)GBA_HW(0x04000040) = 0;
+    *(vu16*)GBA_HW(0x04000044) = 0;
+    *(vu16*)GBA_HW(0x04000042) = 0;
+    *(vu16*)GBA_HW(0x04000046) = 0;
     SetFileSelectVBlankCallback();
 }
 
@@ -1337,7 +1337,7 @@ u32 UpdateFileSelectSaveRecovery(void)
                         fillPointer = &fillValue;
                         sourceAddress = 0;
                         *fillPointer = sourceAddress;
-                        dma = (vu32*)0x040000D4;
+                        dma = (vu32*)GBA_HW(0x040000D4);
                         sourceAddress = (u32)&fillValue;
                         dma[0] = sourceAddress;
                         destinationTable = sMainSaveDataBuffers;
@@ -1355,7 +1355,7 @@ u32 UpdateFileSelectSaveRecovery(void)
                         register GBA_TYPEOF(const u8* const*, &(sPrimarySaveHeaderBuffers)[0]) table PIN("r1");
                         u32 tableAddress;
 
-                        dma = (vu32*)0x040000D4;
+                        dma = (vu32*)GBA_HW(0x040000D4);
                         table = GBA_AS(table, sSecondarySaveHeaderBuffers);
                         tableAddress = selectedIndex << 2;
                         tableAddress += (u32)table;
@@ -1380,7 +1380,7 @@ u32 UpdateFileSelectSaveRecovery(void)
                         u32 destinationAddress;
 
                         fillValue = 0;
-                        dma = (vu32*)0x040000D4;
+                        dma = (vu32*)GBA_HW(0x040000D4);
                         dma[0] = (u32)&fillValue;
                         destinationTable = sPrimarySaveHeaderBuffers;
                         destinationAddress = *selectedFilePointer;
@@ -2305,18 +2305,18 @@ void UpdateFileSelectWindow(void)
     mode = state[0];
     switch (mode) {
         case 0:
-            *(vu16*)0x04000042 = 0xF0;
-            *(vu16*)0x04000046 = 0x48;
+            *(vu16*)GBA_HW(0x04000042) = 0xF0;
+            *(vu16*)GBA_HW(0x04000046) = 0x48;
             gSelectedSaveFile = mode;
             break;
         case 1:
-            *(vu16*)0x04000042 = 0xF0;
-            *(vu16*)0x04000046 = 0x4890;
+            *(vu16*)GBA_HW(0x04000042) = 0xF0;
+            *(vu16*)GBA_HW(0x04000046) = 0x4890;
             gSelectedSaveFile = mode;
             break;
         case 2:
-            *(vu16*)0x04000042 = 0xF0;
-            *(vu16*)0x04000046 = 0x8FA0;
+            *(vu16*)GBA_HW(0x04000042) = 0xF0;
+            *(vu16*)GBA_HW(0x04000046) = 0x8FA0;
             break;
     }
     RefreshFileSelectSlotAnimationTypes();

@@ -142,7 +142,7 @@ void SetupDemo(void)
         const u16* counts;
         GBA_TYPEOF(const u16* const*, &(sDemoInputStreams)[0]) inputTable;
 
-        dma = (volatile struct DemoDmaRegisters*)0x040000D4;
+        dma = (volatile struct DemoDmaRegisters*)GBA_HW(0x040000D4);
         inputTable = sDemoInputStreams;
         pointerOffset = demoIndex << 2;
         GP_SET(dma->source, GP(*(GBA_PTR(const u16*) const *)(pointerOffset + (u32)inputTable)));
@@ -207,7 +207,7 @@ u32 AdvanceDemo(void)
     vu16* ime;
 
     wrapped = 0;
-    ime = (vu16*)0x04000208;
+    ime = (vu16*)GBA_HW(0x04000208);
     zero = 0;
     *ime = wrapped;
     REG_DISPSTAT &= 0xFFEF;
@@ -220,14 +220,14 @@ u32 AdvanceDemo(void)
         volatile struct DemoDmaRegisters* dma;
         u32 control;
 
-        dma = (volatile struct DemoDmaRegisters*)0x040000D4;
+        dma = (volatile struct DemoDmaRegisters*)GBA_HW(0x040000D4);
         GP_SET(dma->source, gDemoInputs);
-        GP_SET(dma->destination, (void*)0x02038C00);
+        GP_SET(dma->destination, (void*)GBA_HW(0x02038C00));
         control = 0x80000100;
         dma->control = control;
         dma->control;
         GP_SET(dma->source, gDemoInputLengths);
-        GP_SET(dma->destination, (void*)0x02038E00);
+        GP_SET(dma->destination, (void*)GBA_HW(0x02038E00));
         dma->control = control;
         dma->control;
         func_8001000();

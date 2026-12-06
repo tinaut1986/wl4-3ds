@@ -10,6 +10,7 @@
 #include "score.h"
 #include "sound.h"
 #include "transparency.h"
+#include "view.h"
 #include "wario.h"
 
 #include "gba/m4a.h"
@@ -34,8 +35,15 @@ void m4aMPlayFadeOutTemporarily();
 #define SE_HURRY_UP_SWITCH 0xD9
 
 struct AGB_ALIGN DmaRegisters {
+#ifdef PORTABLE
+    // Volatile like the control word: a compiler may otherwise store the addresses after the
+    // control write that starts the transfer (GCC for ARM does, in LoadRoomBackgrounds).
+    volatile GBA_PTR(const void*) source;
+    volatile GBA_PTR(void*) destination;
+#else
     GBA_PTR(const void*) source;
     GBA_PTR(void*) destination;
+#endif
     vu32 control;
 };
 
@@ -275,11 +283,11 @@ void ConfigureRoomDisplay(void)
                 gUnk_30000D8.currentAlpha = gUnk_30000D8.targetAlpha;
             }
         }
-        *((vu16*)0x04000052) = (gUnk_30000D8.currentAlpha << 8) | (16 - gUnk_30000D8.currentAlpha);
+        *((vu16*)GBA_HW(0x04000052)) = (gUnk_30000D8.currentAlpha << 8) | (16 - gUnk_30000D8.currentAlpha);
         gBldAlpha = 0;
     } else {
         gUnk_30000D8.defaultAlpha = blendControl;
-        *((vu16*)0x04000052) = 0x1000 | blendControl;
+        *((vu16*)GBA_HW(0x04000052)) = 0x1000 | blendControl;
         gBldAlpha = 0;
     }
     if (gColorFading.type == 5) {
@@ -319,24 +327,24 @@ void ConfigureRoomDisplay(void)
         window->bottom = 160;
         window->content = zero;
     }
-    *((vu8*)0x0400004A) = 32;
-    *((vu8*)0x04000049) = 63;
+    *((vu8*)GBA_HW(0x0400004A)) = 32;
+    *((vu8*)GBA_HW(0x04000049)) = 63;
     windowPointer = &gWindow;
     windowState = &(*windowPointer);
-    *((vu16*)0x04000042) = ((*windowState).left << 8) | (*windowState).right;
-    *((vu16*)0x04000046) = ((*windowState).top << 8) | gWindow.bottom;
-    *((vu8*)0x04000048) = 0;
-    *((vu16*)0x04000040) = 0;
-    *((vu16*)0x04000044) = 0;
-    *((vu16*)0x04000008) = backgroundControl[0];
-    *((vu16*)0x0400000A) = backgroundControl[1];
-    *((vu16*)0x0400000C) = backgroundControl[2];
-    *((vu16*)0x0400000E) = backgroundControl[3];
+    *((vu16*)GBA_HW(0x04000042)) = ((*windowState).left << 8) | (*windowState).right;
+    *((vu16*)GBA_HW(0x04000046)) = ((*windowState).top << 8) | gWindow.bottom;
+    *((vu8*)GBA_HW(0x04000048)) = 0;
+    *((vu16*)GBA_HW(0x04000040)) = 0;
+    *((vu16*)GBA_HW(0x04000044)) = 0;
+    *((vu16*)GBA_HW(0x04000008)) = backgroundControl[0];
+    *((vu16*)GBA_HW(0x0400000A)) = backgroundControl[1];
+    *((vu16*)GBA_HW(0x0400000C)) = backgroundControl[2];
+    *((vu16*)GBA_HW(0x0400000E)) = backgroundControl[3];
     gMosaic = 0;
     {
         vu16* mosaicRegister;
         int hwZero;
-        mosaicRegister = (vu16*)0x0400004C;
+        mosaicRegister = (vu16*)GBA_HW(0x0400004C);
         hwZero = 0;
         *mosaicRegister = hwZero;
     }
@@ -409,36 +417,36 @@ void LoadRoom(void)
         PreloadStageRoomBackgrounds();
     }
 
-    dma = (struct DmaRegisters*)0x040000D4;
+    dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
     GP_SET(dma->source, GP(tileset.backgroundGraphics));
-    GP_SET(dma->destination, (void*)0x06004820);
+    GP_SET(dma->destination, (void*)GBA_HW(0x06004820));
     dma->control = (tileset.backgroundGraphicsSize >> 1) | (dmaEnable = 0x80000000);
     WaitForDma3Transfer(dma->control);
     blankTiles = sBlankBackgroundTiles;
     GP_SET(dma->source, blankTiles);
-    GP_SET(dma->destination, (void*)0x06004800);
+    GP_SET(dma->destination, (void*)GBA_HW(0x06004800));
     dmaFillControl = 0x80000010;
     dma->control = dmaFillControl;
     dma->control;
     GP_SET(dma->source, GP(tileset.palette));
-    GP_SET(dma->destination, (void*)0x05000000);
+    GP_SET(dma->destination, (void*)GBA_HW(0x05000000));
     dma->control = 0x80000100;
     WaitForDma3Transfer(dma->control);
     if (gCurrentStageNumber != STAGE_BOSS) {
         GP_SET(dma->source, GP(tileset.extraPalette));
-        GP_SET(dma->destination, (void*)0x05000260);
+        GP_SET(dma->destination, (void*)GBA_HW(0x05000260));
         dma->control = dmaFillControl;
         dma->control;
     }
     gHBlankPaletteFadeColors[0] = *(const u16*)GP(tileset.palette);
-    *(vu16*)0x05000000 = 0;
+    *(vu16*)GBA_HW(0x05000000) = 0;
     gHBlankPaletteFadeColors[1] = 0;
     GP_SET(dma->source, GP(tileset.animatedGraphics));
-    GP_SET(dma->destination, (void*)(0x0600FFE0 - tileset.animatedGraphicsSize));
+    GP_SET(dma->destination, (void*)(GBA_HW(0x0600FFE0) - tileset.animatedGraphicsSize));
     dma->control = dmaEnable | (tileset.animatedGraphicsSize >> 1);
     WaitForDma3Transfer(dma->control);
     GP_SET(dma->source, blankTiles);
-    GP_SET(dma->destination, (void*)0x0600FFE0);
+    GP_SET(dma->destination, (void*)GBA_HW(0x0600FFE0));
     dma->control = dmaFillControl;
     dma->control;
 
@@ -457,12 +465,15 @@ void LoadRoom(void)
     DrawRoomBackgroundLayer(0);
     DrawRoomBackgroundLayer(1);
     DrawRoomBackgroundLayer(2);
+#ifdef PORTABLE
+    PortWideRoomDrawn();
+#endif
     if (gUnk_300001B == 1) {
         if (gCurrentPassage == PASSAGE_GOLDEN) {
-            LZ77UnCompVram(sGoldenBossRoomOverlayTiles, (void*)0x06008000);
+            LZ77UnCompVram(sGoldenBossRoomOverlayTiles, (void*)GBA_HW(0x06008000));
             selectedData = sGoldenBossRoomOverlayTilemap;
         } else {
-            LZ77UnCompVram(sBossRoomOverlayTiles, (void*)0x06008000);
+            LZ77UnCompVram(sBossRoomOverlayTiles, (void*)GBA_HW(0x06008000));
             selectedData = sBossRoomOverlayTilemap;
         }
         {
@@ -472,13 +483,13 @@ void LoadRoom(void)
             register s32 halfSize PIN("r0");
             register u32 overlayDmaEnable PIN("r1");
 
-            overlayBuffer = (u8*)0x0201F840;
+            overlayBuffer = (u8*)GBA_HW(0x0201F840);
             ASM_BARRIER_VOLATILE(: "+r"(overlayBuffer));
             transferSize = DecompressRoomBackground(0, selectedData, overlayBuffer);
             ASM_BARRIER(: "+r"(transferSize));
-            overlayDma = (struct DmaRegisters*)0x040000D4;
-            GP_SET(overlayDma->source, (void*)0x0201F840);
-            GP_SET(overlayDma->destination, (void*)0x06003800);
+            overlayDma = (struct DmaRegisters*)GBA_HW(0x040000D4);
+            GP_SET(overlayDma->source, (void*)GBA_HW(0x0201F840));
+            GP_SET(overlayDma->destination, (void*)GBA_HW(0x06003800));
             halfSize = transferSize / 2;
             overlayDmaEnable = 0x80000000;
             overlayDma->control = halfSize | overlayDmaEnable;
@@ -486,7 +497,7 @@ void LoadRoom(void)
         }
     }
     if (gUnk_300001B != 0) {
-        DecompressRoomBackground(0, sBossRoomBackgroundData, (u8*)0x0201F040);
+        DecompressRoomBackground(0, sBossRoomBackgroundData, (u8*)GBA_HW(0x0201F040));
     }
     RefreshCollectedTileEffects();
     InitAnimatedGraphics();
@@ -524,17 +535,17 @@ void LoadRoomBackgrounds(void)
     const u8* source;
 
     source = (const u8*)GP(gCurrentRoomHeader.pBg3Data);
-    buffer = (u8*)0x0201F040;
+    buffer = (u8*)GBA_HW(0x0201F040);
     size = DecompressRoomBackground(0, source, buffer);
-    dma = (struct DmaRegisters*)0x040000D4;
+    dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
     GP_SET(dma->source, buffer);
-    GP_SET(dma->destination, (void*)0x06003000);
+    GP_SET(dma->destination, (void*)GBA_HW(0x06003000));
     halfSize = (s32)size / 2;
     dmaEnable = 0x80000000;
     dma->control = dmaEnable | halfSize;
     dma->control;
 
-    roomDataBase = 0x02000000;
+    roomDataBase = GBA_HW(0x02000000);
     data = GP(*(GBA_PTR(const u8*) *)(roomDataBase + gCurrentRoom * 4));
     backgroundInfo = &gBackgroundInfo;
     backgroundInfo->bg1Width = *(const u16*)data;
@@ -547,7 +558,7 @@ void LoadRoomBackgrounds(void)
         u8* destination;
 
         source = (const u8*)GP(gCurrentRoomHeader.pBg2Data);
-        destination = (u8*)0x0201A040;
+        destination = (u8*)GBA_HW(0x0201A040);
         GP_SET(backgroundInfo->pBg2Data, (void*)destination);
         size = DecompressRoomBackground(1, source, destination);
         backgroundInfo->bg2Width = (s32)size >> 16;
@@ -558,17 +569,17 @@ void LoadRoomBackgrounds(void)
         u8* destination;
 
         source = (const u8*)GP(gCurrentRoomHeader.pBg0Data);
-        destination = (u8*)0x0201C840;
+        destination = (u8*)GBA_HW(0x0201C840);
         GP_SET(backgroundInfo->pBg0Data, (void*)destination);
         size = DecompressRoomBackground(1, source, destination);
         backgroundInfo->bg0Width = (s32)size >> 16;
         backgroundInfo->bg0Height = size & 0xFF;
     } else if (gCurrentRoomHeader.bg0Param & 0x20) {
         source = (const u8*)GP(gCurrentRoomHeader.pBg0Data);
-        buffer = (u8*)0x0201C840;
+        buffer = (u8*)GBA_HW(0x0201C840);
         size = DecompressRoomBackground(0, source, buffer);
         GP_SET(dma->source, buffer);
-        GP_SET(dma->destination, (void*)0x06000000);
+        GP_SET(dma->destination, (void*)GBA_HW(0x06000000));
         dma->control = dmaEnable | ((s32)size / 2);
         dma->control;
     }
@@ -587,9 +598,9 @@ void RestoreTemporarySaveRoomTiles(void)
         if (*count != 0) {
             index = 0;
             if (index != *count) {
-                base = 0x02000000;
+                base = GBA_HW(0x02000000);
                 zero = 0;
-                tileIndex = (u16*)0x0203A000;
+                tileIndex = (u16*)GBA_HW(0x0203A000);
                 do {
                     *(vu16*)(base + (*tileIndex * 2)) = zero;
                     tileIndex++;
@@ -707,7 +718,7 @@ void InitializeRoomState(void)
         u32 yPosition;
         u32 pose;
 
-        tile = (u16*)0x02039F00;
+        tile = (u16*)GBA_HW(0x02039F00);
         index = 0;
         stageFlags = &gUnk_3000020;
         wario = &gWarioData;
@@ -1024,14 +1035,14 @@ void DrawRoomBackgroundLayer(u8 layer)
                     register u32 sourceOffset PIN("r0");
                     register u16* sourcePointer PIN("r4");
 
-                    vramBase = 0x06000000;
+                    vramBase = GBA_HW(0x06000000);
                     ASM_BARRIER(: "+r"(vramBase));
                     destinationBase = screenBlockOffset;
                     ASM_BARRIER(: "+r"(destinationBase));
                     destination = (vu16*)(destinationBase + vramBase);
                     screenColumn = column & 0x1F;
                     if ((screenColumn & 0x10) != 0) {
-                        destination = (vu16*)(0x06000800 + screenBlockOffset);
+                        destination = (vu16*)(GBA_HW(0x06000800) + screenBlockOffset);
                     }
                     {
                         u32 mask;
@@ -1095,13 +1106,13 @@ RenderComplete: {
         u32 secondVramBase;
 
         compressedData = sEmptyRoomBackgroundTilemap;
-        bufferRegister = (u8*)0x0201F040;
+        bufferRegister = (u8*)GBA_HW(0x0201F040);
         DecompressRoomBackground(0, compressedData, bufferRegister);
-        dmaRegister = (struct DmaRegisters*)0x040000D4;
+        dmaRegister = (struct DmaRegisters*)GBA_HW(0x040000D4);
         GP_SET(dmaRegister->source, bufferRegister);
         layerTemporary = layerValue;
         layerOffset = layerTemporary << 12;
-        vramBase = 0x06000000;
+        vramBase = GBA_HW(0x06000000);
         ASM_BARRIER(: "+r"(vramBase));
         GP_SET(dmaRegister->destination, (void*)(layerOffset + vramBase));
         controlValue = 0x80000400;
@@ -1109,7 +1120,7 @@ RenderComplete: {
         dmaRegister->control = controlValue;
         WaitForDma3Transfer(dmaRegister->control);
         GP_SET(dmaRegister->source, bufferRegister);
-        secondVramBase = 0x06000800;
+        secondVramBase = GBA_HW(0x06000800);
         layerOffset += secondVramBase;
         GP_SET(dmaRegister->destination, (void*)layerOffset);
         finalControl = controlRegister;
@@ -1131,7 +1142,7 @@ void PreloadStageRoomBackgrounds(void)
     u32 size;
     s32 stageOffset;
 
-    destination = (u8*)0x02000040;
+    destination = (u8*)GBA_HW(0x02000040);
     entry = GP(sRoomHeaderTables[gStageRoomTableIndex]);
     index = 0;
     stageCountBase = sStageRoomCounts;
@@ -1139,7 +1150,7 @@ void PreloadStageRoomBackgrounds(void)
     stageCountBase++;
     if (index < stageCountBase[stageOffset]) {
         stageCountTable = stageCountBase;
-        destinationTable = (GBA_TYPEOF(u8**, destinationTable))0x02000000;
+        destinationTable = (GBA_TYPEOF(u8**, destinationTable))GBA_HW(0x02000000);
         do {
             graphics = (const u8*)GP(entry->pBg1Data);
             size = (graphics[0] * graphics[1] + 2) * 2;
@@ -1261,13 +1272,13 @@ u32 LoadBossPauseBackgroundTiles(u8 useAlternateTiles)
     struct DmaRegisters* dma;
 
     if (useAlternateTiles != 0) {
-        dma = (struct DmaRegisters*)0x040000D4;
+        dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         GP_SET(dma->source, sBossPauseAlternateBackgroundTiles);
     } else {
-        dma = (struct DmaRegisters*)0x040000D4;
+        dma = (struct DmaRegisters*)GBA_HW(0x040000D4);
         GP_SET(dma->source, sBossPauseBackgroundTiles);
     }
-    GP_SET(dma->destination, (void*)0x0600FE40);
+    GP_SET(dma->destination, (void*)GBA_HW(0x0600FE40));
     dma->control = 0x800000D0;
     return dma->control;
 }
@@ -1521,7 +1532,7 @@ void ProcessGoldenPassageBossTransition(void)
                 u16* blendAlpha;
                 u32 value;
 
-                *(vu16*)0x04000050 = 0x3748;
+                *(vu16*)GBA_HW(0x04000050) = 0x3748;
                 firstAlpha = &gBlendAlphaEvb;
                 value = 16;
                 *firstAlpha = value;
@@ -1532,10 +1543,10 @@ void ProcessGoldenPassageBossTransition(void)
                 goto increment_state;
             }
             case 2:
-                *(vu16*)0x04000008 = (*(vu16*)0x04000008 & 0xFFFC) | 1;
-                *(vu16*)0x0400000A = (*(vu16*)0x0400000A & 0xFFFC) | 2;
-                *(vu16*)0x0400000C = (*(vu16*)0x0400000C & 0xFFFC) | 3;
-                *(vu16*)0x0400000E = *(vu16*)0x0400000E & 0xFFFC;
+                *(vu16*)GBA_HW(0x04000008) = (*(vu16*)GBA_HW(0x04000008) & 0xFFFC) | 1;
+                *(vu16*)GBA_HW(0x0400000A) = (*(vu16*)GBA_HW(0x0400000A) & 0xFFFC) | 2;
+                *(vu16*)GBA_HW(0x0400000C) = (*(vu16*)GBA_HW(0x0400000C) & 0xFFFC) | 3;
+                *(vu16*)GBA_HW(0x0400000E) = *(vu16*)GBA_HW(0x0400000E) & 0xFFFC;
                 goto increment_state;
             case 3:
                 if ((gUnk_300188E & 3) == 0) {
@@ -1592,11 +1603,11 @@ void ProcessGoldenPassageBossTransition(void)
                 }
                 break;
             case 11:
-                *(vu16*)0x04000008 = (*(vu16*)0x04000008 & 0xFFFC) | 1;
-                *(vu16*)0x0400000A = *(vu16*)0x0400000A & 0xFFFC;
-                *(vu16*)0x0400000C = (*(vu16*)0x0400000C & 0xFFFC) | 2;
-                *(vu16*)0x0400000E = (*(vu16*)0x0400000E & 0xFFFC) | 3;
-                *(vu16*)0x04000050 = 0x3F40;
+                *(vu16*)GBA_HW(0x04000008) = (*(vu16*)GBA_HW(0x04000008) & 0xFFFC) | 1;
+                *(vu16*)GBA_HW(0x0400000A) = *(vu16*)GBA_HW(0x0400000A) & 0xFFFC;
+                *(vu16*)GBA_HW(0x0400000C) = (*(vu16*)GBA_HW(0x0400000C) & 0xFFFC) | 2;
+                *(vu16*)GBA_HW(0x0400000E) = (*(vu16*)GBA_HW(0x0400000E) & 0xFFFC) | 3;
+                *(vu16*)GBA_HW(0x04000050) = 0x3F40;
                 *transitionFlag = 0;
                 *transitionState = 0;
                 gUnk_300188E = 0;
@@ -1693,8 +1704,8 @@ void ProcessRoomWindowEffect(void)
 
             window = &gWindow;
             window->top = 0xA0;
-            *(vu16*)0x05000000 = 0x7FFF;
-            windowRegister = (vu16*)0x04000046;
+            *(vu16*)GBA_HW(0x05000000) = 0x7FFF;
+            windowRegister = (vu16*)GBA_HW(0x04000046);
             windowValue = 0xA000;
             windowBottom = window->bottom;
             windowBottom |= windowValue;
@@ -1718,8 +1729,8 @@ void ProcessRoomWindowEffect(void)
 
             window = &gWindow;
             window->top = 0;
-            *(vu16*)0x04000046 = window->bottom;
-            *(vu16*)0x05000000 = gHBlankPaletteFadeColors[1];
+            *(vu16*)GBA_HW(0x04000046) = window->bottom;
+            *(vu16*)GBA_HW(0x05000000) = gHBlankPaletteFadeColors[1];
             nextState = state - 1;
             *statePointer = nextState;
             if ((u8)nextState == 0x40) {
@@ -1750,6 +1761,13 @@ void DrawGameScreen(void)
 {
     UpdateBackgroundScrollRegisters();
     gScrollingUpdateFrameCounter++;
+#ifdef PORTABLE
+    // Full View: a 400x240 view needs more of the map than the game's streaming writes.
+    if (VIEW_WIDTH != 240) {
+        PortWideStreamRoom();
+        goto streamed;
+    }
+#endif
     if ((gScrollingUpdateFrameCounter & 1) != 0 || gCameraPositionState.xOffset < -28 ||
         gCameraPositionState.xOffset > 28) {
         PrepareHorizontalScrollingTileUploads(16);
@@ -1764,6 +1782,9 @@ void DrawGameScreen(void)
         PrepareVerticalScrollingTileUploads(-2);
         ApplyVerticalScrollingTileUploads();
     }
+#ifdef PORTABLE
+streamed:
+#endif
     if (gSubGameMode == 2) {
         UpdateWarioTileInteractions();
     }

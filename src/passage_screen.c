@@ -128,11 +128,11 @@ void InitializePassageScreen(void)
     {
         vu16* ime;
         register u32 zero PIN("r4");
-        ime = (vu16*)0x04000208;
+        ime = (vu16*)GBA_HW(0x04000208);
         zero = 0;
         *ime = zero;
-        *((vu16*)0x04000004) &= 0xFFEF;
-        *((vu16*)0x04000200) &= 0xFFFD;
+        *((vu16*)GBA_HW(0x04000004)) &= 0xFFEF;
+        *((vu16*)GBA_HW(0x04000200)) &= 0xFFFD;
         *ime = 1;
         if ((gCurrentPassage == 0) || (gCurrentPassage == 5)) {
             gUnk_3003C4A = 1;
@@ -154,9 +154,9 @@ void InitializePassageScreen(void)
                 vu32* dma;
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 dma[0] = (u32)sUnk_86A11C8;
-                dma[1] = 0x05000200;
+                dma[1] = GBA_HW(0x05000200);
                 dma[2] = 0x80000100;
                 control = dma[2];
                 control = dma[2];
@@ -185,12 +185,12 @@ void InitializePassageScreen(void)
                 u32 source;
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 source = *currentPassagePointer;
                 source <<= 5;
                 source += (u32)sUnk_86A23C8;
                 dma[0] = source;
-                dma[1] = 0x05000240;
+                dma[1] = GBA_HW(0x05000240);
                 dma[2] = 0x80000010;
                 control = dma[2];
                 control = dma[2];
@@ -207,13 +207,13 @@ void InitializePassageScreen(void)
                 u32 source;
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 source = *currentPassagePointer;
                 source <<= 2;
                 source += (u32)passagePaletteTable;
                 source = *((u32*)source);
                 dma[0] = source;
-                dma[1] = 0x05000000;
+                dma[1] = GBA_HW(0x05000000);
                 dma[2] = 0x80000100;
                 control = dma[2];
                 control = dma[2];
@@ -231,27 +231,27 @@ void InitializePassageScreen(void)
                 if (*passageFlag == 0) {
                     vu32* dma;
                     u32 source;
-                    dma = (vu32*)0x040000D4;
+                    dma = (vu32*)GBA_HW(0x040000D4);
                     source = *currentPassagePointer;
                     source--;
                     source <<= 5;
                     source += (u32)sUnk_86A25C8;
                     dma[0] = source;
-                    dma[1] = 0x05000260;
+                    dma[1] = GBA_HW(0x05000260);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
             }
-            *((vu16*)0x05000000) = 0;
+            *((vu16*)GBA_HW(0x05000000)) = 0;
             {
                 vu32* dma;
                 u32 source;
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 source = (u32)blankScoreTiles;
                 dma[0] = source;
-                dma[1] = 0x06000000;
+                dma[1] = GBA_HW(0x06000000);
                 dma[2] = 0x80003C00;
                 control = dma[2];
                 control = dma[2];
@@ -268,10 +268,10 @@ void InitializePassageScreen(void)
                 register const u8* source PIN("r2");
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 source = sUnk_86A13C8;
                 dma[0] = (u32)source;
-                dma[1] = 0x06010000;
+                dma[1] = GBA_HW(0x06010000);
                 dma[2] = 0x80000800;
                 control = dma[2];
                 control = dma[2];
@@ -289,13 +289,13 @@ void InitializePassageScreen(void)
                 u32 source;
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 passageOffset = *currentPassagePointer;
                 passageOffset <<= 4;
                 passageOffset += (u32)passageGraphicsTable;
                 source = *((u32*)(passageOffset + 0));
                 dma[0] = source;
-                dma[1] = 0x0600C000;
+                dma[1] = GBA_HW(0x0600C000);
                 dma[2] = 0x80000800;
                 control = dma[2];
                 control = dma[2];
@@ -314,7 +314,7 @@ void InitializePassageScreen(void)
                 u32 source;
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 passageOffset = *currentPassagePointer;
                 passageOffset <<= 4;
                 tableOffset = (u32)passageGraphicsTable;
@@ -322,7 +322,7 @@ void InitializePassageScreen(void)
                 passageOffset += tableOffset;
                 source = *((u32*)passageOffset);
                 dma[0] = source;
-                dma[1] = 0x0600D000;
+                dma[1] = GBA_HW(0x0600D000);
                 dma[2] = 0x80000800;
                 control = dma[2];
                 control = dma[2];
@@ -341,7 +341,7 @@ void InitializePassageScreen(void)
                 u32 source;
                 u32 control;
                 u32 busyMask;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 passageOffset = *currentPassagePointer;
                 passageOffset <<= 4;
                 tableOffset = (u32)passageGraphicsTable;
@@ -349,7 +349,7 @@ void InitializePassageScreen(void)
                 passageOffset += tableOffset;
                 source = *((u32*)passageOffset);
                 dma[0] = source;
-                dma[1] = 0x0600E000;
+                dma[1] = GBA_HW(0x0600E000);
                 dma[2] = 0x80000800;
                 control = dma[2];
                 control = dma[2];
@@ -366,7 +366,7 @@ void InitializePassageScreen(void)
                 u32 passageOffset;
                 register u32 tableOffset PIN("r1");
                 u32 source;
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 passageOffset = *currentPassagePointer;
                 passageOffset <<= 4;
                 tableOffset = (u32)passageGraphicsTable;
@@ -374,7 +374,7 @@ void InitializePassageScreen(void)
                 passageOffset += tableOffset;
                 source = *((u32*)passageOffset);
                 dma[0] = source;
-                dma[1] = 0x0600F000;
+                dma[1] = GBA_HW(0x0600F000);
                 dma[2] = 0x80000800;
                 dma[2];
             }
@@ -383,7 +383,7 @@ void InitializePassageScreen(void)
                 register u32 value PIN("r0");
                 register u32 oddValue PIN("r2");
                 register u32 evenValue PIN("r3");
-                bgControl = (vu16*)0x04000008;
+                bgControl = (vu16*)GBA_HW(0x04000008);
                 evenValue = 0x1800;
                 ASM_BARRIER(: "+r"(evenValue));
                 value = evenValue;
@@ -639,18 +639,18 @@ void InitializePassageScreen(void)
         LoadPassageStageDisplayGraphics();
         DrawPassageStageScore();
         InitMinigameScoreDisplay();
-        *((vu16*)0x04000012) = zero;
-        *((vu16*)0x04000010) = zero;
-        *((vu16*)0x04000016) = zero;
-        *((vu16*)0x04000014) = zero;
-        *((vu16*)0x0400001A) = zero;
-        *((vu16*)0x04000018) = gStageEntryHorizontalScroll;
-        *((vu16*)0x0400001E) = zero;
-        *((vu16*)0x0400001C) = zero;
-        *((vu16*)0x04000054) = zero;
+        *((vu16*)GBA_HW(0x04000012)) = zero;
+        *((vu16*)GBA_HW(0x04000010)) = zero;
+        *((vu16*)GBA_HW(0x04000016)) = zero;
+        *((vu16*)GBA_HW(0x04000014)) = zero;
+        *((vu16*)GBA_HW(0x0400001A)) = zero;
+        *((vu16*)GBA_HW(0x04000018)) = gStageEntryHorizontalScroll;
+        *((vu16*)GBA_HW(0x0400001E)) = zero;
+        *((vu16*)GBA_HW(0x0400001C)) = zero;
+        *((vu16*)GBA_HW(0x04000054)) = zero;
         {
             vu16* displayControl;
-            displayControl = (vu16*)0x04000000;
+            displayControl = (vu16*)GBA_HW(0x04000000);
             {
                 register u32 displayBase PIN("r1");
                 register u32 value PIN("r0");
@@ -661,15 +661,15 @@ void InitializePassageScreen(void)
             }
             *displayControl |= 0x2000;
         }
-        *((vu16*)0x04000048) = zero;
-        *((vu16*)0x0400004A) = 63;
+        *((vu16*)GBA_HW(0x04000048)) = zero;
+        *((vu16*)GBA_HW(0x0400004A)) = 63;
     }
     gStageEntryWindowLeft = 120;
     gStageEntryWindowRight = 120;
     gStageEntryWindowTop = 80;
     gStageEntryWindowBottom = 80;
-    *((vu16*)0x04000050) = 0x1844;
-    *((vu16*)0x04000052) = 0x0A06;
+    *((vu16*)GBA_HW(0x04000050)) = 0x1844;
+    *((vu16*)GBA_HW(0x04000052)) = 0x0A06;
 }
 
 void BeginPassageStageCursorArrival(void)
@@ -1115,7 +1115,7 @@ copyGraphics:
         stageTimesFour = stage << 2;
         passageValue = passage;
         passageTimesFour = passageValue << 2;
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         source = passageTimesFour + passageValue;
         source <<= 10;
         stageTimesFour += stage;
@@ -1135,7 +1135,7 @@ copyGraphics:
             graphicsOffset = graphicsIndex << 10;
             sourceAddress = source + graphicsOffset;
             dma[0] = sourceAddress;
-            destinationBase = 0x06005C00;
+            destinationBase = GBA_HW(0x06005C00);
             ASM_BARRIER(: "+r"(destinationBase));
             graphicsOffset += destinationBase;
             dma[1] = graphicsOffset;
@@ -1166,7 +1166,7 @@ copyGraphics:
             u32 passageOffset;
             u32 paletteBase;
 
-            paletteDma = (vu32*)0x040000D4;
+            paletteDma = (vu32*)GBA_HW(0x040000D4);
             stageOffset = stage << 5;
             passageValue = passage;
             passageOffset = passageTimesFour + passageValue;
@@ -1175,7 +1175,7 @@ copyGraphics:
             passageOffset += paletteBase;
             stageOffset += passageOffset;
             paletteDma[0] = stageOffset;
-            paletteDma[1] = 0x05000140;
+            paletteDma[1] = GBA_HW(0x05000140);
             paletteDma[2] = 0x80000010;
             paletteDma[2];
         } else {
@@ -1190,7 +1190,7 @@ copyGraphics:
             if (currentStage == 4) {
                 stage = 4;
             }
-            paletteDma = (vu32*)0x040000D4;
+            paletteDma = (vu32*)GBA_HW(0x040000D4);
             stageOffset = stage << 5;
             passageValue = passage;
             passageOffset = passageTimesFour + passageValue;
@@ -1199,7 +1199,7 @@ copyGraphics:
             passageOffset += paletteBase;
             stageOffset += passageOffset;
             paletteDma[0] = stageOffset;
-            paletteDma[1] = 0x05000140;
+            paletteDma[1] = GBA_HW(0x05000140);
             paletteDma[2] = 0x80000010;
             paletteDma[2];
         }
@@ -1234,9 +1234,9 @@ drawBlankScores: {
     u32 destination;
 
     row = 0;
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     source = sUnk_869CE48;
-    destination = 0x06002580;
+    destination = GBA_HW(0x06002580);
     do {
         u32 offset;
         u32 control;
@@ -1273,10 +1273,10 @@ drawScore: {
     register const u8* savedDigitTiles PIN("r8");
     s32 score;
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     source = sUnk_869F448;
     dma[0] = (u32)source;
-    dma[1] = 0x06002600;
+    dma[1] = GBA_HW(0x06002600);
     dma[2] = 0x800000B0;
     control = dma[2];
     control = dma[2];
@@ -1327,16 +1327,16 @@ drawScore: {
         scoreValue = *(s32*)scoreAddress;
         if (scoreValue > 999) {
             s32 sourceOffset;
-            copyDma = (vu32*)0x040000D4;
+            copyDma = (vu32*)GBA_HW(0x040000D4);
             sourceOffset = -0xC60;
             copySource = (u32)digitTiles + sourceOffset;
         } else if (scoreValue > 799) {
             s32 sourceOffset;
-            copyDma = (vu32*)0x040000D4;
+            copyDma = (vu32*)GBA_HW(0x040000D4);
             sourceOffset = -0xBE0;
             copySource = (u32)digitTiles + sourceOffset;
         } else if (scoreValue > 599) {
-            copyDma = (vu32*)0x040000D4;
+            copyDma = (vu32*)GBA_HW(0x040000D4);
             copySource = -0xB60;
             copySource += (u32)savedDigitTiles;
         } else {
@@ -1344,7 +1344,7 @@ drawScore: {
         }
 
         copyDma[0] = copySource;
-        copyDma[1] = 0x06002580;
+        copyDma[1] = GBA_HW(0x06002580);
         copyDma[2] = 0x80000040;
         copyDma[2];
     }
@@ -2749,7 +2749,7 @@ s32 OpenPassageScreenWindow(void)
 void PassageScreenVBlank(void)
 {
     volatile u16* window;
-    window = (volatile u16*)0x04000040;
+    window = (volatile u16*)GBA_HW(0x04000040);
     *window = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
     window += 2;
     *window = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;
@@ -2761,7 +2761,7 @@ void PassageScreenVBlank(void)
             DRAW_PASSAGE_NAME_TEXT(sFileSelectPassageNameTableLanguage1);
             break;
     }
-    *(volatile u16*)0x04000018 = gStageEntryHorizontalScroll;
+    *(volatile u16*)GBA_HW(0x04000018) = gStageEntryHorizontalScroll;
 }
 
 #undef DRAW_PASSAGE_NAME_TEXT

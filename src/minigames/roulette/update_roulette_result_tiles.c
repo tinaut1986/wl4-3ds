@@ -11,18 +11,18 @@ void UpdateRouletteResultTiles(void)
 
     switch (gMinigameState) {
     case 7:
-        CALC_SOURCE(gRouletteTopResult, sRouletteTopResultTiles, 0x06017000);
+        CALC_SOURCE(gRouletteTopResult, sRouletteTopResultTiles, GBA_HW(0x06017000));
         break;
     case 9:
-        CALC_SOURCE(gRouletteMiddleResult, sRouletteMiddleResultTiles, 0x06017100);
+        CALC_SOURCE(gRouletteMiddleResult, sRouletteMiddleResultTiles, GBA_HW(0x06017100));
         break;
     case 11:
-        CALC_SOURCE(gRouletteBottomResult, sRouletteBottomResultTiles, 0x06017200);
+        CALC_SOURCE(gRouletteBottomResult, sRouletteBottomResultTiles, GBA_HW(0x06017200));
         break;
     }
 
     i = 0;
-    dma = (volatile u32 *)0x040000D4;
+    dma = (volatile u32 *)GBA_HW(0x040000D4);
     control = 0x80000080;
     busy = 0x80000000;
     do {

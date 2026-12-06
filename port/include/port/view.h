@@ -1,0 +1,75 @@
+#ifndef GUARD_PORT_VIEW_H
+#define GUARD_PORT_VIEW_H
+
+// Full View: the game's view at 400x240 instead of the GBA's 240x160, one game pixel to one
+// screen pixel, showing more of the room around Wario. It is an option (off by default), and
+// it applies only to scenes that have the map for it (for now, the levels). Other scenes keep
+// their 240x160 picture, centred in the 400x240 canvas.
+//
+// Two sizes:
+// - the canvas: the picture the frontend shows. 400x240 while the option is on, whatever the
+//   scene, so the window or the 3DS top screen does not change size between scenes.
+// - the view: what the game draws. 400x240 in a scene Full View applies to, 240x160 otherwise.
+//   Game code reads it through VIEW_WIDTH/VIEW_HEIGHT (include/view.h), which are the GBA's
+//   constants in the GBA build.
+
+#define PORT_VIEW_GBA_WIDTH 240
+#define PORT_VIEW_GBA_HEIGHT 160
+#define PORT_VIEW_FULL_WIDTH 400
+#define PORT_VIEW_FULL_HEIGHT 240
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The option. Takes effect at once; the frontend sets it at start and from its settings.
+void PortViewSetFullView(int on);
+int PortViewFullViewOption(void);
+
+// The view the game draws, in pixels.
+int PortViewWidth(void);
+int PortViewHeight(void);
+
+// The picture the frontend shows, in pixels.
+int PortViewCanvasWidth(void);
+int PortViewCanvasHeight(void);
+
+// Where the view's top-left corner is in the canvas (the view is centred).
+int PortViewCanvasX(void);
+int PortViewCanvasY(void);
+
+// The full Y of the OAM entries the game wrote this frame. OAM keeps 8 bits, which a 240-line
+// view cannot tell apart (a sprite above the top and one at the bottom). Game code that writes
+// gOamBuffer in a Full View scene notes each entry's Y (PortViewNoteOamY, with the slot) and
+// the renderer reads it back (PortViewOamY). Entries not noted decode the 8 bits as the GBA
+// does, past the bottom of the view meaning above the top.
+void PortViewNoteOamY(unsigned int slot, int y);
+// Called when the game copies its OAM buffer to OAM: the noted values become those of OAM.
+void PortViewCommitOamY(void);
+// The Y of OAM entry `slot` whose 8-bit Y is `y8`, in view coordinates.
+int PortViewOamY(unsigned int slot, unsigned int y8, int height);
+
+// The part of the view a room covers when it is smaller than the view: `width` x `height` view
+// pixels from the view's top-left, drawn at (x, y) in the view, black around. The whole view
+// at (0, 0) otherwise.
+void PortViewContent(int *x, int *y, int *width, int *height);
+// Called by the game's camera: keeps a Full View camera inside the room and sets the above.
+void PortClampWideCamera(void);
+// The paging camera of some rooms (room header byte 24 == 1) moves between pages of the room
+// that fit the GBA's 160 lines. In a Full View it shows the same page centred in the taller
+// view, kept inside the room as above: this turns a page's camera Y (quarter pixels) into the
+// one for the view. The same Y outside a Full View.
+int PortWideSpecialCameraY(int y);
+// Called after the game drew its HUD in OAM: moves it to the edges of a Full View.
+void PortViewPlaceHud(void);
+
+// The room's map layers in VRAM for a Full View (port/src/wide_room.c): PortWideStreamRoom in
+// place of the game's streaming each frame, PortWideRoomDrawn once the game drew a room.
+void PortWideStreamRoom(void);
+void PortWideRoomDrawn(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif  // GUARD_PORT_VIEW_H

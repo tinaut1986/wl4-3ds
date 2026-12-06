@@ -288,4 +288,7 @@ struct AGB_ALIGN RCnt {
 
 #include "gba/gba_ptr.h"
 
+// GBA_HW(): constant GBA addresses, translated on the 3DS (identity elsewhere).
+#include "gba/gba_hw.h"
+
 #endif // GUARD_GBA_TYPES_H

@@ -10,6 +10,7 @@ typedef struct PortSettings {
     int scale, fullscreen, analog, deadzone, vsync;
     int rumble, rumbleStrength;
     int crtPreset, crtScanlines, crtGlow, crtMask;
+    int fullView;  // Full View (400x240, port/include/port/view.h)
 } PortSettings;
 extern const char *const PortActionNames[PORT_ACTIONS];
 extern const Uint16 PortActionBits[PORT_ACTIONS];

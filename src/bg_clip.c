@@ -498,7 +498,7 @@ void ApplyRoomTransitionTileOffset(u8 value)
         background = &gBackgroundInfo;
         loadedMap = GP(background->pBg1Data);
         map = loadedMap;
-        data = (u16*)0x02039F80 + count;
+        data = (u16*)GBA_HW(0x02039F80) + count;
         do {
             s32 i;
 
@@ -546,7 +546,7 @@ void SetRoomTransitionTileValues(s32 value)
     u16* map;
 
     tileValue = (u16)value;
-    data = (const u16*)0x02039F00;
+    data = (const u16*)GBA_HW(0x02039F00);
     background = &gBackgroundInfo;
     count = 63;
     mask = 0xFF;

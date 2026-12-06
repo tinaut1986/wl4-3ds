@@ -115,7 +115,8 @@ int PortSettingsShow(PortSettings *settings)
                     draft.analog = defaults.analog; draft.deadzone = defaults.deadzone;
                 } else { draft.scale = defaults.scale; draft.fullscreen = defaults.fullscreen; draft.vsync = defaults.vsync;
                     draft.crtPreset = defaults.crtPreset; draft.crtScanlines = defaults.crtScanlines;
-                    draft.crtGlow = defaults.crtGlow; draft.crtMask = defaults.crtMask; }
+                    draft.crtGlow = defaults.crtGlow; draft.crtMask = defaults.crtMask;
+                    draft.fullView = defaults.fullView; }
                 Status(status, "Section defaults restored in draft. Save to keep.");
             }
             if (Hit(x, y, 228, 407, 90, 24)) running = 0;
@@ -151,6 +152,7 @@ int PortSettingsShow(PortSettings *settings)
                 if (Hit(x, y, 12, 108, 426, 24)) draft.fullscreen = !draft.fullscreen;
                 if (Hit(x, y, 12, 140, 426, 24)) draft.vsync = !draft.vsync;
                 if (Hit(x, y, 12, 172, 426, 24)) draft.crtPreset = (draft.crtPreset + 1) % 3;
+                if (Hit(x, y, 12, 340, 426, 24)) draft.fullView = !draft.fullView;
                 if (draft.crtPreset) {
                     if (Hit(x, y, 302, 204, 38, 24)) draft.crtScanlines = SDL_max(0, draft.crtScanlines - 5);
                     if (Hit(x, y, 346, 204, 38, 24)) draft.crtScanlines = SDL_min(50, draft.crtScanlines + 5);
@@ -230,6 +232,8 @@ int PortSettingsShow(PortSettings *settings)
             }
             Text(renderer, 12, 304, "Scanlines need 2x; mask needs 3x or larger.");
             Text(renderer, 12, 320, "Save, then restart the game to apply changes.");
+            snprintf(label, sizeof(label), "Full View 400x240 (levels): %s", draft.fullView ? "ON" : "OFF");
+            Button(renderer, 12, 340, 426, 24, label);
         }
         if (chooser < 0) {
             char line[54]; snprintf(line, sizeof(line), "%.53s", status); Text(renderer, 12, 378, line);

@@ -178,9 +178,9 @@ void InitMapScreen(void)
     gCurrentStageNumber = 6;
     InitializeVideoMemory();
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sUnk_8642958;
-    dma[1] = 0x05000000;
+    dma[1] = GBA_HW(0x05000000);
     dma[2] = 0x80000100;
     control = dma[2];
     control = dma[2];
@@ -191,9 +191,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sUnk_8646358;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = 0x80000100;
     control = dma[2];
     control = dma[2];
@@ -212,9 +212,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgTiles0;
-    dma[1] = 0x06000000;
+    dma[1] = GBA_HW(0x06000000);
     dma[2] = 0x80001C00;
     control = dma[2];
     control = dma[2];
@@ -225,9 +225,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)objTiles;
-    dma[1] = 0x06010000;
+    dma[1] = GBA_HW(0x06010000);
     dma[2] = 0x80002000;
     control = dma[2];
     control = dma[2];
@@ -238,9 +238,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap0;
-    dma[1] = 0x0600C000;
+    dma[1] = GBA_HW(0x0600C000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -251,9 +251,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap1;
-    dma[1] = 0x0600D000;
+    dma[1] = GBA_HW(0x0600D000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -264,9 +264,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap2;
-    dma[1] = 0x0600E000;
+    dma[1] = GBA_HW(0x0600E000);
     dma[2] = 0x80000400;
     control = dma[2];
     control = dma[2];
@@ -277,9 +277,9 @@ void InitMapScreen(void)
         } while (control != 0);
     }
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     dma[0] = (u32)bgMap3;
-    dma[1] = 0x0600F000;
+    dma[1] = GBA_HW(0x0600F000);
     dma[2] = 0x80000400;
     control = dma[2];
 
@@ -367,7 +367,7 @@ void InitMapScreen(void)
         register u16 zero;
         vu16* bg23;
 
-        scroll = (vu16*)0x04000012;
+        scroll = (vu16*)GBA_HW(0x04000012);
         bgVertical = (s16)gUnk_3003C6C >> 4;
         zero = 0;
         *scroll = bgVertical;
@@ -380,7 +380,7 @@ void InitMapScreen(void)
         scroll += 3;
         *scroll = bgVertical;
 
-        bg23 = (vu16*)0x04000018;
+        bg23 = (vu16*)GBA_HW(0x04000018);
         *bg23 = zero;
         bg23 += 3;
         *bg23 = zero;
@@ -401,14 +401,14 @@ void InitMapScreen(void)
         gStageEntryWindowRight = 240;
     }
 
-    *(vu16*)0x04000040 = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
-    *(vu16*)0x04000044 = 160;
-    *(vu16*)0x04000048 = 63;
-    *(vu16*)0x0400004A = 8;
+    *(vu16*)GBA_HW(0x04000040) = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
+    *(vu16*)GBA_HW(0x04000044) = 160;
+    *(vu16*)GBA_HW(0x04000048) = 63;
+    *(vu16*)GBA_HW(0x0400004A) = 8;
     {
         vu16* blendReg;
         register u16 blendValue PIN("r0");
-        blendReg = (vu16*)0x04000052;
+        blendReg = (vu16*)GBA_HW(0x04000052);
         ASM_BARRIER(: "=r"(blendValue) : "0"(0x0A0A), "r"(blendReg));
         *blendReg = blendValue;
     }
@@ -485,7 +485,7 @@ void StartMapScreenFinalPassageIntro(void)
     GP_SET(gUnk_3003C40, GP(sUnk_86392C0[1]));
     gUnk_3003C88[0] = sUnk_8639510[1] << 4;
     gUnk_3003C88[1] = sUnk_863951C[1] << 4;
-    GP_SET(gUnk_3003C68, sUnk_8639528[1]);
+    GP_SET(gUnk_3003C68, GBA_AS(GP(gUnk_3003C68), sUnk_8639528[1]));
     gStageEntryShakeMode = 2;
     m4aSongNumStart(0x1AB);
 }
@@ -699,11 +699,11 @@ void UpdateMapScreenBackgroundsAndText(void)
     u32 language;
 
     scroll = UpdateStageEntryHorizontalShake();
-    hOffset = (vu16*)0x04000012;
+    hOffset = (vu16*)GBA_HW(0x04000012);
     scroll = ((s16)gUnk_3003C6C >> 4) + scroll;
     *hOffset = scroll;
 
-    reg = (vu16*)0x04000010;
+    reg = (vu16*)GBA_HW(0x04000010);
     *reg = 0;
     reg += 3;
     *reg = scroll;
@@ -727,8 +727,8 @@ void UpdateMapScreenBackgroundsAndText(void)
             break;
     }
 
-    *(vu16*)0x04000040 = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
-    *(vu16*)0x04000044 = 160;
+    *(vu16*)GBA_HW(0x04000040) = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
+    *(vu16*)GBA_HW(0x04000044) = 160;
 }
 
 void ApplyMapScreenScrollVelocity(void)
@@ -1019,7 +1019,7 @@ void UpdateMapScreenFinalPassageSequence(void)
                 }
                 if (GP(gUnk_3003C68)[gUnk_3003C88[3]].time == 0) {
                     gUnk_3003C88[3] = 0;
-                    GP_SET(gUnk_3003C68, sUnk_8639528[2]);
+                    GP_SET(gUnk_3003C68, GBA_AS(GP(gUnk_3003C68), sUnk_8639528[2]));
                     gStageEntrySequenceStep++;
                     {
                         u16* velocityPtr;
@@ -1191,10 +1191,10 @@ void UpdateMapScreenPaletteCycle(void)
         index = *ptr;
     }
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     index <<= 3;
     dma[0] = (u32)((u8*)sUnk_864BD58 + index);
-    dma[1] = 0x05000012;
+    dma[1] = GBA_HW(0x05000012);
     dma[2] = 0x80000004;
     dma[2];
 }
@@ -1235,12 +1235,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureGoldenPaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x050000DC;
+        test = GBA_HW(0x050000DC);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;
@@ -1252,12 +1252,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureSapphirePaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x050000FC;
+        test = GBA_HW(0x050000FC);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;
@@ -1269,12 +1269,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureEmeraldPaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x0500011C;
+        test = GBA_HW(0x0500011C);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;
@@ -1286,12 +1286,12 @@ void UpdateMapScreenTreasurePalettes(void)
     test = mask;
     test &= byte;
     if (test != 0) {
-        dma = (vu32*)0x040000D4;
+        dma = (vu32*)GBA_HW(0x040000D4);
         test = phase << 1;
         byte = (u32)sBossTreasureRubyPaletteCycle;
         test += byte;
         dma[0] = test;
-        test = 0x0500013C;
+        test = GBA_HW(0x0500013C);
         dma[1] = test;
         test = 0x80000001;
         dma[2] = test;

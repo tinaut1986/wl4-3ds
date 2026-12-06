@@ -53,18 +53,18 @@
 #define GBA_CALL_AS(func, ...) ((__VA_ARGS__)(func))
 #endif
 
-#define SOUND_INFO_PTR (*(GBA_PTR(struct SoundInfo *) *)0x3007FF0)
-#define INTR_CHECK     (*(u16 *)0x3007FF8)
-#define INTR_VECTOR    (*(GBA_PTR(void *) *)0x3007FFC)
+#define SOUND_INFO_PTR (*(GBA_PTR(struct SoundInfo *) *)GBA_HW(0x3007FF0))
+#define INTR_CHECK     (*(u16 *)GBA_HW(0x3007FF8))
+#define INTR_VECTOR    (*(GBA_PTR(void *) *)GBA_HW(0x3007FFC))
 
-#define EWRAM_START 0x02000000
+#define EWRAM_START GBA_HW(0x02000000)
 #define EWRAM_SIZE  0x40000
 #define EWRAM_END   (EWRAM_START + EWRAM_SIZE)
-#define IWRAM_START 0x03000000
+#define IWRAM_START GBA_HW(0x03000000)
 #define IWRAM_SIZE  0x8000
 #define IWRAM_END   (IWRAM_START + IWRAM_SIZE)
 
-#define PLTT      0x5000000
+#define PLTT      GBA_HW(0x5000000)
 #define PLTT_SIZE 0x400
 
 #define BG_PLTT      PLTT
@@ -73,7 +73,7 @@
 #define OBJ_PLTT      (PLTT + 0x200)
 #define OBJ_PLTT_SIZE 0x200
 
-#define VRAM      0x6000000
+#define VRAM      GBA_HW(0x6000000)
 #define VRAM_SIZE 0x18000
 
 #define BG_VRAM           VRAM
@@ -95,7 +95,7 @@
 #define OBJ_VRAM1      (void *)(VRAM + 0x14000)
 #define OBJ_VRAM1_SIZE 0x4000
 
-#define OAM      0x7000000
+#define OAM      GBA_HW(0x7000000)
 #define OAM_SIZE 0x400
 
 #define ROM_HEADER_SIZE   0xC0
@@ -128,5 +128,8 @@
 #define RGB_WHITEALPHA (RGB_WHITE | 0x8000)
 
 #define SYSTEM_CLOCK           (16 * 1024 * 1024)   // System Clock
+
+// GBA_HW(): constant GBA addresses, translated on the 3DS (identity elsewhere).
+#include "gba/gba_hw.h"
 
 #endif // GUARD_GBA_DEFINES

@@ -193,8 +193,8 @@ s32 UpdateStageExitSequence(void)
             break;
 
         case 31:
-            *(u16*)0x04000004 &= 0xFFEF;
-            *(u16*)0x04000200 &= 0xFFFD;
+            *(u16*)GBA_HW(0x04000004) &= 0xFFEF;
+            *(u16*)GBA_HW(0x04000200) &= 0xFFFD;
             gSwitchPressed = 0;
             gStageEntryPauseMenuDisabled = 0;
             gUnk_3000025 = 0;
@@ -266,7 +266,7 @@ s32 UpdateStageEndSequence(void)
                 m4aSongNumStart(0x1E3);
             } else {
                 gUnk_30000D8.defaultAlpha = (u8)(gUnk_30000D8.defaultAlpha - 1);
-                *((u16*)0x04000052) = gUnk_30000D8.defaultAlpha | (0xFF00 & (*((u16*)0x04000052)));
+                *((u16*)GBA_HW(0x04000052)) = gUnk_30000D8.defaultAlpha | (0xFF00 & (*((u16*)GBA_HW(0x04000052))));
             }
             break;
 
@@ -307,7 +307,7 @@ s32 UpdateStageEndSequence(void)
             if (!(7 & gUnk_300188E)) {
                 mosaicLevel = gMosaic + 1;
                 gMosaic = mosaicLevel;
-                *((s16*)0x0400004C) = mosaicLevel | ((2 * mosaicLevel) * 8);
+                *((s16*)GBA_HW(0x0400004C)) = mosaicLevel | ((2 * mosaicLevel) * 8);
             }
             break;
 
@@ -418,14 +418,14 @@ void StageEndVBlank(void)
 
     m4aSoundVSync();
 
-    ioRegister = (vu16*)0x040000D4;
+    ioRegister = (vu16*)GBA_HW(0x040000D4);
     ((vu32*)ioRegister)[0] = (u32)gOamBuffer;
-    ((vu32*)ioRegister)[1] = 0x07000000;
+    ((vu32*)ioRegister)[1] = GBA_HW(0x07000000);
     ((vu32*)ioRegister)[2] = 0x84000100;
     ((vu32*)ioRegister)[2];
 
-    *(vu16*)0x04000014 = 0;
-    *(vu16*)0x04000016 = 0;
+    *(vu16*)GBA_HW(0x04000014) = 0;
+    *(vu16*)GBA_HW(0x04000016) = 0;
 
     ioRegister -= 90;
     *ioRegister++ = gBg2PA;
@@ -453,7 +453,7 @@ void StageEndVBlank(void)
     *ioRegister = 0x064A;
 
     SetHBlankMode(0xE);
-    *(vu16*)0x05000000 = 0;
+    *(vu16*)GBA_HW(0x05000000) = 0;
 }
 
 void InitStageEndVBlank(void)
@@ -485,8 +485,8 @@ void UpdateStageEndBlend(void)
 initialize_blend:
     gBlendAlphaEvb = 0;
 
-    *((volatile u16*)0x04000052) = 0x10;
-    *((volatile u16*)0x04000050) = 0x2F50;
+    *((volatile u16*)GBA_HW(0x04000052)) = 0x10;
+    *((volatile u16*)GBA_HW(0x04000050)) = 0x2F50;
     gUnk_3000038++;
     goto finish;
 
@@ -503,7 +503,7 @@ update_blend:
     currentAlpha++;
     nextAlpha = currentAlpha;
     gBlendAlphaEvb = nextAlpha;
-    *((volatile u16*)0x04000052) = (nextAlpha << 8) | (0x10 - nextAlpha);
+    *((volatile u16*)GBA_HW(0x04000052)) = (nextAlpha << 8) | (0x10 - nextAlpha);
 
 finish:
     return;

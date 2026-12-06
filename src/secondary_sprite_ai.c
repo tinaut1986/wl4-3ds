@@ -1949,40 +1949,40 @@ void UpdateTimeUpSecondarySprite(void)
             u32 offset;
 
             /* The original object stores through an absolute IWRAM literal here. */
-            *(volatile u8*)0x03000047 = 5;
+            *(volatile u8*)GBA_HW(0x03000047) = 5;
             gDisableWario = 1;
             sprite = &gCurrentSecondarySprite;
             sprite->status &= 0xFB;
-            dmaReg = (volatile u32*)0x040000D4;
+            dmaReg = (volatile u32*)GBA_HW(0x040000D4);
             dmaReg[0] = (u32)sTimeUpTextPal;
-            dmaReg[1] = 0x05000240;
+            dmaReg[1] = GBA_HW(0x05000240);
             dmaControlSmall = 0x80000010;
             dmaReg[2] = dmaControlSmall;
             dmaReg[2];
 
             dmaSourceA = (u32)sTimeUpTextGfx;
             dmaReg[0] = dmaSourceA;
-            dmaReg[1] = 0x06010380;
+            dmaReg[1] = GBA_HW(0x06010380);
             dmaReg[2] = 0x80000080;
             dmaReg[2];
 
             dmaSourceB = (u32)sTimeUpWarioGfx;
             dmaReg[0] = dmaSourceB;
-            dmaReg[1] = 0x06010780;
+            dmaReg[1] = GBA_HW(0x06010780);
             dmaReg[2] = 0x80000080;
             dmaReg[2];
 
             offset = (u32)-0x300;
             dmaSourceA += offset;
             dmaReg[0] = dmaSourceA;
-            dmaReg[1] = 0x06010800;
+            dmaReg[1] = GBA_HW(0x06010800);
             dmaControlLarge = 0x80000200;
             dmaReg[2] = dmaControlLarge;
             dmaReg[2];
 
             dmaSourceB += offset;
             dmaReg[0] = dmaSourceB;
-            dmaReg[1] = 0x06010C00;
+            dmaReg[1] = GBA_HW(0x06010C00);
             dmaReg[2] = dmaControlLarge;
             dmaReg[2];
 
@@ -1991,7 +1991,7 @@ void UpdateTimeUpSecondarySprite(void)
             sprite->pose = 11;
 
             dmaReg[0] = (u32)sTimeUpWarioPal;
-            dmaReg[1] = 0x05000200;
+            dmaReg[1] = GBA_HW(0x05000200);
             dmaReg[2] = dmaControlSmall;
             dmaReg[2];
 
@@ -2604,9 +2604,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNEGfx;
-                    dma[1] = 0x06011C20;
+                    dma[1] = GBA_HW(0x06011C20);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2626,9 +2626,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSEGfx;
-                    dma[1] = 0x06012020;
+                    dma[1] = GBA_HW(0x06012020);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2648,9 +2648,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSWGfx;
-                    dma[1] = 0x06012000;
+                    dma[1] = GBA_HW(0x06012000);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2670,9 +2670,9 @@ void UpdateJewelPieceIconSecondarySprite(void)
             } else {
                 if (timer == 20) {
                     PlayAllJewelPiecesCollectedJingle();
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNWGfx;
-                    dma[1] = 0x06011C00;
+                    dma[1] = GBA_HW(0x06011C00);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2701,27 +2701,27 @@ void UpdateJewelPieceIconSecondarySprite(void)
                 sprite->status &= 0xFD;
             } else {
                 if (timer == 20) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNEGfx;
-                    dma[1] = 0x06011C20;
+                    dma[1] = GBA_HW(0x06011C20);
                     dma[2] = 0x80000010;
                     dma[2];
                 } else if (timer == 40) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSEGfx;
-                    dma[1] = 0x06012020;
+                    dma[1] = GBA_HW(0x06012020);
                     dma[2] = 0x80000010;
                     dma[2];
                 } else if (timer == 60) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialSWGfx;
-                    dma[1] = 0x06012000;
+                    dma[1] = GBA_HW(0x06012000);
                     dma[2] = 0x80000010;
                     dma[2];
                 } else if (timer == 80) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sJewelPieceIconPartialNWGfx;
-                    dma[1] = 0x06011C00;
+                    dma[1] = GBA_HW(0x06011C00);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2785,9 +2785,9 @@ void UpdateCollectedCDSecondarySprite(void)
                 sprite->xPosition += 16;
             } else {
                 if (timer == 20) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sCDIconPartialGfx;
-                    dma[1] = 0x060114C0;
+                    dma[1] = GBA_HW(0x060114C0);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2805,9 +2805,9 @@ void UpdateCollectedCDSecondarySprite(void)
                 sprite->status = status;
             } else {
                 if (timer == 20) {
-                    dma = (volatile u32*)0x040000D4;
+                    dma = (volatile u32*)GBA_HW(0x040000D4);
                     dma[0] = (u32)sCDIconPartialGfx;
-                    dma[1] = 0x060114C0;
+                    dma[1] = GBA_HW(0x060114C0);
                     dma[2] = 0x80000010;
                     dma[2];
                 }
@@ -2968,17 +2968,17 @@ void UpdateTreasureExitSecondarySprite(void)
                 u32 dmaValue;
                 register u32 dmaControl PIN("r2");
 
-                dmaReg = (volatile u32*)0x040000D4;
+                dmaReg = (volatile u32*)GBA_HW(0x040000D4);
                 dmaValue = (u32)sTimeUpEffect0Gfx;
                 dmaReg[0] = dmaValue;
-                dmaValue = 0x06010B00;
+                dmaValue = GBA_HW(0x06010B00);
                 dmaReg[1] = dmaValue;
                 dmaControl = 0x80000080;
                 dmaReg[2] = dmaControl;
                 dmaValue = dmaReg[2];
                 dmaValue = (u32)sTimeUpEffect1Gfx;
                 dmaReg[0] = dmaValue;
-                dmaValue = 0x06010F00;
+                dmaValue = GBA_HW(0x06010F00);
                 dmaReg[1] = dmaValue;
                 dmaReg[2] = dmaControl;
                 dmaReg[2];
@@ -3027,17 +3027,17 @@ void UpdateTreasureExitSecondarySprite(void)
 
             scale = 0x1E0;
             GP_SET(gCurrentSecondarySpriteOamData, sUnk_841204C);
-            dmaReg = (volatile u32*)0x040000D4;
+            dmaReg = (volatile u32*)GBA_HW(0x040000D4);
             dmaValue = (u32)sTimeUpEffect2Gfx;
             dmaReg[0] = dmaValue;
-            dmaValue = 0x06010B00;
+            dmaValue = GBA_HW(0x06010B00);
             dmaReg[1] = dmaValue;
             dmaControl = 0x80000080;
             dmaReg[2] = dmaControl;
             dmaValue = dmaReg[2];
             dmaValue = (u32)sTimeUpEffect3Gfx;
             dmaReg[0] = dmaValue;
-            dmaValue = 0x06010F00;
+            dmaValue = GBA_HW(0x06010F00);
             dmaReg[1] = dmaValue;
             dmaReg[2] = dmaControl;
             dmaReg[2];

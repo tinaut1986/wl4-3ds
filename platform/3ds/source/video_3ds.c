@@ -1,0 +1,330 @@
+// The top screen: each frame is drawn by the GPU renderer (gpu/port_ppu_gpu_3ds*.c, from
+// zelda-tmc-3ds) from the registers ppu_lines_3ds.c recorded per line and the GBA block's VRAM,
+// palette and OAM, into a 512x256 texture; that texture is then drawn on the top screen.
+//
+// Full View (port/include/port/view.h): a level is drawn at its 400x240 view, one game pixel to
+// one screen pixel (a room smaller than that at its own size, centred). Other scenes keep the
+// picture size the player chose.
+
+#include <3ds.h>
+#include <citro2d.h>
+#include <citro3d.h>
+
+#include <string.h>
+
+#include "bottom_3ds.h"
+#include "gba/gba_hw.h"
+#include "gpu/port_ppu_gpu_3ds.h"
+#include "gpu/platform_gpu_3ds.h"
+#include "os_3ds.h"
+#include "port/gba_io.h"
+#include "port/ppu.h"
+#include "port/profile.h"
+#include "port/view.h"
+#include "ppu_lines_3ds.h"
+#include "video_3ds.h"
+
+static C3D_RenderTarget *sTop;
+static bool sReady, sFrameActive;
+static enum Video3dsStyle sStyle = VIDEO3DS_SCALED;
+static struct Video3dsStats sStats;
+// Each OAM entry above the top of a Full View (OAM keeps 8 bits of Y: port/view.h).
+static uint8_t sObjYNegative[128];
+static aptHookCookie sAptHook;
+
+static void OnAptEvent(APT_HookType hook, void *param);
+
+bool PlatformGpu3DS_BeginCustomTop(void)
+{
+    if (!sReady)
+        return false;
+    if (sFrameActive)
+        return true;
+    // SYNCDRAW: the previous frame's drawing has retired before the builder reuses its buffers.
+    if (!C3D_FrameBegin(C3D_FRAME_SYNCDRAW))
+        return false;
+    sFrameActive = true;
+    return true;
+}
+
+bool PlatformGpu3DS_QueueRgba5551Readback(void *texture, uint16_t *pixels)
+{
+    (void)texture;
+    (void)pixels;
+    return false;
+}
+
+bool Video3dsInit(void)
+{
+    if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE * 2))
+        return false;
+    if (!C2D_Init(4096 * 3))
+        return false;
+    C2D_Prepare();
+    sTop = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    if (sTop == NULL)
+        return false;
+    sReady = true;
+    aptHook(&sAptHook, OnAptEvent, NULL);
+    if (!PortPpuGpu3DS_Init()) {
+        Os3dsLog("The GPU renderer could not start");
+        return false;
+    }
+    return true;
+}
+
+void Video3dsSetStyle(enum Video3dsStyle style)
+{
+    sStyle = style;
+}
+
+enum Video3dsStyle Video3dsStyle(void)
+{
+    return sStyle;
+}
+
+// Whether the frame is drawn at its Full View size: a level with the option on, recorded at the
+// view's height (the scene can change between the recording and the drawing).
+static bool FrameIsWide(const struct PpuLines3dsFrame *lines)
+{
+    return PortViewHeight() == PORT_VIEW_FULL_HEIGHT && lines->height == PORT_VIEW_FULL_HEIGHT;
+}
+
+static void FillView(PpuGpu3DSFrameView *view, bool wide)
+{
+    struct PpuLines3dsFrame lines;
+    int contentX, contentY, contentWidth, contentHeight;
+
+    PpuLines3dsLast(&lines);
+    memset(view, 0, sizeof(*view));
+    view->width = PORT_SCREEN_WIDTH;
+    view->height = PORT_SCREEN_HEIGHT;
+    if (wide) {
+        // The part of the view the room covers, from the view's top-left: the rows and columns
+        // the game drew it in (port/view.h, PortViewContent).
+        PortViewContent(&contentX, &contentY, &contentWidth, &contentHeight);
+        view->width = (unsigned)contentWidth;
+        view->height = (unsigned)contentHeight;
+    }
+    view->frameDispcnt = lines.dispcnt[0];
+    // Modes 1 and 2 have affine backgrounds (BG2, and BG3 in mode 2).
+    view->affine = (view->frameDispcnt & 7u) == 1u || (view->frameDispcnt & 7u) == 2u;
+    view->ioUniform = lines.uniform;
+    view->memory.io_mem = PortIoHost();
+    view->memory.vram = (uint8_t *)WL4_3DS_VRAM_HOST;
+    view->memory.bg_palette = (uint16_t *)WL4_3DS_PLTT_HOST;
+    view->memory.obj_palette = (uint16_t *)(WL4_3DS_PLTT_HOST + 0x200);
+    view->memory.oam_mem = (uint16_t *)WL4_3DS_OAM_HOST;
+    view->ioPerLine = lines.io;
+    view->dispcntPerLine = lines.dispcnt;
+    view->affineRefX = lines.bg2x;
+    view->affineRefY = lines.bg2y;
+    view->objYWrap = PORT_SCREEN_HEIGHT;
+    view->bg3HofsBase = -1;
+    if (wide) {
+        const uint16_t *oam = (const uint16_t *)WL4_3DS_OAM_HOST;
+        unsigned int i;
+
+        // The 512x256 maps cover the view: each layer is drawn across it from its own map.
+        view->bgRepeatMask = 0x0F;
+        view->windowsToViewEdges = true;
+        // Y from the notes the game made (PortViewOamY), not from a wrap threshold.
+        view->objYWrap = 256;
+        for (i = 0; i < 128; i++)
+            sObjYNegative[i] = PortViewOamY(i, oam[i * 4] & 0xFFu, 0) < 0;
+        view->objYNegative = sObjYNegative;
+    }
+}
+
+static void DrawTop(C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
+{
+    static Tex3DS_SubTexture subtex;
+    C2D_Image image;
+    C2D_DrawParams params;
+    float width = (float)view->width, height = (float)view->height;
+
+    subtex.width = (u16)view->width;
+    subtex.height = (u16)view->height;
+    subtex.left = 0.0f;
+    subtex.top = 1.0f;
+    subtex.right = width / texture->width;
+    subtex.bottom = 1.0f - height / texture->height;
+    image.tex = texture;
+    image.subtex = &subtex;
+    memset(&params, 0, sizeof(params));
+    if (wide) {
+        // 1:1, centred: the whole screen, or a smaller room in the middle of it.
+        params.pos.x = (float)((400 - (int)view->width) / 2);
+        params.pos.y = (float)((240 - (int)view->height) / 2);
+        params.pos.w = width;
+        params.pos.h = height;
+        C3D_TexSetFilter(texture, GPU_NEAREST, GPU_NEAREST);
+    } else if (sStyle == VIDEO3DS_PIXEL_PERFECT) {
+        params.pos.x = (400.0f - PORT_SCREEN_WIDTH) / 2.0f;
+        params.pos.y = (240.0f - PORT_SCREEN_HEIGHT) / 2.0f;
+        params.pos.w = PORT_SCREEN_WIDTH;
+        params.pos.h = PORT_SCREEN_HEIGHT;
+        C3D_TexSetFilter(texture, GPU_NEAREST, GPU_NEAREST);
+    } else {
+        // 1.5x: the whole height of the screen.
+        params.pos.x = (400.0f - PORT_SCREEN_WIDTH * 1.5f) / 2.0f;
+        params.pos.y = 0.0f;
+        params.pos.w = PORT_SCREEN_WIDTH * 1.5f;
+        params.pos.h = PORT_SCREEN_HEIGHT * 1.5f;
+        C3D_TexSetFilter(texture, GPU_LINEAR, GPU_LINEAR);
+    }
+    C2D_Prepare();
+    C2D_TargetClear(sTop, C2D_Color32(0, 0, 0, 255));
+    C2D_SceneBegin(sTop);
+    C2D_DrawImage(image, &params, NULL);
+    C2D_Flush();
+}
+
+// The time spent waiting for the GPU frame (the previous frame's display and drawing), in CPU
+// ticks, so the profile can tell the waiting from the work.
+static u64 sWaitTicks;
+
+static bool BeginTop(void)
+{
+    u64 t = svcGetSystemTick();
+    bool ok = PlatformGpu3DS_BeginCustomTop();
+    sWaitTicks += svcGetSystemTick() - t;
+    return ok;
+}
+
+unsigned long long Video3dsTakeWaitTicks(void)
+{
+    u64 t = sWaitTicks;
+    sWaitTicks = 0;
+    return t;
+}
+
+void Video3dsRenderFrame(void)
+{
+    PpuGpu3DSFrameView view;
+    struct PpuLines3dsFrame lines;
+    bool ok, ahead, wide;
+
+    if (!sReady)
+        return;
+    PpuLines3dsLast(&lines);
+    wide = FrameIsWide(&lines);
+    FillView(&view, wide);
+    sStats.frames++;
+    // The frame is built while the GPU may still draw the previous one when the renderer can
+    // (build ahead); otherwise the GPU frame is claimed first (docs of port_ppu_gpu_3ds.h).
+    ahead = PortPpuGpu3DS_BuildsAhead();
+    ok = ahead || BeginTop();
+    {
+        PORT_PROFILE_BEGIN(start);
+        ok = ok && PortPpuGpu3DS_Preflight(&view);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
+    }
+    if (ahead)
+        ok = BeginTop() && ok;
+    {
+        PORT_PROFILE_BEGIN(start);
+        ok = ok && PortPpuGpu3DS_Commit(&view);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BUILD, start);
+    }
+    if (!sFrameActive && !BeginTop()) {
+        sStats.dropped++;
+        return;
+    }
+    if (ok && PortPpuGpu3DS_DrawPrepared()) {
+        PORT_PROFILE_BEGIN(start);
+        DrawTop((C3D_Tex *)PortPpuGpu3DS_OutputTexture(), &view, wide);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_DRAW, start);
+        sStats.drawn++;
+    } else {
+        // Nothing the GPU can show for this frame: the screen keeps the last picture (no
+        // software fallback, by design). The bottom screen counts these.
+        sStats.failed++;
+    }
+    {
+        PORT_PROFILE_BEGIN(start);
+        Bottom3dsDraw();
+        C3D_FrameEnd(0);
+        PORT_PROFILE_END(PORT_PROFILE_VIDEO_BOTTOM, start);
+    }
+    sFrameActive = false;
+}
+
+void Video3dsGetStats(struct Video3dsStats *out)
+{
+    PortPpuGpu3DSStats gpu;
+
+    *out = sStats;
+    PortPpuGpu3DS_GetStats(&gpu);
+    out->gpuFallbacks = (unsigned long)gpu.fallbackFrames;
+    out->buildUnsupported = (unsigned long)gpu.buildFailures[PPU_GPU3DS_BUILD_UNSUPPORTED];
+}
+
+// citro3d's teardown (C3D_RenderTargetDelete, C3D_Fini) waits for the GPU to acknowledge every
+// frame in its queue. If the GPU was taken away (HOME, the lid, the relaunch after SITE INSTALL)
+// with a frame in flight, that acknowledgement never comes and the wait never returns: the exit
+// hangs with both screens black (Minish Cap issue #2, sm-3ds issue #20). An empty frame drains
+// the queue while the GPU is still ours, and the teardown runs on a thread with a timeout, so a
+// queue that will not drain costs the exit a second, not the console.
+static void RunThread(void *arg)
+{
+    ((void (*)(void))arg)();
+}
+
+static bool RunWithTimeout(void (*fn)(void), unsigned milliseconds)
+{
+    Thread thread = threadCreate(RunThread, (void *)fn, 32 * 1024, 0x30, -2, false);
+
+    if (thread == NULL) {
+        fn();
+        return true;
+    }
+    // A timeout is a positive result code: only 0 means the thread ended. A stuck thread is left
+    // behind; the process ends anyway.
+    if (threadJoin(thread, (u64)milliseconds * 1000000ull) != 0)
+        return false;
+    threadFree(thread);
+    return true;
+}
+
+static void DrainFrame(void)
+{
+    if (C3D_FrameBegin(0))
+        C3D_FrameEnd(0);
+}
+
+static bool DrainQueue(void)
+{
+    if (!sReady || sFrameActive)
+        return true;
+    return RunWithTimeout(DrainFrame, 500);
+}
+
+static void Teardown(void)
+{
+    PortPpuGpu3DS_Shutdown();
+    C2D_Fini();
+    C3D_Fini();
+}
+
+
+// HOME or the lid is about to take the GPU: drain the queue while it is still ours.
+static void OnAptEvent(APT_HookType hook, void *param)
+{
+    (void)param;
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP)
+        DrainQueue();
+}
+
+void Video3dsExit(void)
+{
+    bool drained, done;
+
+    if (!sReady)
+        return;
+    aptUnhook(&sAptHook);
+    drained = DrainQueue();
+    done = RunWithTimeout(Teardown, 1000);
+    sReady = false;
+    Os3dsLogQuiet("exit: GPU queue %s, teardown %s", drained ? "drained" : "did not drain", done ? "done" : "timed out");
+}

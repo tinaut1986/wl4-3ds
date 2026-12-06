@@ -1,4 +1,5 @@
 #include "port/gba_io.h"
+#include "port/view.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -6,6 +7,7 @@
 #include "port/audio.h"
 #include "port/frame.h"
 #include "port/gba_memory.h"
+#include "port/host_address.h"
 #include "port/os.h"
 #include "port/x86_access.h"
 
@@ -216,7 +218,7 @@ static uintptr_t DmaAddress(uint32_t address)
 {
     if (address - GBA_IO_BASE < PORT_IO_SIZE)
         return (uintptr_t)sIo + (address - GBA_IO_BASE);
-    return address;
+    return PortHostAddress(address);
 }
 
 // Whether DMA can reach an address: RAM, the registers and, for reading, the ROM. The port's
@@ -236,6 +238,18 @@ static int DmaReaches(uint32_t address, unsigned int unit, int isWrite)
         if (address - kRam[i].base <= kRam[i].size - unit)
             return 1;
     return !isWrite && address - GBA_ROM_BASE <= GBA_ROM_SIZE - unit;
+}
+
+// The cartridge's address range, as the DMA sees it. On the 3DS the GBA block, the game stack
+// and the heap follow the ROM inside the GBA's cartridge range (0x08000000-0x0DFFFFFF), so there
+// only the ROM itself counts.
+static int InCartridge(uint32_t address)
+{
+#ifdef WL4_3DS
+    return address - GBA_ROM_BASE < GBA_ROM_SIZE;
+#else
+    return address - GBA_ROM_BASE < 0x06000000u;
+#endif
 }
 
 // The hardware ignores writes to the BIOS and to unmapped addresses, and reads from them give
@@ -266,8 +280,9 @@ static void DmaTransfer(struct DmaChannel *d)
     uint32_t i;
     int wroteIo = 0;
 
-    // A source in the cartridge always counts up.
-    if (src - GBA_ROM_BASE < 0x06000000u)
+    // A source in the cartridge always counts up. (On the 3DS, not the game stack: InitializeGame
+    // clears IWRAM with a DMA fill from a local variable.)
+    if (InCartridge(src))
         srcStep = (int32_t)unit;
     if (src == 0)
         srcStep = 0;
@@ -301,6 +316,9 @@ static void DmaTransfer(struct DmaChannel *d)
     }
     if (wroteIo)
         ClearUnusedBits();
+    // The game's OAM buffer copied to OAM: the full Y the game noted for it applies now.
+    if (DmaAddress(d->dst) == DmaAddress(GBA_OAM_BASE) && d->count * unit >= GBA_OAM_SIZE)
+        PortViewCommitOamY();
     // The internal registers carry on from where the transfer stopped.
     d->src = src;
     d->dst = dst;
@@ -344,11 +362,13 @@ static void DmaEnable(int n)
     // DMA cannot read the BIOS or below RAM, and DMA 0 cannot read the cartridge: as mGBA does,
     // such a source becomes 0, which DmaTransfer() takes as open bus. The port's game stack,
     // which stands in for the GBA's in IWRAM, is below RAM but readable.
-    d->src = Read32(base) & 0x0FFFFFFE;
+    // The game may have written a GBA address or a host one (on the 3DS, a pointer into the
+    // GBA block); the channel works with GBA addresses.
+    d->src = PortGuestAddress(Read32(base)) & 0x0FFFFFFE;
     if ((d->src < GBA_EWRAM_BASE && !(d->src >= PORT_GAME_STACK_LIMIT && d->src < PORT_GAME_STACK_TOP))
-        || (n == 0 && d->src - GBA_ROM_BASE < 0x06000000u))
+        || (n == 0 && InCartridge(d->src)))
         d->src = 0;
-    d->dst = Read32(base + 4) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
+    d->dst = PortGuestAddress(Read32(base + 4)) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
     d->count = DmaCount(n);
     d->active = 1;
     // Sound FIFO transfers are the sound hardware's: it asks for 4 words as it plays.
@@ -373,7 +393,7 @@ static void DmaRunTimed(int timing)
         if (d->control & DMA_REPEAT) {
             d->count = DmaCount(n);
             if (DMA_DEST_MODE(d->control) == 3)
-                d->dst = Read32(REG_DMA0SAD + n * DMA_STRIDE + 4) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
+                d->dst = PortGuestAddress(Read32(REG_DMA0SAD + n * DMA_STRIDE + 4)) & (n == 3 ? 0x0FFFFFFF : 0x07FFFFFF);
         } else {
             DmaDisable(n);
         }

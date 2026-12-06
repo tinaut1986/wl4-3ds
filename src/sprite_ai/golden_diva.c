@@ -203,22 +203,22 @@ s32 UpdateGoldenDivaDynamicGraphics(const u8 *animation)
     }
     *timer = table[frame * 4 + 1];
 
-    dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+    dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
     src = (const u8 *)sGoldenDivaDynamicGraphicsPointers[gfx];
     dma->src = (u32)src;
-    dma->dst = 0x06014000;
+    dma->dst = GBA_HW(0x06014000);
     dma->control = 0x80000080;
     (void)dma->control;
     dma->src = (u32)src + 0x400;
-    dma->dst = 0x06014400;
+    dma->dst = GBA_HW(0x06014400);
     dma->control = 0x80000080;
     (void)dma->control;
     dma->src = (u32)src + 0x800;
-    dma->dst = 0x06014800;
+    dma->dst = GBA_HW(0x06014800);
     dma->control = 0x80000080;
     (void)dma->control;
     dma->src = (u32)src + 0xC00;
-    dma->dst = 0x06014C00;
+    dma->dst = GBA_HW(0x06014C00);
     dma->control = 0x80000080;
     (void)dma->control;
 
@@ -230,22 +230,22 @@ void LoadGoldenDivaMaskGraphics(u8 index)
     struct GoldenDivaDmaRegs *dma;
     const u8 *src;
 
-    dma = (struct GoldenDivaDmaRegs *)0x040000D4;
+    dma = (struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
     src = (const u8 *)sGoldenDivaMaskGraphicsPointers[index];
     dma->src = (u32)src;
-    dma->dst = 0x06017380;
+    dma->dst = GBA_HW(0x06017380);
     dma->control = 0x80000040;
     (void)dma->control;
     dma->src = (u32)src + 0x400;
-    dma->dst = 0x06017780;
+    dma->dst = GBA_HW(0x06017780);
     dma->control = 0x80000040;
     (void)dma->control;
     dma->src = (u32)src + 0x800;
-    dma->dst = 0x06017B80;
+    dma->dst = GBA_HW(0x06017B80);
     dma->control = 0x80000040;
     (void)dma->control;
     dma->src = (u32)src + 0xC00;
-    dma->dst = 0x06017F80;
+    dma->dst = GBA_HW(0x06017F80);
     dma->control = 0x80000040;
     (void)dma->control;
 }
@@ -301,18 +301,18 @@ void LoadGoldenDivaFanDamageGraphics(u8 index)
     struct GoldenDivaDmaRegs *dma;
     const u8 *src;
 
-    dma = (struct GoldenDivaDmaRegs *)0x040000D4;
+    dma = (struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
     src = (const u8 *)sGoldenDivaFanDamageGraphicsPointers[index];
     dma->src = (u32)src;
-    dma->dst = 0x06014240;
+    dma->dst = GBA_HW(0x06014240);
     dma->control = 0x800000E0;
     (void)dma->control;
     dma->src = (u32)src + 0x400;
-    dma->dst = 0x06014640;
+    dma->dst = GBA_HW(0x06014640);
     dma->control = 0x800000E0;
     (void)dma->control;
     dma->src = (u32)src + 0x800;
-    dma->dst = 0x06014A40;
+    dma->dst = GBA_HW(0x06014A40);
     dma->control = 0x800000E0;
     (void)dma->control;
 }
@@ -3015,13 +3015,13 @@ storeCase14:
                     ScreenShakeRequestY(32, 129);
                 break;
             }
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaTreasureReleaseOrder;
-            dma->dst = 0x06017800;
+            dma->dst = GBA_HW(0x06017800);
             dma->control = 0x80000400;
             (void)dma->control;
             dma->src = (u32)sGoldenDivaDefeatPalette;
-            dma->dst = 0x05000380;
+            dma->dst = GBA_HW(0x05000380);
             dma->control = 0x80000010;
             (void)dma->control;
             WarioRequestPose(68);
@@ -3430,9 +3430,9 @@ void BreakGoldenDivaFan(void)
     if (timer != 0) {
         value = timer;
         if (value == 15) {
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaFanDamageTiles0;
-            dma->dst = 0x06013000;
+            dma->dst = GBA_HW(0x06013000);
             dma->control = 0x80000200;
             (void)dma->control;
             value = sprite->yPosition;
@@ -3441,9 +3441,9 @@ void BreakGoldenDivaFan(void)
             temp -= 80;
             SpawnSecondarySprite(value, temp, 6);
         } else if (value == 10) {
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaFanDamageTiles1;
-            dma->dst = 0x06013400;
+            dma->dst = GBA_HW(0x06013400);
             dma->control = 0x80000200;
             (void)dma->control;
             value = sprite->yPosition;
@@ -3452,9 +3452,9 @@ void BreakGoldenDivaFan(void)
             temp -= 16;
             SpawnSecondarySprite(value, temp, 6);
         } else if (value == 5) {
-            dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+            dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
             dma->src = (u32)sGoldenDivaFanDamageTiles2;
-            dma->dst = 0x06013800;
+            dma->dst = GBA_HW(0x06013800);
             dma->control = 0x80000200;
             (void)dma->control;
             value = sprite->yPosition;
@@ -3464,9 +3464,9 @@ void BreakGoldenDivaFan(void)
             SpawnSecondarySprite(value, temp, 6);
         }
     } else {
-        dma = (volatile struct GoldenDivaDmaRegs *)0x040000D4;
+        dma = (volatile struct GoldenDivaDmaRegs *)GBA_HW(0x040000D4);
         dma->src = (u32)sGoldenDivaFanDamageTiles3;
-        dma->dst = 0x06013C00;
+        dma->dst = GBA_HW(0x06013C00);
         dma->control = 0x80000200;
         (void)dma->control;
         SpriteSpawnAsChild(PSPRITE_0A, 0, 0, sprite->yPosition + 96, sprite->xPosition - 16);
@@ -7015,7 +7015,7 @@ void SpriteGoldenDivaLowerBody(void)
     value -= 6;
     value = (u8)value;
     if (value <= 5)
-        *(u16 *)0x04000052 = 0x090B;
+        *(u16 *)GBA_HW(0x04000052) = 0x090B;
 }
 
 void SpriteGoldenDivaFan(void)

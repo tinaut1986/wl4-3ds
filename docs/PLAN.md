@@ -4,15 +4,36 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 ## Status
 
-- **Active release branch:** `release/v0.1.0`.
-- **Priority:** P0 (foundations, done) → P1 (memory model) → P2 (frontend skeleton boots to
-  the title screen on the console) → P3 (GPU renderer) → P4 (audio) → P5 (saves) → P6
-  (bottom screen and the ports' common tools).
-- **Waiting for the owner:** nothing on the console yet; the first CIA to try is P2's.
+- **Branches:** work goes to `staging` (internal, never published); `release/v0.1.0` takes it when
+  the owner says so; `master` = stable. See CLAUDE.md, "Git and GitHub".
+- **Priority (2026-12-05, owner):** 60 fps on the Old 3DS with 3D on, as MZM, Super Metroid
+  and Mania do. Order: the boot crash in `m4aSoundInit` (below) -> measure in a level on the New
+  3DS, then on the 2DS -> game logic on its own thread on core 1 (MZM's pattern) -> PSG/PCM on
+  DSP voices if still short (Minish Cap's) -> P3.5 -> P3.2 -> P5.2 -> P6.
+- **Console work so far (`feat/bottom-screen`, 31 commits over `staging`, tested on the New 3DS
+  XL):** I/O traps patched into user-mode stubs (8192-stub pool, a handler stack per nesting
+  level); SITE STATE reports ms/s for game, video, GPU wait, audio and profile slots; sound at
+  32768 Hz with no division per sample (title screen at 60 fps with ~450 ms/s free at 268 MHz;
+  `no-speedup.flag` in the data folder turns the New 3DS speedup off); crash reports
+  (`crash.txt`, `debug/crash-io.txt` with the last 64 I/O accesses and a ROM check), SITE
+  RESTART also from the crash screen, SITE TOUCH.
+- **Open on the console:**
+  - Intermittent boot crash: data abort at `strb r3, [r4, #11]` in `m4aSoundInit` with `r6`
+    (the loop end) corrupt. Fixed in .49 (D9): the stubs were written lazily and could run as
+    stale instruction-cache lines. Not seen in ~15 starts since; keep watching.
+  - BG3 garbage in the demo: fixed in .48 (D10), confirmed on the console (2026-12-06).
+  - The crash screen hangs before it writes `crash.txt`/`crash-io.txt` and before its restart
+    loop (SITE RESTART does nothing there); needs a look.
+  - A stretch of the demo runs at 30 fps with game logic at ~500 ms/s (mode 8), cause unknown.
+  - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
+    the output sample (no clipping found on the PC); waiting for their ear.
+  - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
+- **Waiting for the owner:** listen to the low sounds on .54. Decide D6 (GPL).
 
 | Branch | Content | State |
 |---|---|---|
-| `release/v0.1.0` | P0, plus everything below as it is merged | working line |
+| `release/v0.1.0` | P0 | publishable line; nothing published yet |
+| `staging` | P1, P2, P3.1, P4.1, P5.1 (`feat/3ds-skeleton`, `feat/gpu-renderer`), P3.4 (`feat/full-view`) merged 2026-12-05 | not run on a console yet |
 
 ## Decisions log
 
@@ -51,6 +72,62 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   (clang, Linux) and with a clang `--target=armv6k-none-eabihf` syntax pass over the game with
   `WL4_3DS` defined (32-bit pointers).
 
+- **D5 (2026-12-05) I/O registers by exception.** The PC port traps register accesses with page
+  protection and runs the hardware's side effects around them (DMA starts, IF acknowledgement,
+  scanline polling); game code reaches the registers through every kind of pointer, so that is
+  the only complete hook. The 3DS does the same with a user exception handler
+  (`threadOnException`): the register page is unmapped, the faulting ARM load/store is decoded
+  and emulated, and the game resumes. Game code is built as ARM so only ARM encodings need
+  decoding. Cost: one kernel round trip per register access; the bottom screen shows traps per
+  frame. If it is too slow, the hot sites (the per-frame register copies, the HBlank handlers)
+  become direct calls under `WL4_3DS`. The same handler redirects untranslated GBA addresses into
+  the block and logs them. **Not yet checked on hardware** that the kernel/Luma deliver data
+  aborts to the handler as expected; if not, the fallback is to make every `REG_`/DMA site a call.
+- **D6 (2026-12-05) License of the renderer (owner to confirm).** Minish Cap's renderer is
+  GPL-3.0-or-later (Project Picori). Using it makes the 3DS binary GPL-3.0-or-later; the
+  decompilation (MIT, lilDavid) allows that, and MZM and Minish Cap are GPL already. TsilaAllaoui's
+  additions to the decompilation carry no license at all, which is worth asking him about before
+  the first public release, whatever the renderer's license.
+- **D7 (2026-12-05) No 3DSX.** The game's data symbols are absolute (ROM at `0x08000000`, RAM in
+  the block), which the 3DSX's relocations cannot express. CIA only, as Minish Cap.
+- **D8 (2026-12-05) Full View.** The canvas is 400x240 for the whole run when the option is on;
+  only `GM_GAME_SCREEN` uses it (`SceneIsWide`), other screens are drawn 240x160 in its centre.
+  - Level maps are 512x256, enough for 400x240; `port/src/wide_room.c` streams the extra columns
+    and rows of the three map layers. BG3 already wraps at 512x256.
+  - The camera is clamped after the game's own update to the room's `gRoomCameraBounds` (the
+    border tiles hold markers). Rooms smaller than the view are drawn whole, centred.
+  - The paging camera (room header byte 24 == 1, sub-mode 5 moving 32 q a frame to a target)
+    needs its target computed for the taller view (`PortWideSpecialCameraY`); clamping after
+    the game made it never reach the target and froze the game in sub-mode 5.
+  - Sprite spawn and visibility ranges follow the view (`VIEW_*` macros, GBA literals on agbcc).
+  - OAM Y has 8 bits, so the game notes each entry's full Y (`VIEW_NOTE_OAM_Y`); the renderer
+    uses it to tell a sprite below the GBA screen from one above it.
+  - The HUD entries in the right/bottom half move with the view's right/bottom edge.
+  - Windows that end at the GBA screen's edge end at the view's edge (PC PPU and the GPU model's
+    `windowsToViewEdges`): the game's WIN1 covers 240x160 and outside it shows only blending.
+  - HBlank effects are stretched per line (each GBA line covers 1.5 view lines): approximate,
+    accepted.
+  - Checked: narrow runs byte-identical on PC, agbcc asm of all 186 files identical.
+- **Note on "no software fallback".** Minish Cap itself still draws a frame in software when its
+  GPU path cannot build it (atlas full, an unsupported case). Here such a frame keeps the last
+  picture and is counted (`failed` on the bottom screen); each one is a renderer bug to fix.
+
+- **D9 (2026-12-06) Patch stubs written at start.** All 8192 stubs of `Os3dsPatchPool` are
+  written once in `PatchInit`, before any runs; only the branch at a site is written later. A stub
+  written after its 32-byte line had been fetched ran as the zeros the line held (the
+  instruction cache is not invalidated from user mode), sliding into the next stub.
+- **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
+  under `PORTABLE`: GCC stored them after the control word that starts the transfer
+  (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D11 (2026-12-06) No exit with an FTP client connected.** Ending the process with a client's
+  control connection open hung the system's start of the next one every time (both screens
+  black, `main` never reached; the exit itself completed, as the log's `exit:` lines show). A
+  restart (SITE RESTART, the relaunch after SITE INSTALL) now waits until the client
+  disconnects, and one still connected 10 s later cancels it. Resetting the connection
+  (`SO_LINGER` 0) did not help. MZM and Minish Cap never hit it: they only relaunch after an
+  install by curl, which has already left. Also from this: the GPU queue is drained and the
+  teardown runs on a thread with a timeout (Minish Cap issue #2), and start and exit log each step.
+
 ## Phases and tasks
 
 ### P0 Foundations
@@ -62,46 +139,70 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 ### P1 Memory model (D2)
 
-- [ ] **P1.1** `include/gba/gba_hw.h`: block layout, `GBA_HW()`, `GbaHostAddress()`.
+- [x] **P1.1** `include/gba/gba_hw.h`: block layout, `GBA_HW()`, `GbaHostAddress()`.
   Identity unless `WL4_3DS`. Accept: PC build unchanged; agbcc assembly unchanged.
-- [ ] **P1.2** Codemod: every constant GBA hardware/RAM address in `src/` and `include/` goes
+- [x] **P1.2** Codemod: every constant GBA hardware/RAM address in `src/` and `include/` goes
   through `GBA_HW()` (`tools/gba_hw_codemod.py`, re-runnable, idempotent). Accept: same as P1.1;
   the 32-bit ARM syntax pass reports no address constant left outside it.
-- [ ] **P1.3** `GP()`/`GP_SET()` and the DMA/BIOS paths translate with `GbaHostAddress()` on the
+- [x] **P1.3** `GP()`/`GP_SET()` and the DMA/BIOS paths translate with `GbaHostAddress()` on the
   3DS; `GbaPtrAddress_` works with 32-bit `uintptr_t`.
-- [ ] **P1.4** `gen_symbols.py --target 3ds` emits translated absolute symbols.
-- [ ] **P1.5** 3DS data-abort handler: logs PC, LR and the faulting address to
-  `sdmc:/3ds/Wario Land 4 3DS/crash.txt` and shows them on the bottom screen.
+- [x] **P1.4** Translated absolute symbols for the 3DS (`platform/3ds/tools/translate_symbols.py`
+  from `port/generated/gba_symbols.s` at build time, since regenerating needs the GBA ELF).
+- [x] **P1.5** 3DS data-abort handler (`os_3ds.c`): crash report to `crash.txt` and the bottom
+  screen; untranslated GBA accesses redirected and logged (D5).
 
 ### P2 Frontend skeleton (goal: title screen on the console)
 
-- [ ] **P2.1** `platform/3ds/Makefile` (devkitARM, libctru, citro3d/citro2d), CIA and 3DSX
+- [x] **P2.1** `platform/3ds/Makefile` (devkitARM, libctru, citro3d/citro2d), CIA (no 3DSX: D7)
   targets, title ID, app name "Wario Land 4 3DS", data folder `sdmc:/3ds/Wario Land 4 3DS/`.
-- [ ] **P2.2** `__system_allocateHeaps` override, ROM loading and MD5 check from the data folder.
-- [ ] **P2.3** Game thread (minicoro, as on the PC) and the frame loop at 59.73 Hz.
-- [ ] **P2.4** Input (`hidScanInput` → `KEYINPUT`), the PC port's IRQ/timer/DMA model.
-- [ ] **P2.5** CI: `build-3ds.yml` on pushes and PRs, `build-release.yml` on `vX.Y.Z` tags (as in
-  the other ports).
+- [x] **P2.2** `__system_allocateHeaps` override, ROM loading and MD5 check from the data folder.
+- [x] **P2.3** Game thread (minicoro, as on the PC) and the frame loop (paced by citro3d at 60 Hz; the GBA's 59.73 later).
+- [x] **P2.4** Input (`hidScanInput` → `KEYINPUT`), the PC port's IRQ/timer/DMA model.
+- [~] **P2.5** CI: `build-3ds.yml` on pushes and PRs (done). `build-release.yml` on `vX.Y.Z` tags,
+  as in the other ports: to do before the first release.
 
 ### P3 GPU renderer (D3)
 
-- [ ] **P3.1** Port Minish Cap's `port_ppu_gpu_3ds_model.c`/`port_ppu_gpu_3ds.c` and the presenter;
+- [x] **P3.1** Port Minish Cap's `port_ppu_gpu_3ds_model.c`/`port_ppu_gpu_3ds.c` and the presenter;
   feed it the per-scanline I/O the PC port's frame loop records at each HBlank.
 - [ ] **P3.2** Blending, brightness, windows, mosaic, affine: checked scene by scene (title,
   passage select, a level with water, a boss with rotation).
 - [ ] **P3.3** Display options as in the other ports: Original / Scaled / Pixel Perfect, GBA
-  colour, wide view where the game has the map for it.
+  colour. (The wide view is P3.4.)
+- [ ] **P3.4** Full View (owner, 2026-12-05): the levels at 400x240, 1:1, as Minish Cap's; an
+  option, off by default (PC: `--full-view` and Settings; 3DS: SELECT+R). PC done (D8). Accept:
+  on the console, big rooms fill the top screen with the HUD at its edges, small rooms centred,
+  the paging camera and the vortex work, no marker tiles at room edges; off = as before.
+  The setting is kept in `settings.cfg` (P6.1).
+- [ ] **P3.5** Stereoscopic 3D by layers (owner, 2026-12-05), as MZM and Mania: each BG layer and
+  the sprites at their own depth with the 3D slider. The renderer already has the pieces from
+  Minish Cap (`objDepth`, `bgDepthQ`, the right-eye texture, `stereo_3ds.h`); works with or
+  without Full View.
 
 ### P4 Audio
 
-- [ ] **P4.1** The PC port's C m4a mixer to NDSP, on the syscore (Old 3DS) as in Minish Cap.
+- [x] **P4.1** The PC port's sound hardware model to NDSP, 65536 Hz, one channel
+  (`audio_3ds.c`). Later, if the Old 3DS needs it: the mixing on the syscore, as Minish Cap.
 
 ### P5 Saves and states
 
-- [ ] **P5.1** SRAM to the data folder; the PC port's save format.
+- [x] **P5.1** SRAM to the data folder; the PC port's save format.
 - [ ] **P5.2** Save states (as MZM).
 
 ### P6 Bottom screen and tools
 
 - [ ] **P6.1** Bottom screen: options, states, achievements; updater; RetroAchievements; debug
-  tools (FTP, logs) as in MZM and Minish Cap.
+  tools (logs) as in MZM and Minish Cap. First part (2026-12-05, `feat/bottom-screen`): GPU-drawn
+  tabs LEVEL (treasures, hearts, coins, the passage's collection), OPTIONS (Full View, picture
+  size, saved to `settings.cfg`), DEBUG (the old console's counters and the log). Second part
+  (same day, owner: "a graphical, interactive screen like the other ports"): Metroid's UI kit
+  moved to citro2d (`ui_kit_3ds.c`); tabs STATUS (pixel hearts, heart gauge, coins, escape
+  timer, the jewel's quarters, CD, Keyzer, PAUSE button), MAP (passage buttons, each level's
+  collection), OPTIONS (toggle buttons), DEBUG (SCREENSHOT button). Waits for the owner's look
+  on the console. Next: save states, more options (colours, 3D), the updater.
+- [ ] **P6.2** In-game FTP server (owner, 2026-12-05), Minish Cap's: port 5000, the SD card,
+  `SITE INSTALL` of a new build with a 10 s restart, `SITE KEYS/SHOT/STATE/PEEK/POKE`
+  (`platform/3ds/README.md`, "FTP"). Built in (`FTP=1`) while in development; before the first
+  release decide how a release build offers it (Minish Cap: DEBUG builds, plus an install-only
+  mode started by a file). Accept: on the console, the address on the bottom screen, a file
+  fetched and sent, a screenshot, a build installed and restarted into.

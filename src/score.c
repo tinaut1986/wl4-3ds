@@ -1,4 +1,5 @@
 #include "score.h"
+#include "view.h"
 #include "autosave.h"
 #include "background_registers.h"
 #include "gba/m4a.h"
@@ -95,25 +96,25 @@ void UploadStageScoreDigitTiles(void)
 {
     vu32* dma;
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)&sScoreDigitsGfx[gScoreDigits[4] * 32];
-    dma[1] = 0x06011080;
+    dma[1] = GBA_HW(0x06011080);
     dma[2] = 0x80000010;
     dma[2];
     dma[0] = (u32)&sScoreDigitsGfx[gScoreDigits[3] * 32];
-    dma[1] = 0x060110A0;
+    dma[1] = GBA_HW(0x060110A0);
     dma[2] = 0x80000010;
     dma[2];
     dma[0] = (u32)&sScoreDigitsGfx[gScoreDigits[2] * 32];
-    dma[1] = 0x060110C0;
+    dma[1] = GBA_HW(0x060110C0);
     dma[2] = 0x80000010;
     dma[2];
     dma[0] = (u32)&sScoreDigitsGfx[gScoreDigits[1] * 32];
-    dma[1] = 0x060110E0;
+    dma[1] = GBA_HW(0x060110E0);
     dma[2] = 0x80000010;
     dma[2];
     dma[0] = (u32)&sScoreDigitsGfx[gScoreDigits[0] * 32];
-    dma[1] = 0x06011100;
+    dma[1] = GBA_HW(0x06011100);
     dma[2] = 0x80000010;
     dma[2];
     gStageScoreDigitsDirty = 0;
@@ -146,113 +147,113 @@ void UploadStageTimerDigitTiles(void)
 
     switch (state) {
         case 3:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsUpperGfx[digits[2] * 32];
-            dma[1] = 0x06011000;
+            dma[1] = GBA_HW(0x06011000);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsLowerGfx[digits[2] * 32];
-            dma[1] = 0x06011400;
+            dma[1] = GBA_HW(0x06011400);
             dma[2] = dmaControl;
             dma[2];
         case 2:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsUpperGfx[digits[1] * 32];
-            dma[1] = 0x06011040;
+            dma[1] = GBA_HW(0x06011040);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsLowerGfx[digits[1] * 32];
-            dma[1] = 0x06011440;
+            dma[1] = GBA_HW(0x06011440);
             dma[2] = dmaControl;
             dma[2];
         case 1:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsUpperGfx[digits[0] * 32];
-            dma[1] = 0x06011060;
+            dma[1] = GBA_HW(0x06011060);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsLowerGfx[digits[0] * 32];
-            dma[1] = 0x06011460;
+            dma[1] = GBA_HW(0x06011460);
             dma[2] = dmaControl;
             dma[2];
             break;
         case 19:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsYellowUpperGfx[digits[2] * 32];
-            dma[1] = 0x06011000;
+            dma[1] = GBA_HW(0x06011000);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsYellowLowerGfx[digits[2] * 32];
-            dma[1] = 0x06011400;
+            dma[1] = GBA_HW(0x06011400);
             dma[2] = dmaControl;
             dma[2];
         case 18:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsYellowUpperGfx[digits[1] * 32];
-            dma[1] = 0x06011040;
+            dma[1] = GBA_HW(0x06011040);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsYellowLowerGfx[digits[1] * 32];
-            dma[1] = 0x06011440;
+            dma[1] = GBA_HW(0x06011440);
             dma[2] = dmaControl;
             dma[2];
         case 17:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsYellowUpperGfx[digits[0] * 32];
-            dma[1] = 0x06011060;
+            dma[1] = GBA_HW(0x06011060);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsYellowLowerGfx[digits[0] * 32];
-            dma[1] = 0x06011460;
+            dma[1] = GBA_HW(0x06011460);
             dma[2] = dmaControl;
             dma[2];
             break;
         case 35:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsRedUpperGfx[digits[2] * 32];
-            dma[1] = 0x06011000;
+            dma[1] = GBA_HW(0x06011000);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsRedLowerGfx[digits[2] * 32];
-            dma[1] = 0x06011400;
+            dma[1] = GBA_HW(0x06011400);
             dma[2] = dmaControl;
             dma[2];
         case 34:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsRedUpperGfx[digits[1] * 32];
-            dma[1] = 0x06011040;
+            dma[1] = GBA_HW(0x06011040);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsRedLowerGfx[digits[1] * 32];
-            dma[1] = 0x06011440;
+            dma[1] = GBA_HW(0x06011440);
             dma[2] = dmaControl;
             dma[2];
         case 33:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             digits = gStageTimerDigits;
             dma[0] = (u32)&sTimeDigitsRedUpperGfx[digits[0] * 32];
-            dma[1] = 0x06011060;
+            dma[1] = GBA_HW(0x06011060);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             dma[0] = (u32)&sTimeDigitsRedLowerGfx[digits[0] * 32];
-            dma[1] = 0x06011460;
+            dma[1] = GBA_HW(0x06011460);
             dma[2] = dmaControl;
             dma[2];
             break;
@@ -282,54 +283,54 @@ void UploadStageTimerColonTiles(void)
 
     switch (state) {
         case 2:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             dma[0] = (u32)sTimeColonUpperGfx;
-            dma[1] = 0x06011020;
+            dma[1] = GBA_HW(0x06011020);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             lowerGfx = sTimeColonLowerGfx;
             break;
         case 1:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             dma[0] = (u32)sTimeColonEmptyUpperGfx;
-            dma[1] = 0x06011020;
+            dma[1] = GBA_HW(0x06011020);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             lowerGfx = sTimeColonEmptyLowerGfx;
             break;
         case 18:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             dma[0] = (u32)sTimeColonYellowUpperGfx;
-            dma[1] = 0x06011020;
+            dma[1] = GBA_HW(0x06011020);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             lowerGfx = sTimeColonYellowLowerGfx;
             break;
         case 17:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             dma[0] = (u32)sTimeColonEmptyYellowUpperGfx;
-            dma[1] = 0x06011020;
+            dma[1] = GBA_HW(0x06011020);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             lowerGfx = sTimeColonEmptyYellowLowerGfx;
             break;
         case 34:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             dma[0] = (u32)sTimeColonRedUpperGfx;
-            dma[1] = 0x06011020;
+            dma[1] = GBA_HW(0x06011020);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
             lowerGfx = sTimeColonRedLowerGfx;
             break;
         case 33:
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             dma[0] = (u32)sTimeColonEmptyRedUpperGfx;
-            dma[1] = 0x06011020;
+            dma[1] = GBA_HW(0x06011020);
             dmaControl = 0x80000010;
             dma[2] = dmaControl;
             dma[2];
@@ -341,7 +342,7 @@ void UploadStageTimerColonTiles(void)
     }
 
     dma[0] = (u32)lowerGfx;
-    dma[1] = 0x06011420;
+    dma[1] = GBA_HW(0x06011420);
     dma[2] = dmaControl;
     dma[2];
     gStageTimerColonState = 0;
@@ -362,42 +363,42 @@ void StartTimeUpSequence(void)
     gStageTimerColonState = 2;
     gUnk_3000046 = 1;
 
-    dma = (vu32*)0x040000D4;
+    dma = (vu32*)GBA_HW(0x040000D4);
     dma[0] = (u32)sTimeUpTextPal;
-    dma[1] = 0x05000240;
+    dma[1] = GBA_HW(0x05000240);
     dmaControlSmall = 0x80000010;
     dma[2] = dmaControlSmall;
     dma[2];
 
     timeUpTextGfx = (u32)sTimeUpTextGfx;
     dma[0] = timeUpTextGfx;
-    dma[1] = 0x06010380;
+    dma[1] = GBA_HW(0x06010380);
     dmaControlMedium = 0x80000080;
     dma[2] = dmaControlMedium;
     dma[2];
 
     timeUpWarioGfx = (u32)sTimeUpWarioGfx;
     dma[0] = timeUpWarioGfx;
-    dma[1] = 0x06010780;
+    dma[1] = GBA_HW(0x06010780);
     dma[2] = dmaControlMedium;
     /* Preserve the DMA completion read before reusing this temporary as an offset. */
     gfxOffset = dma[2];
     gfxOffset = -0x300;
     timeUpTextGfx += gfxOffset;
     dma[0] = timeUpTextGfx;
-    dma[1] = 0x06010800;
+    dma[1] = GBA_HW(0x06010800);
     dmaControlLarge = 0x80000200;
     dma[2] = dmaControlLarge;
     gfxOffset = dma[2];
     gfxOffset = -0x300;
     timeUpWarioGfx += gfxOffset;
     dma[0] = timeUpWarioGfx;
-    dma[1] = 0x06010C00;
+    dma[1] = GBA_HW(0x06010C00);
     dma[2] = dmaControlLarge;
     dma[2];
 
     dma[0] = (u32)sTimeUpWarioPal;
-    dma[1] = 0x05000200;
+    dma[1] = GBA_HW(0x05000200);
     dma[2] = dmaControlSmall;
     dma[2];
 
@@ -781,34 +782,34 @@ void InitStageHudAndScore(void)
         const u8* palette;
         switch (gCurrentPassage) {
             case 0:
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 palette = sStageEntryPassagePal;
                 break;
             case 1:
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 palette = sStageEmeraldPassagePal;
                 break;
             case 2:
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 palette = sStageRubyPassagePal;
                 break;
             case 3:
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 palette = sStageTopazPassagePal;
                 break;
             case 4:
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 palette = sStageSapphirePassagePal;
                 break;
             case 5:
-                dma = (vu32*)0x040000D4;
+                dma = (vu32*)GBA_HW(0x040000D4);
                 palette = sStageGoldenPyramidPal;
                 break;
             default:
                 goto skip_passage_palette;
         }
         dma[0] = (u32)palette;
-        dma[1] = 0x05000280;
+        dma[1] = GBA_HW(0x05000280);
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -819,76 +820,76 @@ skip_passage_palette:
         const u8* graphics;
         state = gCollectedNEJewelPiece;
         if (state == 3) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconNEGfx;
         } else if (state != 0) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconPartialNEGfx;
         } else {
             goto skip_ne;
         }
         dma[0] = (u32)graphics;
-        dma[1] = 0x06011C20;
+        dma[1] = GBA_HW(0x06011C20);
         dma[2] = 0x80000010;
         dma[2];
     skip_ne:
         state = gCollectedSEJewelPiece;
         if (state == 3) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconSEGfx;
         } else if (state != 0) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconPartialSEGfx;
         } else {
             goto skip_se;
         }
         dma[0] = (u32)graphics;
-        dma[1] = 0x06012020;
+        dma[1] = GBA_HW(0x06012020);
         dma[2] = 0x80000010;
         dma[2];
     skip_se:
         state = gCollectedSWJewelPiece;
         if (state == 3) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconSWGfx;
         } else if (state != 0) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconPartialSWGfx;
         } else {
             goto skip_sw;
         }
         dma[0] = (u32)graphics;
-        dma[1] = 0x06012000;
+        dma[1] = GBA_HW(0x06012000);
         dma[2] = 0x80000010;
         dma[2];
     skip_sw:
         state = gCollectedNWJewelPiece;
         if (state == 3) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconNWGfx;
         } else if (state != 0) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sJewelPieceIconPartialNWGfx;
         } else {
             goto skip_nw;
         }
         dma[0] = (u32)graphics;
-        dma[1] = 0x06011C00;
+        dma[1] = GBA_HW(0x06011C00);
         dma[2] = 0x80000010;
         dma[2];
     skip_nw:
         state = gCollectedCD;
         if (state == 3) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sCDIconGfx;
         } else if (state != 0) {
-            dma = (vu32*)0x040000D4;
+            dma = (vu32*)GBA_HW(0x040000D4);
             graphics = sCDIconPartialGfx;
         } else {
             return;
         }
         dma[0] = (u32)graphics;
-        dma[1] = 0x060114C0;
+        dma[1] = GBA_HW(0x060114C0);
         dma[2] = 0x80000010;
         dma[2];
     }
@@ -951,6 +952,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 *(volatile u16*)destination = attr;
                 destination++;
                 ((u8*)oam)[0] = attr + yOffset;
+                VIEW_NOTE_OAM_Y((u32)(oam - gOamBuffer), (s8)attr + (s16)yOffset);
                 attr = *source++;
                 *(volatile u16*)destination = attr;
                 destination++;
@@ -1054,6 +1056,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 *(volatile u16*)destination = attr;
                 destination++;
                 ((u8*)oam)[0] = attr + yOffset;
+                VIEW_NOTE_OAM_Y((u32)(oam - gOamBuffer), (s8)attr + (s16)yOffset);
                 attr = *source++;
                 *(volatile u16*)destination = attr;
                 destination++;
@@ -1178,7 +1181,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 sprite->status = 0;
                 return;
             }
-            lowerBound = 0xF0;
+            lowerBound = VIEW_HEIGHT + 0x50;
             lowerBound <<= 2;
             spriteY = background + lowerBound;
             if ((s32)spriteY < (s32)adjustedY) {
@@ -1224,6 +1227,7 @@ void DrawCurrentSecondarySprite(u32 index)
                 *(volatile u16*)destination = attr;
                 destination++;
                 ((u8*)oam)[0] = attr + yOffset;
+                VIEW_NOTE_OAM_Y((u32)(oam - gOamBuffer), (s8)attr + (s16)yOffset);
                 attr = *source++;
                 *(volatile u16*)destination = attr;
                 destination++;

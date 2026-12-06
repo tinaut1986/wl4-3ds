@@ -1,4 +1,5 @@
 #include "game_screen_gfx.h"
+#include "view.h"
 
 #include "background_registers.h"
 #include "bg_clip.h"
@@ -62,6 +63,7 @@ void GameScreenDrawWario(void)
             attr = *(src++);
             *(dest++) = attr;
             gOamBuffer[currentSlot].split.y = (attr + yOffset) & 0xFF;
+            VIEW_NOTE_OAM_Y(currentSlot, (s8)attr + yOffset);
 
             attr = *(src++);
             *(dest++) = attr;
@@ -80,6 +82,7 @@ void GameScreenDrawWario(void)
         attr = *(src++);
         *(dest++) = attr;
         gOamBuffer[currentSlot].split.y = (attr + yOffset + 2) & 0xFF;
+        VIEW_NOTE_OAM_Y(currentSlot, (s8)attr + yOffset + 2);
 
         attr = *(src++);
         *(dest++) = attr;
@@ -112,6 +115,7 @@ void GameScreenDrawWario(void)
             attr = *(src++);
             *(dest++) = attr;
             gOamBuffer[currentSlot].split.y = (attr + yOffset) & 0xFF;
+            VIEW_NOTE_OAM_Y(currentSlot, (s8)attr + yOffset);
 
             attr = *(src++);
             *(dest++) = attr;
@@ -289,6 +293,7 @@ void GameScreenDrawWarioEffects(void)
             attr = *(src++);
             *(dest++) = attr;
             gOamBuffer[currentSlot].split.y = (attr + yOffset) & 0xFF;
+            VIEW_NOTE_OAM_Y(currentSlot, (s8)attr + yOffset);
 
             attr = *(src++);
             *(dest++) = attr;
@@ -425,6 +430,7 @@ void GameScreenDrawWarioEffects(void)
             attr = *(src++);
             *(dest++) = attr;
             gOamBuffer[currentSlot].split.y = (attr + yOffset) & 0xFF;
+            VIEW_NOTE_OAM_Y(currentSlot, (s8)attr + yOffset);
 
             attr = *(src++);
             *(dest++) = attr;
@@ -564,6 +570,7 @@ void GameScreenDrawWarioEffects(void)
             attr = *(src++);
             *(dest++) = attr;
             gOamBuffer[currentSlot].split.y = (attr + yOffset) & 0xFF;
+            VIEW_NOTE_OAM_Y(currentSlot, (s8)attr + yOffset);
 
             attr = *(src++);
             *(dest++) = attr;

@@ -362,7 +362,7 @@ outer_loop_vertical:
     nextUploadIndex = uploadIndex + 1;
     nextUpload = descriptor + 1;
     if (tileCount != 0) {
-        vramBase = 0x06000000 + (uploadIndex << 12);
+        vramBase = GBA_HW(0x06000000) + (uploadIndex << 12);
         fieldDescriptor = upload;
         vramBase += (fieldDescriptor->destinationOffset & 0xF) << 7;
         destinationBlock = fieldDescriptor->destinationBlock;
@@ -731,12 +731,12 @@ outer_loop:
     nextUploadIndex = uploadIndex + 1;
     nextUpload = upload + 1;
     if (tileCount != 0) {
-        vramBase = 0x06000000 + (uploadIndex << 12);
+        vramBase = GBA_HW(0x06000000) + (uploadIndex << 12);
         destinationFlags = upload->destinationFlags;
         ASM_BARRIER(: "+r"(destinationFlags));
 
         if ((destinationFlags & 0x10) != 0) {
-            vramBase = 0x06000800 + (uploadIndex << 12);
+            vramBase = GBA_HW(0x06000800) + (uploadIndex << 12);
         }
 
         vramBase += (destinationFlags & 0xF) << 2;
@@ -829,7 +829,7 @@ void WaitForDma3Transfer(void)
     register u32 enableMask PIN("r1");
     s32 status;
 
-    dma = (volatile u32*)0x040000D4;
+    dma = (volatile u32*)GBA_HW(0x040000D4);
     status = (s32)dma[2];
     enableMask = 0x80;
     enableMask <<= 24;

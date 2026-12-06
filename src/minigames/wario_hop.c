@@ -136,9 +136,9 @@ u32 WarioHopUpdateStateMachine(void)
 
 void WarioHopApplyBgScroll(void)
 {
-    *(vu16 *)0x04000010 = (s16)gWarioHopBg0Scroll[0] >> 4;
-    *(vu16 *)0x04000014 = (s16)gWarioHopBg1Scroll[0] >> 4;
-    *(vu16 *)0x04000018 = (s16)gWarioHopBg2Scroll[0] >> 4;
+    *(vu16 *)GBA_HW(0x04000010) = (s16)gWarioHopBg0Scroll[0] >> 4;
+    *(vu16 *)GBA_HW(0x04000014) = (s16)gWarioHopBg1Scroll[0] >> 4;
+    *(vu16 *)GBA_HW(0x04000018) = (s16)gWarioHopBg2Scroll[0] >> 4;
 }
 
 void WarioHopInit(void)
@@ -163,7 +163,7 @@ void WarioHopInit(void)
         gWarioHopSpeedLevel = 1;
     }
 
-    DmaSet(3, (const void *)0x0870D8F8, (void *)0x05000000, 0x80000100);
+    DmaSet(3, (const void *)0x0870D8F8, (void *)GBA_HW(0x05000000), 0x80000100);
     {
         vu32 *dmaRegs;
         u32 dmaStatus;
@@ -195,9 +195,9 @@ void WarioHopInit(void)
         }
     }
 
-    DmaSet(3, dmaSrc1, (void *)0x05000200, 0x80000100);
+    DmaSet(3, dmaSrc1, (void *)GBA_HW(0x05000200), 0x80000100);
     DmaWait(3);
-    DmaSet(3, dmaSrc2, (void *)0x06000000, 0x80004000);
+    DmaSet(3, dmaSrc2, (void *)GBA_HW(0x06000000), 0x80004000);
     DmaWait(3);
     {
         vu32 *dmaRegs;
@@ -206,7 +206,7 @@ void WarioHopInit(void)
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         tmpDmaSrc3 = sUnk_87124F8;
         dmaRegs[0] = (vu32)tmpDmaSrc3;
-        dmaRegs[1] = (vu32)(void *)0x06010000;
+        dmaRegs[1] = (vu32)(void *)GBA_HW(0x06010000);
         dmaRegs[2] = 0x80004000;
         dmaRegs[2];
     }
@@ -218,7 +218,7 @@ void WarioHopInit(void)
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         src = dmaSrc4;
         dmaRegs[0] = (vu32)src;
-        dmaRegs[1] = (vu32)(void *)0x0600C000;
+        dmaRegs[1] = (vu32)(void *)GBA_HW(0x0600C000);
         dmaRegs[2] = 0x80000400;
         dmaRegs[2];
     }
@@ -230,7 +230,7 @@ void WarioHopInit(void)
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         src = dmaSrc5;
         dmaRegs[0] = (vu32)src;
-        dmaRegs[1] = (vu32)(void *)0x0600D000;
+        dmaRegs[1] = (vu32)(void *)GBA_HW(0x0600D000);
         dmaRegs[2] = 0x80000800;
         dmaRegs[2];
     }
@@ -242,7 +242,7 @@ void WarioHopInit(void)
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         tmpDmaSrc = sUnk_871BCF8;
         dmaRegs[0] = (vu32)tmpDmaSrc;
-        dmaRegs[1] = (vu32)(void *)0x0600E000;
+        dmaRegs[1] = (vu32)(void *)GBA_HW(0x0600E000);
         dmaRegs[2] = 0x80000800;
         dmaRegs[2];
     }
@@ -259,7 +259,7 @@ void WarioHopInit(void)
         dmaRegs = (vu32 *)REG_ADDR_DMA3;
         tmpDmaSrc = (const void *)0x0871CCF8;
         dmaRegs[0] = (vu32)tmpDmaSrc;
-        dmaRegs[1] = (vu32)(void *)0x0600F000;
+        dmaRegs[1] = (vu32)(void *)GBA_HW(0x0600F000);
         dmaRegs[2] = 0x80000400;
         dmaRegs[2];
 
@@ -303,14 +303,14 @@ void WarioHopInit(void)
         bg2Scroll[1] = zero;
     }
 
-    *(vu16 *)0x04000012 = zero;
-    *(vu16 *)0x04000010 = zero;
-    *(vu16 *)0x04000016 = zero;
-    *(vu16 *)0x04000014 = zero;
-    *(vu16 *)0x0400001A = zero;
-    *(vu16 *)0x04000018 = zero;
-    *(vu16 *)0x0400001E = zero;
-    *(vu16 *)0x0400001C = zero;
+    *(vu16 *)GBA_HW(0x04000012) = zero;
+    *(vu16 *)GBA_HW(0x04000010) = zero;
+    *(vu16 *)GBA_HW(0x04000016) = zero;
+    *(vu16 *)GBA_HW(0x04000014) = zero;
+    *(vu16 *)GBA_HW(0x0400001A) = zero;
+    *(vu16 *)GBA_HW(0x04000018) = zero;
+    *(vu16 *)GBA_HW(0x0400001E) = zero;
+    *(vu16 *)GBA_HW(0x0400001C) = zero;
 
     {
         s32 speed;
@@ -392,7 +392,7 @@ void WarioHopInit(void)
         *medalTimerPtr = persistentByteZero;
     }
     InitMinigameScoreDisplay();
-    *(vu16 *)0x04000054 = zero;
+    *(vu16 *)GBA_HW(0x04000054) = zero;
     m4aSongNumStart(0x2BE);
 
     {
@@ -454,7 +454,7 @@ void WarioHopInit(void)
     }
 
     gWarioHopHitLock = 0;
-    *(u16 *)0x4000000 = 0x1F00;
+    *(u16 *)GBA_HW(0x4000000) = 0x1F00;
 }
 
 void WarioHopRestartMusicForNextSpeed(void)
@@ -1085,15 +1085,15 @@ void WarioHopDrawSprites(void)
     }
 
     for (j = 0; j < 7; j++) {
-        if (((struct WarioHopSmallState*)0x03004950)[j].type != 0) {
-            animation = GP(sUnk_870CE24[((struct WarioHopSmallState*)0x03004950)[j].type - 1]);
-            ((struct WarioHopSmallState*)0x03004950)[j].animTimer++;
-            if (animation[((struct WarioHopSmallState*)0x03004950)[j].animFrame].time <
-                ((struct WarioHopSmallState*)0x03004950)[j].animTimer) {
-                ((struct WarioHopSmallState*)0x03004950)[j].animTimer = 0;
-                ((struct WarioHopSmallState*)0x03004950)[j].animFrame++;
-                if (animation[((struct WarioHopSmallState*)0x03004950)[j].animFrame].time == 0) {
-                    ((struct WarioHopSmallState*)0x03004950)[j].animFrame = 0;
+        if (((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].type != 0) {
+            animation = GP(sUnk_870CE24[((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].type - 1]);
+            ((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].animTimer++;
+            if (animation[((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].animFrame].time <
+                ((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].animTimer) {
+                ((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].animTimer = 0;
+                ((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].animFrame++;
+                if (animation[((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].animFrame].time == 0) {
+                    ((struct WarioHopSmallState*)GBA_HW(0x03004950))[j].animFrame = 0;
                 }
             }
             /* The statement expression adds one luid between the gWarioHopObstacles load and

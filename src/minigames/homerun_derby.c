@@ -13,7 +13,7 @@ struct AGB_ALIGN Dma3Regs {
     vu32 cnt;
 };
 
-#define DMA3 ((volatile struct Dma3Regs *)0x040000D4)
+#define DMA3 ((volatile struct Dma3Regs *)GBA_HW(0x040000D4))
 
 #define HR_DMA(s, d, c) \
     DMA3->src = (u32)(s); \
@@ -217,7 +217,7 @@ s32 UpdateHomerunDerby(void)
         if (MinigameWaitForFrames(10) == 0) {
             break;
         }
-        *(vu16 *)0x04000000 = 0x1800;
+        *(vu16 *)GBA_HW(0x04000000) = 0x1800;
         gMinigameState++;
         break;
 
@@ -239,7 +239,7 @@ s32 UpdateHomerunDerby(void)
         if (MinigameWaitForFrames(0x28) != 0) {
             gMinigameState++;
             gMinigameCamera[12] = 0;
-            *(vu16 *)0x04000000 = 0x1C00;
+            *(vu16 *)GBA_HW(0x04000000) = 0x1C00;
         }
         break;
 
@@ -362,7 +362,7 @@ s32 UpdateHomerunDerby(void)
             *swingActiveFlag = 0;
         }
         if (MinigameWaitForFrames(80) != 0) {
-            *(vu16 *)0x04000000 = 0x1C00;
+            *(vu16 *)GBA_HW(0x04000000) = 0x1C00;
             if (gHomerunPitchResult == 1) {
                 gMinigameState = 11;
             } else {
@@ -417,7 +417,7 @@ s32 UpdateHomerunDerby(void)
             break;
         }
         gMinigameState++;
-        *(vu16 *)0x04000000 = 0x1800;
+        *(vu16 *)GBA_HW(0x04000000) = 0x1800;
         gMinigameCamera[12] = 2;
         nextValue = 0x200;
         *(u16 *)(gMinigameCamera + 4) = nextValue;
@@ -511,7 +511,7 @@ void InitHomerunDerby(void)
     register u32 dmaMask PIN("r2");
 
     DMA3->src = (u32)sHomerunBgPalette;
-    DMA3->dst = 0x05000000;
+    DMA3->dst = GBA_HW(0x05000000);
     DMA3->cnt = 0x80000100;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -520,7 +520,7 @@ void InitHomerunDerby(void)
         do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
     DMA3->src = (u32)sHomerunObjPalette;
-    DMA3->dst = 0x05000200;
+    DMA3->dst = GBA_HW(0x05000200);
     DMA3->cnt = 0x80000100;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -529,7 +529,7 @@ void InitHomerunDerby(void)
         do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
     DMA3->src = (u32)sHomerunBgTiles;
-    DMA3->dst = 0x06000000;
+    DMA3->dst = GBA_HW(0x06000000);
     DMA3->cnt = 0x80002600;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -538,7 +538,7 @@ void InitHomerunDerby(void)
         do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
     DMA3->src = (u32)sHomerunObjTiles;
-    DMA3->dst = 0x06010000;
+    DMA3->dst = GBA_HW(0x06010000);
     DMA3->cnt = 0x80004000;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -548,7 +548,7 @@ void InitHomerunDerby(void)
     }
     if (gDifficulty == 2) {
         DMA3->src = (u32)sHomerunHardModeObjTiles;
-    DMA3->dst = 0x06010000;
+    DMA3->dst = GBA_HW(0x06010000);
     DMA3->cnt = 0x80000800;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -558,7 +558,7 @@ void InitHomerunDerby(void)
     }
     }
     DMA3->src = (u32)sHomerunBgTilemapA;
-    DMA3->dst = 0x0600C000;
+    DMA3->dst = GBA_HW(0x0600C000);
     DMA3->cnt = 0x80000400;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -567,7 +567,7 @@ void InitHomerunDerby(void)
         do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
     DMA3->src = (u32)sHomerunBgTilemapC;
-    DMA3->dst = 0x0600C800;
+    DMA3->dst = GBA_HW(0x0600C800);
     DMA3->cnt = 0x80000400;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -576,7 +576,7 @@ void InitHomerunDerby(void)
         do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
     DMA3->src = (u32)sHomerunBgTilemapB;
-    DMA3->dst = 0x0600D000;
+    DMA3->dst = GBA_HW(0x0600D000);
     DMA3->cnt = 0x80001000;
     dmaStatus = DMA3->cnt;
     dmaStatus = DMA3->cnt;
@@ -585,22 +585,22 @@ void InitHomerunDerby(void)
         do { dmaStatus = DMA3->cnt & dmaMask; } while (dmaStatus != 0);
     }
     DMA3->src = (u32)sHomerunBgTilemapD;
-    DMA3->dst = 0x0600F000;
+    DMA3->dst = GBA_HW(0x0600F000);
     DMA3->cnt = 0x80000400;
     dmaStatus = DMA3->cnt;
 
-    *(vu16 *)0x0400000E = 0x1803;
-    *(vu16 *)0x0400000A = 0x1901;
-    *(vu16 *)0x04000008 = 0xDA00;
-    *(vu16 *)0x0400000C = 0x1E02;
-    *(vu16 *)0x0400001A = 0;
-    *(vu16 *)0x04000018 = 0;
-    *(vu16 *)0x0400001E = 0;
-    *(vu16 *)0x0400001C = 0;
+    *(vu16 *)GBA_HW(0x0400000E) = 0x1803;
+    *(vu16 *)GBA_HW(0x0400000A) = 0x1901;
+    *(vu16 *)GBA_HW(0x04000008) = 0xDA00;
+    *(vu16 *)GBA_HW(0x0400000C) = 0x1E02;
+    *(vu16 *)GBA_HW(0x0400001A) = 0;
+    *(vu16 *)GBA_HW(0x04000018) = 0;
+    *(vu16 *)GBA_HW(0x0400001E) = 0;
+    *(vu16 *)GBA_HW(0x0400001C) = 0;
     gHomerunBgX = 0;
     gHomerunBgY = 0;
-    *(vu16 *)0x04000012 = 0;
-    *(vu16 *)0x04000010 = 0;
+    *(vu16 *)GBA_HW(0x04000012) = 0;
+    *(vu16 *)GBA_HW(0x04000010) = 0;
 
     if (gDifficulty == 2) {
         gHomerunPitchLevel = 1;
@@ -633,18 +633,18 @@ void InitHomerunDerby(void)
     DrawHomerunDerbyScore();
     gHomerunMissCount = 0;
     InitMinigameScoreDisplay();
-    *(vu16 *)0x04000054 = 0;
-    *(vu16 *)0x04000050 = 0x1C42;
-    *(vu16 *)0x04000052 = 0x060A;
-    *(vu16 *)0x04000000 = 0x0800;
+    *(vu16 *)GBA_HW(0x04000054) = 0;
+    *(vu16 *)GBA_HW(0x04000050) = 0x1C42;
+    *(vu16 *)GBA_HW(0x04000052) = 0x060A;
+    *(vu16 *)GBA_HW(0x04000000) = 0x0800;
 }
 
 void ResetHomerunDerbyPitch(void)
 {
     u32 scoreRemainder;
 
-    *(vu16 *)0x04000200 ^= 1;
-    *(vu16 *)0x04000000 = 0x1C00;
+    *(vu16 *)GBA_HW(0x04000200) ^= 1;
+    *(vu16 *)GBA_HW(0x04000000) = 0x1C00;
 
     scoreRemainder = gMinigameScore % 5;
     if ((scoreRemainder << 16) == 0 && gHomerunPitchResult == 1) {
@@ -655,7 +655,7 @@ void ResetHomerunDerbyPitch(void)
     }
 
     ResetHomerunDerbyRound();
-    *(vu16 *)0x04000200 |= 1;
+    *(vu16 *)GBA_HW(0x04000200) |= 1;
 }
 
 void SelectHomerunPitchPath(void)
@@ -970,7 +970,7 @@ s32 UpdateHomerunHitBall(void)
                 workingValue = (s32)(xPosition << 16) >> 20;
                 backgroundY -= workingValue;
                 *(u16 *)backgroundPositionAddress = backgroundY;
-                backgroundYRegister = (vu16 *)0x04000012;
+                backgroundYRegister = (vu16 *)GBA_HW(0x04000012);
                 *backgroundYRegister = backgroundY;
                 backgroundYRegister--;
                 *backgroundYRegister = backgroundX;
@@ -990,7 +990,7 @@ s32 UpdateHomerunHitBall(void)
                 }
                 backgroundX &= coordinateMask;
                 *backgroundYRegister = backgroundX;
-                *(vu16 *)0x04000000 = 0x1F00;
+                *(vu16 *)GBA_HW(0x04000000) = 0x1F00;
                 pitchResultPointer = &gHomerunPitchResult;
                 pitchResult = 5;
             }
