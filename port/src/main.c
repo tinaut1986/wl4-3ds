@@ -16,6 +16,7 @@
 #include "port/ppu.h"
 #include "port/rom.h"
 #include "port/save.h"
+#include "port/save_state.h"
 #include "port/sdl_frontend.h"
 #include "port/view.h"
 
@@ -25,7 +26,7 @@ static void Usage(void)
 {
     fprintf(stderr,
             "usage: wl4 [ROM] [--scale N] [--frames N [--dump FILE] [--shots FILE] [--wav FILE] [--from-step S]]\n"
-            "           [--input FILE] [--save FILE] [--full-view] [--mgba-colors] [--selftest] [--test-bios] [--test-io]\n"
+            "           [--input FILE] [--save FILE] [--state-save FRAME FILE] [--state-load FILE] [--full-view] [--mgba-colors] [--selftest] [--test-bios] [--test-io]\n"
             "           [--fault rom-write|unmapped|stack-overflow] [--asan-probe] [--test-save DIRECTORY]\n"
             "  ROM defaults to baserom_us.gba in the current directory.\n"
             "  With no --frames or tests, the game runs in a window, --scale times 240x160 (saved scale, or default 3).\n"
@@ -35,7 +36,9 @@ static void Usage(void)
             "  --input presses keys from a script (port/include/port/input_script.h),\n"
             "  in the window as well. --mgba-colors blends colours as mGBA does, to compare with it.\n"
             "  --save keeps SRAM in FILE (an mGBA .sav). The window defaults to wl4.sav in the\n"
-            "  user's application data (%%APPDATA%%\\wl4); headless runs save only with --save.\n");
+            "  user's application data (%%APPDATA%%\\wl4); headless runs save only with --save.\n"
+            "  --state-save writes a save state at the first frame from FRAME on where one can be\n"
+            "  taken; --state-load starts headless runs from one (frames count on from its own).\n");
 }
 
 // --- Self-test of the game coroutine -------------------------------------------------------
@@ -204,8 +207,58 @@ static int WriteWavFrames(FILE *file, uint32_t *frames)
     return 0;
 }
 
+static int WriteState(const char *path)
+{
+    uint8_t *data;
+    size_t size;
+    FILE *file;
+    int failed;
+
+    if (PortStateSave(&data, &size, "pc", (uint64_t)time(NULL), NULL, 0))
+        return -1;
+    file = fopen(path, "wb");
+    failed = file == NULL || fwrite(data, 1, size, file) != size;
+    if (file != NULL && fclose(file) != 0)
+        failed = 1;
+    free(data);
+    if (failed)
+        perror(path);
+    else
+        printf("Save state written at frame %u, step %u (%u bytes)\n", PortFrameCount(), PortFrameSteps(),
+               (unsigned int)size);
+    return failed ? -1 : 0;
+}
+
+static int ReadState(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    uint8_t *data = NULL;
+    long size = 0;
+    char error[128];
+    int failed;
+
+    if (file == NULL || fseek(file, 0, SEEK_END) != 0 || (size = ftell(file)) <= 0 ||
+        fseek(file, 0, SEEK_SET) != 0 || (data = malloc((size_t)size)) == NULL ||
+        fread(data, 1, (size_t)size, file) != (size_t)size) {
+        perror(path);
+        if (file != NULL)
+            fclose(file);
+        free(data);
+        return -1;
+    }
+    fclose(file);
+    failed = PortStateLoad(data, (size_t)size, error, sizeof(error));
+    free(data);
+    if (failed)
+        fprintf(stderr, "%s: %s\n", path, error);
+    else
+        printf("Save state loaded: frame %u, step %u\n", PortFrameCount(), PortFrameSteps());
+    return failed;
+}
+
 static int RunGame(unsigned int frames, const char *dumpPath, const char *shotsPath, const char *wavPath,
-                   unsigned int fromStep, const char *inputPath, const char *savePath, int creditsTest)
+                   unsigned int fromStep, const char *inputPath, const char *savePath, int creditsTest,
+                   unsigned int stateFrame, const char *stateSavePath, const char *stateLoadPath)
 {
     FILE *dump = NULL, *shots = NULL, *wav = NULL;
     uint32_t wavFrames = 0;
@@ -231,6 +284,8 @@ static int RunGame(unsigned int frames, const char *dumpPath, const char *shotsP
         return 1;
     if (PortFrameStart(GameEntry))
         return 1;
+    if (stateLoadPath != NULL && ReadState(stateLoadPath))
+        return 1;
     while (PortFrameCount() < frames) {
         // The keys for the step the main loop runs next, which reads them when it starts.
         if (inputPath != NULL)
@@ -249,6 +304,11 @@ static int RunGame(unsigned int frames, const char *dumpPath, const char *shotsP
             break;
         }
         PortSaveFrame();
+        if (stateSavePath != NULL && PortFrameCount() >= stateFrame && PortStateCanSave()) {
+            if (WriteState(stateSavePath))
+                return 1;
+            stateSavePath = NULL;
+        }
         if (WriteWavFrames(PortFrameSteps() < fromStep ? NULL : wav, &wavFrames)) {
             perror(wavPath);
             return 1;
@@ -295,7 +355,8 @@ int main(int argc, char **argv)
 {
     const char *romPath = "baserom_us.gba";
     const char *dumpPath = NULL, *shotsPath = NULL, *wavPath = NULL, *inputPath = NULL;
-    const char *savePath = NULL;
+    const char *savePath = NULL, *stateSavePath = NULL, *stateLoadPath = NULL;
+    unsigned int stateFrame = 0;
     enum PortPpuColors colors = PORT_PPU_COLORS_GBA;
     unsigned int frames = 0, scale = 0, fromStep = 0;
     const char *saveTest = NULL;
@@ -336,6 +397,11 @@ int main(int argc, char **argv)
             inputPath = argv[++i];
         else if (strcmp(argv[i], "--save") == 0 && i + 1 < argc)
             savePath = argv[++i];
+        else if (strcmp(argv[i], "--state-save") == 0 && i + 2 < argc) {
+            stateFrame = (unsigned int)strtoul(argv[++i], NULL, 10);
+            stateSavePath = argv[++i];
+        } else if (strcmp(argv[i], "--state-load") == 0 && i + 1 < argc)
+            stateLoadPath = argv[++i];
         else if (strcmp(argv[i], "--full-view") == 0)
             PortViewSetFullView(1);
         else if (strcmp(argv[i], "--mgba-colors") == 0)
@@ -380,7 +446,8 @@ int main(int argc, char **argv)
     }
     if (frames) {
         PortPpuReset(colors);
-        return RunGame(frames, dumpPath, shotsPath, wavPath, fromStep, inputPath, savePath, creditsTest);
+        return RunGame(frames, dumpPath, shotsPath, wavPath, fromStep, inputPath, savePath, creditsTest, stateFrame,
+                       stateSavePath, stateLoadPath);
     }
     if (selfTest || biosTest || ioTest || saveTest)
         return 0;

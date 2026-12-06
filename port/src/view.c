@@ -7,6 +7,7 @@
 #include "background_registers.h"
 #include "global_data.h"
 #include "oam.h"
+#include "port/save_state.h"
 
 // See port/include/port/view.h. Built with the game's headers (wl4_game_native), as it reads
 // the game's mode to know which scenes Full View applies to.
@@ -212,3 +213,23 @@ void PortViewPlaceHud(void)
     }
 }
 
+static void OamYSync(struct PortStateIo *io, struct OamY *slots)
+{
+    unsigned int i;
+
+    for (i = 0; i < OAM_SLOTS; i++) {
+        PortStateS16(io, &slots[i].y);
+        PortStateU8(io, &slots[i].y8);
+        PortStateU8(io, &slots[i].valid);
+    }
+}
+
+void PortViewStateSync(struct PortStateIo *io)
+{
+    OamYSync(io, sNoted);
+    OamYSync(io, sCommitted);
+    PortStateInt(io, &sContentWidth);
+    PortStateInt(io, &sContentHeight);
+    PortStateInt(io, &sContentX);
+    PortStateInt(io, &sContentY);
+}

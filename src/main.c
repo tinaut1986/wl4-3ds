@@ -52,10 +52,21 @@ extern vu16 gInterruptCheck;
 extern u16 gInterruptHandlerBuffer[];
 #endif
 
+#ifdef PORTABLE
+// Save states (port/include/port/save_state.h): the main loop's halt, and the way back into it
+// for a loaded state, which has a new coroutine with no stack to return through.
+void PortFrameMainLoopHalt(void);
+int PortFrameResumingState(void);
+#endif
+
 void AgbMain(void)
 {
     u32 cutsceneResult;
 
+#ifdef PORTABLE
+    if (PortFrameResumingState())
+        goto resume;
+#endif
     InitializeGame();
 
     while (TRUE) {
@@ -259,7 +270,12 @@ void AgbMain(void)
 
         gInterruptCheck &= ~1;
         do {
+#ifdef PORTABLE
+            PortFrameMainLoopHalt();
+        resume:;
+#else
             SYSCALL(SYSCALL_Halt);
+#endif
         } while (!(gInterruptCheck & 1));
     }
 }

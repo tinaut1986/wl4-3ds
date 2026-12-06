@@ -18,6 +18,7 @@
 #include "main.h"
 #include "background_registers.h"
 #include "global_data.h"
+#include "port/save_state.h"
 
 #define LAYERS 3
 #define MAP_ROWS 16  // metatiles; 32 columns
@@ -144,4 +145,12 @@ void PortWideRoomDrawn(void)
 
     for (layer = 0; layer < LAYERS; layer++)
         sLayers[layer].valid = 0;
+}
+
+void PortWideRoomStateReset(void)
+{
+    unsigned int i;
+
+    for (i = 0; i < LAYERS; i++)
+        sLayers[i].valid = 0;
 }

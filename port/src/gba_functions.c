@@ -7,6 +7,7 @@
 
 #include "port/host_address.h"
 #include "port/os.h"
+#include "port/save_state.h"
 
 PortFunc PortLookupGbaFunction(unsigned int gbaAddress)
 {
@@ -169,4 +170,27 @@ void PortBadGbaPointer(unsigned long long address)
              caller != NULL ? caller->gbaAddress : 0);
     PortOsWriteError(message);
     abort();
+}
+
+// Functions copied to RAM, by their GBA addresses, so a state works with another build.
+void PortRamFunctionsStateSync(struct PortStateIo *io)
+{
+    unsigned int i, count = sRamFunctionCount;
+
+    PortStateUInt(io, &count);
+    if (count > MAX_RAM_FUNCTIONS)
+        count = MAX_RAM_FUNCTIONS;
+    for (i = 0; i < count; i++) {
+        uint32_t address = sRamFunctions[i].gbaAddress;
+        uint32_t func = io->saving ? PortNativeFunctionToGba(sRamFunctions[i].func) : 0;
+
+        PortStateU32(io, &address);
+        PortStateU32(io, &func);
+        if (!io->saving) {
+            sRamFunctions[i].gbaAddress = address;
+            sRamFunctions[i].func = PortGbaFunctionToNative(func);
+        }
+    }
+    if (!io->saving)
+        sRamFunctionCount = count;
 }

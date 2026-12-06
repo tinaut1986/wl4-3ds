@@ -123,6 +123,7 @@ add_executable(wl4
     port/src/rom_validate.c
     port/src/rom.c
     port/src/save.c
+    port/src/save_state.c
     ${WL4_SAVE_TEST_SOURCE}
     port/src/x86_access.c
     port/generated/gba_symbols.s

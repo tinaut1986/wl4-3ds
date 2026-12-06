@@ -9,6 +9,7 @@
 #include "port/gba_memory.h"
 #include "port/host_address.h"
 #include "port/os.h"
+#include "port/save_state.h"
 #include "port/x86_access.h"
 
 #define TRAP_RESERVE 0x10000u  // a whole Windows allocation block
@@ -84,6 +85,25 @@ struct DmaChannel {
 static struct DmaChannel sDma[4];
 // The last value a DMA moved, which a DMA with no valid source writes instead (open bus).
 static uint32_t sDmaLatch;
+
+void PortIoStateSync(struct PortStateIo *io)
+{
+    int i;
+
+    PortStateBytes(io, sIo, PORT_IO_SIZE);
+    PortStateUInt(io, &sLine);
+    PortStateInt(io, &sInHBlank);
+    PortStateUInt(io, &sAffineWrites);
+    for (i = 0; i < 4; i++) {
+        PortStateInt(io, &sDma[i].active);
+        PortStateU32(io, &sDma[i].src);
+        PortStateU32(io, &sDma[i].dst);
+        PortStateU32(io, &sDma[i].count);
+        PortStateU16(io, &sDma[i].control);
+        PortStateInt(io, &sDma[i].fifo);
+    }
+    PortStateU32(io, &sDmaLatch);
+}
 
 uint8_t *PortIoHost(void)
 {
