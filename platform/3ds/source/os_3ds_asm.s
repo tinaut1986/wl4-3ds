@@ -88,9 +88,9 @@ Os3dsPatchCommon:
     ldmia   sp!, {pc}               @ an interworking load
     .size Os3dsPatchCommon, . - Os3dsPatchCommon
 
-@ The stubs: 4 words each, written at run time (the code segment is made writable). In a
-@ section of its own, page-aligned, so no code before it was ever fetched into the
-@ instruction cache with these lines.
+@ The stubs: 4 words each, all written at start (the code segment is made writable), before
+@ any runs. In a section of its own, page-aligned, so no code before it was ever fetched into
+@ the instruction cache with these lines.
     .section .text.zz_Os3dsPatchPool, "ax", %progbits
     .balign 4096
     .space  4096

@@ -342,7 +342,7 @@ static void HandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
 //
 // The instruction cache is not invalidated (no system call for it is open to applications):
 // until a site's line is refetched, the old instruction runs and traps as before, which is
-// still correct. The stubs live in a page no code was ever fetched from.
+// still correct. The stubs are all written at start (PatchInit), before any of them runs.
 
 #define OS3DS_PATCH_MAX 8192  // the intro demos alone patch ~820 sites; keep in step with os_3ds_asm.s
 #define PATCH_PLAIN_LIMIT 64
@@ -366,6 +366,9 @@ static uint32_t sTextBase, sTextEnd;
 static bool sPatching;
 static unsigned long sPatched, sUnpatched;
 
+static uint32_t Branch(uint32_t cond, uint32_t from, uint32_t to);
+static bool InBranchRange(uint32_t from, uint32_t to);
+
 static void PatchInit(void)
 {
     MemInfo info;
@@ -382,7 +385,18 @@ static void PatchInit(void)
     }
     sTextBase = info.base_addr;
     sTextEnd = info.base_addr + info.size;
-    sPatching = true;
+    // Every stub is written now, before any runs. The instruction cache fills a 32-byte line
+    // (two stubs) at a time: a stub written after its line was fetched would run as the zeros
+    // the line held, NOPs that slide into the next stub and emulate another site's instruction.
+    for (unsigned int i = 0; i < OS3DS_PATCH_MAX; i++) {
+        uint32_t *stub = &Os3dsPatchPool[i * 4];
+        stub[0] = 0xE52D0004u;  // str r0, [sp, #-4]!
+        stub[1] = 0xE59F0000u;  // ldr r0, [pc, #0]
+        stub[2] = Branch(0xE, (uint32_t)&stub[2], (uint32_t)Os3dsPatchCommon);
+        stub[3] = (uint32_t)&sSites[i];
+    }
+    svcFlushProcessDataCache(sProcess, (u32)Os3dsPatchPool, sizeof(Os3dsPatchPool));
+    sPatching = InBranchRange((uint32_t)&Os3dsPatchPool[(OS3DS_PATCH_MAX - 1) * 4 + 2], (uint32_t)Os3dsPatchCommon);
 }
 
 static uint32_t Branch(uint32_t cond, uint32_t from, uint32_t to)
@@ -437,13 +451,8 @@ static void Patch(uint32_t site)
     // back to sp (the stub keeps the code's r0 just below sp), or a branch out of range.
     r.r[15] = site;
     if ((insn >> 28) == 0xF || ArmAccessDecode(insn, &r, &a) || (a.writeback && a.baseReg == 13)
-        || !InBranchRange(site, (uint32_t)&stub[0]) || !InBranchRange((uint32_t)&stub[2], (uint32_t)Os3dsPatchCommon))
+        || !InBranchRange(site, (uint32_t)&stub[0]))
         return;
-    stub[0] = 0xE52D0004u;  // str r0, [sp, #-4]!
-    stub[1] = 0xE59F0000u;  // ldr r0, [pc, #0]
-    stub[2] = Branch(0xE, (uint32_t)&stub[2], (uint32_t)Os3dsPatchCommon);
-    stub[3] = (uint32_t)s;
-    svcFlushProcessDataCache(sProcess, (u32)stub, 16);
     *(volatile uint32_t *)site = Branch(insn >> 28, site, (uint32_t)&stub[0]);
     svcFlushProcessDataCache(sProcess, site, 4);
     s->state = PATCH_ACTIVE;
