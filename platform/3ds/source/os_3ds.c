@@ -54,7 +54,17 @@ enum Target {
     TARGET_NONE,
     TARGET_IO,         // the trapped register page
     TARGET_REDIRECT,   // a GBA address in a region the port moved
+    TARGET_OPEN_BUS,   // the GBA BIOS (0x0000-0x3FFF): reads see its open bus, writes go nowhere
 };
+
+// The GBA BIOS cannot be read from outside it: a read returns the last opcode it fetched, the
+// one after the SWI the game waits for VBlank with (port/src/gba_memory.c, as the PC build).
+// The game reads it only through a pointer it has not set yet: DrawMapScreenSprites reads its
+// animation through gUnk_3003C68 = 0 on the frame the map hands over to a level. Accesses go to
+// the middle of this, at the address's offset in 16 bytes; refilled before each.
+#define OPEN_BUS 0xE3A02004u
+#define BIOS_SIZE 0x4000u
+static uint32_t sOpenBus[12];
 
 static enum Target Classify(uint32_t address, uint32_t *host)
 {
@@ -69,6 +79,13 @@ static enum Target Classify(uint32_t address, uint32_t *host)
     if (GbaHostAddress(address) != address) {
         *host = GbaHostAddress(address);
         return TARGET_REDIRECT;
+    }
+    if (address < BIOS_SIZE) {
+        unsigned int i;
+        for (i = 0; i < sizeof(sOpenBus) / sizeof(sOpenBus[0]); i++)
+            ((volatile uint32_t *)sOpenBus)[i] = OPEN_BUS;
+        *host = (uint32_t)sOpenBus + 16 + (address & 15u);
+        return TARGET_OPEN_BUS;
     }
     return TARGET_NONE;
 }
@@ -310,7 +327,7 @@ static void HandleException(ERRF_ExceptionInfo *excep, CpuRegisters *regs)
         regs->pc = pc + 4;  // cannot fault, but be safe
         return;
     }
-    if (target == TARGET_REDIRECT) {
+    if (target == TARGET_REDIRECT || target == TARGET_OPEN_BUS) {
         if (sRedirectLogged < 8) {
             sRedirectLog[sRedirectLogged][0] = pc;
             sRedirectLog[sRedirectLogged][1] = excep->far;
@@ -487,10 +504,10 @@ void Os3dsPatchedAccess(CpuRegisters *regs)
     for (i = 0; i < a.count; i++) {
         uint32_t host;
         enum Target t = Classify(a.units[i].address, &host);
-        if (t == TARGET_IO || (t == TARGET_REDIRECT && target == TARGET_NONE))
+        if (t == TARGET_IO || ((t == TARGET_REDIRECT || t == TARGET_OPEN_BUS) && target == TARGET_NONE))
             target = t;
     }
-    if (target == TARGET_REDIRECT)
+    if (target == TARGET_REDIRECT || target == TARGET_OPEN_BUS)
         sRedirects++;
     if (target == TARGET_IO) {
         sLastTrapPc = s->site;
