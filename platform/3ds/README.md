@@ -133,6 +133,10 @@ Makefile builds without it.
   with the game's mode and room, Full View, the frame skip mode and the slowest pass by part
   (input, game, video, GPU wait, audio, save), in ms (`source/drops_3ds.c`). Kept in memory, so
   play is not slowed by SD writes.
+- `SITE CORE1 <limit %> <work ms> [runs]`: sets the app's time limit on core 1 and times that
+  much busy work on a core-1 thread, run by run, in microseconds (the work is sized on core 0
+  first). For judging whether work could move to the Old 3DS's second core (PLAN D17). The CIA
+  allows at most 30 (`MaxCpu` in `cia/wl43ds.rsf`); the limit stays set until the game exits.
 - `SITE STATESAVE`: takes a save state now and replies its id; `SITE STATELOAD <id>` loads one;
   `SITE STATELIST` lists them as `id=frame/mode/submode`. The files can be copied to the PC and
   loaded there with `wl4 --state-load` (`port/README.md`).

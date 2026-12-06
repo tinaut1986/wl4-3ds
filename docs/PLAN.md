@@ -156,7 +156,12 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   needs the frame under ~14 ms. Options for the owner: the tint as a GPU colour offset (not
   bit-identical where a channel clamps), recolouring over two frames (a frame of mixed tint), or
   the game step on the other core while the previous frame is built (a VRAM/palette/OAM snapshot
-  per frame; also what 3D will need).
+  per frame; also what 3D will need). Owner chose the other core. Measured first with `SITE
+  CORE1` in the escape scene on the Old 2DS: at the 30% the CIA allows, 1 ms of work on core 1
+  took 3-17 ms of wall time, 3 ms took 10-31 and 5 ms took 15-28; at 80% (`MaxCpu` raised for
+  the test only; it starved audio and FTP in October) 5 ms took 6.6-7 ms with runs of 14, and
+  3 ms runs of 11. Work with a 16.7 ms deadline cannot rely on core 1 of an Old 3DS, so the game
+  step stays on core 0 there (a New 3DS's core 2 would do, but it already keeps 60).
 - **D16 (2026-12-06) Raster effects without the register emulation.** Owner: the escape (portal
   open, timer running) "va muy mal" on the Old 2DS: 26-28 steps a second. Timed on the console:
   the HBlank interrupt took ~300 ms a second, 228 lines a frame of the escape ripple

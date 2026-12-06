@@ -211,6 +211,65 @@ static void RunOnMainThread(LinkOp op, char *reply, unsigned cap)
     LightLock_Unlock(&sLock);
 }
 
+// SITE CORE1 <limit %> <work ms> [runs]: how long a piece of work takes on core 1 under the
+// app's time limit there, against the same work on core 0 (measured first, at a priority above
+// the game's). Experimental, for planning work on the second core of an Old 3DS.
+static volatile uint32_t sProbeSink;
+
+static void ProbeBusy(void *arg)
+{
+    uint32_t n = (uint32_t)(uintptr_t)arg, x = 1;
+    for (uint32_t i = 0; i < n; i++)
+        x = x * 1664525u + 1013904223u;
+    sProbeSink = x;
+}
+
+static u64 ProbeRun(int core, s32 priority, uint32_t iterations)
+{
+    u64 t0 = svcGetSystemTick();
+    Thread thread = threadCreate(ProbeBusy, (void *)(uintptr_t)iterations, 8 * 1024, priority, core, false);
+    if (thread == NULL)
+        return 0;
+    threadJoin(thread, U64_MAX);
+    threadFree(thread);
+    return svcGetSystemTick() - t0;
+}
+
+static void Core1Probe(const char *args, char *reply, unsigned cap)
+{
+    unsigned limit = 30, ms = 3, runs = 5, n = 0;
+    u32 before = 0;
+    s32 main = 0x30;
+    Result rc;
+    u64 calibrate;
+    uint32_t perMs;
+    int used;
+
+    sscanf(args, "%u %u %u", &limit, &ms, &runs);
+    if (runs > 20)
+        runs = 20;
+    APT_GetAppCpuTimeLimit(&before);
+    rc = APT_SetAppCpuTimeLimit(limit);
+    svcGetThreadPriority(&main, CUR_THREAD_HANDLE);
+    // 2^20 iterations on core 0, above the game, for the iterations a millisecond.
+    calibrate = ProbeRun(0, 0x18, 1u << 20);
+    if (calibrate == 0) {
+        snprintf(reply, cap, "451 No probe thread on core 0.");
+        return;
+    }
+    perMs = (uint32_t)((((u64)1 << 20) * CPU_TICKS_PER_MSEC) / calibrate);
+    used = snprintf(reply, cap, "200 limit %lu->%u rc=%08lX core0 %lu it/ms; core1 %u ms of work took (us):",
+                    (unsigned long)before, limit, (unsigned long)rc, (unsigned long)perMs, ms);
+    for (n = 0; n < runs && used > 0 && (unsigned)used < cap; n++) {
+        u64 t = ProbeRun(1, 0x18, perMs * ms);
+        if (t == 0) {
+            used += snprintf(reply + used, cap - used, " no thread");
+            break;
+        }
+        used += snprintf(reply + used, cap - used, " %lu", (unsigned long)(t * 1000u / CPU_TICKS_PER_MSEC));
+    }
+}
+
 bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned cap)
 {
     if (!args)
@@ -384,6 +443,10 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
             snprintf(reply, cap, "550 Could not write debug/drops.txt.");
         else
             snprintf(reply, cap, "200 %d seconds in /3ds/Wario Land 4 3DS/debug/drops.txt", n);
+        return true;
+    }
+    if (!strcmp(verb, "CORE1")) {
+        Core1Probe(args, reply, cap);
         return true;
     }
     if (!strcmp(verb, "SLOW")) {
