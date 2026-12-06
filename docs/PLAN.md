@@ -19,16 +19,16 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   RESTART also from the crash screen, SITE TOUCH.
 - **Open on the console:**
   - Intermittent boot crash: data abort at `strb r3, [r4, #11]` in `m4aSoundInit` with `r6`
-    (the loop end) corrupt, so the loop reads past the player table. Suspect: the trap handler
-    emulated the wrong one of two neighbouring I/O instructions (fixed in .44: the exact
-    faulting address is matched before the page). Check with SITE RESTART loops and the
-    `fault pc+0/-8/-4` counters of SITE STATE.
+    (the loop end) corrupt. Fixed in .49 (D9): the stubs were written lazily and could run as
+    stale instruction-cache lines. Not seen in ~15 starts since; keep watching.
+  - BG3 garbage in the demo: fixed in .48 (D10), confirmed on the console (2026-12-06).
+  - The crash screen hangs before it writes `crash.txt`/`crash-io.txt` and before its restart
+    loop (SITE RESTART does nothing there); needs a look.
+  - A stretch of the demo runs at 30 fps with game logic at ~500 ms/s (mode 8), cause unknown.
   - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
-    the output sample (no clipping found on the PC).
-  - The DEBUG tab drops the game to ~40 fps (text drawn as many rectangles): .43+ draws the
-    font from a texture atlas, unchecked.
-- **Waiting for the owner:** start the game by hand once (the console sits in the .42 crash
-  screen, which cannot restart itself); .45 is installed. Decide D6 (GPL).
+    the output sample (no clipping found on the PC); waiting for their ear.
+  - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
+- **Waiting for the owner:** listen to the low sounds on .54. Decide D6 (GPL).
 
 | Branch | Content | State |
 |---|---|---|
@@ -111,6 +111,22 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **Note on "no software fallback".** Minish Cap itself still draws a frame in software when its
   GPU path cannot build it (atlas full, an unsupported case). Here such a frame keeps the last
   picture and is counted (`failed` on the bottom screen); each one is a renderer bug to fix.
+
+- **D9 (2026-12-06) Patch stubs written at start.** All 8192 stubs of `Os3dsPatchPool` are
+  written once in `PatchInit`, before any runs; only the branch at a site is written later. A stub
+  written after its 32-byte line had been fetched ran as the zeros the line held (the
+  instruction cache is not invalidated from user mode), sliding into the next stub.
+- **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
+  under `PORTABLE`: GCC stored them after the control word that starts the transfer
+  (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D11 (2026-12-06) No exit with an FTP client connected.** Ending the process with a client's
+  control connection open hung the system's start of the next one every time (both screens
+  black, `main` never reached; the exit itself completed, as the log's `exit:` lines show). A
+  restart (SITE RESTART, the relaunch after SITE INSTALL) now waits until the client
+  disconnects, and one still connected 10 s later cancels it. Resetting the connection
+  (`SO_LINGER` 0) did not help. MZM and Minish Cap never hit it: they only relaunch after an
+  install by curl, which has already left. Also from this: the GPU queue is drained and the
+  teardown runs on a thread with a timeout (Minish Cap issue #2), and start and exit log each step.
 
 ## Phases and tasks
 
