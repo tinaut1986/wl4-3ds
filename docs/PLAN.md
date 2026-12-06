@@ -139,6 +139,18 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D16 (2026-12-06) Raster effects without the register emulation.** Owner: the escape (portal
+  open, timer running) "va muy mal" on the Old 2DS: 26-28 steps a second. Timed on the console:
+  the HBlank interrupt took ~300 ms a second, 228 lines a frame of the escape ripple
+  (`HBlankCopyBg3HOffsetFromLineOffsets`), each line 3-4 register accesses at ~12 us of patched
+  emulation (`gba_io.c` copied the whole 1 KiB register block per access). On the 3DS the
+  per-line callbacks in `hblank.c` now reach VCOUNT and the scroll registers through
+  `PortIoHost()` (`HBLANK_IO`; neither has an effect in the emulation) and the HBlank
+  acknowledgement writes IF the same way, with the store's semantics; the emulation copies only
+  the registers it compares (~30% of an access). HBlank 300 -> 44 ms/s, game 16 -> 6.4 ms a
+  step. The scene is then held at 30 by the renderer: BG3 in 41 bands, ~455 batches a frame,
+  ~11.5 ms of build (next). The PC keeps its path (it is 64-bit; some callbacks keep the
+  address in a u32).
 - **D15 (2026-12-06) The frame drop log.** Owner: "si hay bajadas de FPS, ¿las estás logrando?".
   Only the last second was visible (SITE STATE). `drops_3ds.c` keeps, in memory (an SD write in
   play would make its own drop), the last 256 seconds in which the game ran under 59 steps, a frame
