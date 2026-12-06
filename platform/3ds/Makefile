@@ -75,6 +75,7 @@ SRCS_RUNTIME := \
 	$(ROOT)/port/src/rom.c \
 	$(ROOT)/port/src/rom_validate.c \
 	$(ROOT)/port/src/save.c \
+	$(ROOT)/port/src/save_state.c \
 	$(ROOT)/port/generated/gba_functions.c \
 	$(ROOT)/port/generated/gba_stubs.c \
 	$(ROOT)/port/generated/lz77_sources.c

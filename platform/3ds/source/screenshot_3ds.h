@@ -4,3 +4,8 @@
 #include <stdbool.h>
 
 bool Screenshot3dsSave(const char *topPath, const char *bottomPath);
+#include <stdint.h>
+
+/* The top screen as shown, shrunk to width x height (a divisor of 400x240) in RGB565, row by row
+ * from the top: a save state's picture (states_3ds.h). */
+bool Screenshot3dsTopThumb(uint16_t *out, int width, int height);

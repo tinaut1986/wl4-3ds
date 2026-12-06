@@ -8,6 +8,7 @@
 #include "port/gba_memory.h"
 #include "port/host_address.h"
 #include "port/ppu.h"
+#include "port/save_state.h"
 #include "port/view.h"
 
 #define REG_IE 0x200
@@ -47,6 +48,10 @@ static void (*const kInterruptTable[])(void) = {
 
 static int sInInterrupt;
 static int sStarted;
+static void (*sEntry)(void);
+static int sInMainHalt;  // the game is halted between two steps of its main loop
+static int sResume;      // the game coroutine starts in that halt (a loaded state)
+static uint32_t sResumeVector;  // the interrupt vector of the loaded state
 static int sWake;  // an enabled interrupt is requested: the halted game should resume
 static unsigned int sFrames;
 
@@ -105,10 +110,63 @@ void PortFrameHalt(void)
     HandleInterrupts();
 }
 
+// The main loop's halt (src/main.c), the one place a state can be taken.
+void PortFrameMainLoopHalt(void)
+{
+    sInMainHalt = 1;
+    PortFrameHalt();
+    sInMainHalt = 0;
+}
+
+int PortFrameInMainHalt(void)
+{
+    return sStarted && sInMainHalt && !sInInterrupt;
+}
+
+// Called by AgbMain as it starts: nonzero when the coroutine was made by
+// PortFrameResumeInMainHalt(), and AgbMain goes straight back into its halt. The coroutine
+// starts where the old one would have returned from PortGameThreadYield(), so the rest of
+// PortFrameHalt() runs here.
+int PortFrameResumingState(void)
+{
+    if (!sResume)
+        return 0;
+    sResume = 0;
+    // The entry point set the vector up for a cold start before it called AgbMain.
+    *(volatile uint32_t *)PortHostAddress(INTR_VECTOR) = sResumeVector;
+    sInMainHalt = 1;
+    HandleInterrupts();
+    sInMainHalt = 0;
+    return 1;
+}
+
+int PortFrameResumeInMainHalt(void)
+{
+    if (sEntry == NULL || PortGameThreadCreate(sEntry))
+        return -1;
+    sStarted = 1;  // the coroutine runs at the next wake, as the halted one would have
+    sResume = 1;
+    sResumeVector = *(volatile uint32_t *)PortHostAddress(INTR_VECTOR);
+    sInMainHalt = 1;
+    sInInterrupt = 0;
+    return 0;
+}
+
+void PortFrameStateSync(struct PortStateIo *io)
+{
+    PortStateInt(io, &sWake);
+    PortStateUInt(io, &sFrames);
+    PortStateUInt(io, &sSteps);
+    PortStateU8(io, &sLastStepTimer);
+}
+
 int PortFrameStart(void (*entry)(void))
 {
     if (PortGameThreadCreate(entry))
         return -1;
+    sEntry = entry;
+    sResume = 0;
+    sInMainHalt = 0;
     sStarted = 0;
     sFrames = 0;
     sSteps = 0;

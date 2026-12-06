@@ -5,6 +5,7 @@
 
 #include "port/gba_io.h"
 #include "port/gba_memory.h"
+#include "port/save_state.h"
 
 // Written from GBATEK's description of the hardware. Time moves in steps of one output sample
 // (PORT_AUDIO_CYCLES_PER_SAMPLE CPU cycles); a register write takes effect at the next step.
@@ -655,4 +656,87 @@ void PortAudioReset(void)
     memset(&s, 0, sizeof(s));
     s.sequencerTimer = FRAME_SEQUENCER_CYCLES;
     s.bias = (uint16_t)((io[REG_SOUNDBIAS] | io[REG_SOUNDBIAS + 1] << 8) & 0x3FF);
+}
+
+// --- Save states ------------------------------------------------------------------------------
+
+static void EnvelopeSync(struct PortStateIo *io, struct Envelope *e)
+{
+    PortStateU8(io, &e->initial);
+    PortStateU8(io, &e->increase);
+    PortStateU8(io, &e->period);
+    PortStateU8(io, &e->volume);
+    PortStateU8(io, &e->timer);
+}
+
+// Everything but the output ring, which starts empty.
+void PortAudioStateSync(struct PortStateIo *io)
+{
+    int n;
+
+    PortStateInt(io, &s.enabled);
+    for (n = 0; n < 2; n++) {
+        struct Square *c = &s.square[n];
+
+        PortStateInt(io, &c->on);
+        PortStateU8(io, &c->duty);
+        PortStateU8(io, &c->position);
+        PortStateU16(io, &c->frequency);
+        PortStateS32(io, &c->timer);
+        PortStateU16(io, &c->length);
+        PortStateInt(io, &c->lengthOn);
+        EnvelopeSync(io, &c->envelope);
+    }
+    PortStateU8(io, &s.sweep.shift);
+    PortStateU8(io, &s.sweep.decrease);
+    PortStateU8(io, &s.sweep.period);
+    PortStateU8(io, &s.sweep.timer);
+    PortStateInt(io, &s.sweep.on);
+    PortStateU16(io, &s.sweep.shadow);
+    PortStateInt(io, &s.wave.on);
+    PortStateInt(io, &s.wave.dac);
+    PortStateU8(io, &s.wave.bank);
+    PortStateU8(io, &s.wave.twoBanks);
+    PortStateU8(io, &s.wave.volumeCode);
+    PortStateU8(io, &s.wave.force75);
+    PortStateU16(io, &s.wave.rate);
+    PortStateS32(io, &s.wave.timer);
+    PortStateU16(io, &s.wave.length);
+    PortStateInt(io, &s.wave.lengthOn);
+    PortStateU8(io, &s.wave.position);
+    PortStateBytes(io, s.wave.ram, sizeof(s.wave.ram));
+    PortStateInt(io, &s.noise.on);
+    PortStateU8(io, &s.noise.ratio);
+    PortStateU8(io, &s.noise.shift);
+    PortStateU8(io, &s.noise.narrow);
+    PortStateU16(io, &s.noise.lfsr);
+    PortStateS32(io, &s.noise.timer);
+    PortStateU16(io, &s.noise.length);
+    PortStateInt(io, &s.noise.lengthOn);
+    EnvelopeSync(io, &s.noise.envelope);
+    PortStateU8(io, &s.nr50);
+    PortStateU8(io, &s.nr51);
+    PortStateBytes(io, s.soundcntH, sizeof(s.soundcntH));
+    PortStateU16(io, &s.bias);
+    for (n = 0; n < 2; n++) {
+        struct Fifo *f = &s.fifo[n];
+
+        PortStateBytes(io, f->data, sizeof(f->data));
+        PortStateUInt(io, &f->read);
+        PortStateUInt(io, &f->count);
+        PortStateU32(io, &f->dma);
+        PortStateS8(io, &f->sample);
+        PortStateS32(io, &f->area);
+        PortStateS32(io, &s.timerCount[n]);
+        PortStateInt(io, &s.timerRunning[n]);
+        PortStateS32(io, &s.lastIn[n]);
+        PortStateS32(io, &s.lastOut[n]);
+    }
+    PortStateUInt(io, &s.clock);
+    PortStateS32(io, &s.sequencerTimer);
+    PortStateUInt(io, &s.sequencerStep);
+    if (!io->saving) {
+        s.ringRead = 0;
+        s.ringCount = 0;
+    }
 }

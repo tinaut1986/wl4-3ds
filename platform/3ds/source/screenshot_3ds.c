@@ -107,3 +107,49 @@ bool Screenshot3dsSave(const char *topPath, const char *bottomPath)
     bottomOk = SaveCapturedFramebufferBmp(bottomPath, &capture.screencapture[GSP_SCREEN_BOTTOM], 320, 240);
     return topOk && bottomOk;
 }
+
+bool Screenshot3dsTopThumb(uint16_t *out, int width, int height)
+{
+    GSPGPU_CaptureInfo capture;
+    const GSPGPU_CaptureInfoEntry *top;
+    GSPGPU_FramebufferFormat format;
+    const uint8_t *framebuffer;
+    unsigned bytesPerPixel;
+    int stepX = 400 / width, stepY = 240 / height;
+
+    memset(&capture, 0, sizeof(capture));
+    if (R_FAILED(GSPGPU_ImportDisplayCaptureInfo(&capture)))
+        return false;
+    top = &capture.screencapture[GSP_SCREEN_TOP];
+    format = (GSPGPU_FramebufferFormat)(top->format & 7u);
+    bytesPerPixel = gspGetBytesPerPixel(format);
+    if (!top->framebuf0_vaddr || bytesPerPixel < 2 || bytesPerPixel > 4 || top->framebuf_widthbytesize == 0
+        || stepX < 1 || stepY < 1)
+        return false;
+    framebuffer = (const uint8_t *)top->framebuf0_vaddr;
+    GSPGPU_InvalidateDataCache(framebuffer, top->framebuf_widthbytesize * 400u);
+    // The framebuffer is the screen turned sideways: a column of the screen per line, its
+    // bottom pixel first. Each picture pixel averages the block of screen pixels it covers.
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            unsigned r = 0, g = 0, b = 0;
+            for (int dy = 0; dy < stepY; ++dy) {
+                for (int dx = 0; dx < stepX; ++dx) {
+                    int sx = x * stepX + dx, sy = y * stepY + dy;
+                    uint8_t red, green, blue;
+                    ReadFramebufferPixel(framebuffer + (size_t)sx * top->framebuf_widthbytesize +
+                                             (size_t)(239 - sy) * bytesPerPixel,
+                                         format, &red, &green, &blue);
+                    r += red;
+                    g += green;
+                    b += blue;
+                }
+            }
+            r /= (unsigned)(stepX * stepY);
+            g /= (unsigned)(stepX * stepY);
+            b /= (unsigned)(stepX * stepY);
+            out[y * width + x] = (uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3));
+        }
+    }
+    return true;
+}

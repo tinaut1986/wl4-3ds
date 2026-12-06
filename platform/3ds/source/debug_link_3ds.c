@@ -13,6 +13,7 @@
 #include "port/profile.h"
 #include "port/view.h"
 #include "screenshot_3ds.h"
+#include "states_3ds.h"
 
 #include <3ds.h>
 #include <stdio.h>
@@ -38,6 +39,9 @@ typedef enum LinkOp {
     LINK_OP_SHOT,
     LINK_OP_POKE,
     LINK_OP_TOUCH,
+    LINK_OP_STATE_SAVE,
+    LINK_OP_STATE_LOAD,
+    LINK_OP_STATE_LIST,
 } LinkOp;
 
 /* One request at a time: the FTP server serves one client and one command. */
@@ -49,6 +53,7 @@ static uintptr_t sPokeAddress;
 static uint8_t sPokeBytes[LINK_PEEK_MAX];
 static unsigned sPokeLength;
 static int sTouchX, sTouchY;
+static uint32_t sStateId;
 static char sResult[LINK_RESULT_MAX];
 static volatile unsigned sFps, sGameMs, sVideoMs, sWaitMs, sAudioMs;
 // port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
@@ -236,6 +241,24 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         RunOnMainThread(LINK_OP_POKE, reply, cap);
         return true;
     }
+    if (!strcmp(verb, "STATESAVE")) {
+        RunOnMainThread(LINK_OP_STATE_SAVE, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "STATELIST")) {
+        RunOnMainThread(LINK_OP_STATE_LIST, reply, cap);
+        return true;
+    }
+    if (!strcmp(verb, "STATELOAD")) {
+        unsigned long id = strtoul(args, NULL, 10);
+        if (id == 0) {
+            snprintf(reply, cap, "501 STATELOAD <id> (SITE STATELIST gives them)");
+            return true;
+        }
+        sStateId = (uint32_t)id;
+        RunOnMainThread(LINK_OP_STATE_LOAD, reply, cap);
+        return true;
+    }
     if (!strcmp(verb, "TOUCH")) {
         if (sscanf(args, "%d %d", &sTouchX, &sTouchY) != 2 || sTouchX < 0 || sTouchX > 319 || sTouchY < 0
             || sTouchY > 239) {
@@ -265,6 +288,15 @@ static void RunRequest(LinkOp op)
     case LINK_OP_TOUCH:
         Bottom3dsTap(sTouchX, sTouchY);
         snprintf(sResult, sizeof(sResult), "200 Tapped %d,%d.", sTouchX, sTouchY);
+        break;
+    case LINK_OP_STATE_SAVE:
+        States3dsSaveNow(sResult, sizeof(sResult));
+        break;
+    case LINK_OP_STATE_LOAD:
+        States3dsLoadNow(sStateId, sResult, sizeof(sResult));
+        break;
+    case LINK_OP_STATE_LIST:
+        States3dsList(sResult, sizeof(sResult));
         break;
     default:
         return;

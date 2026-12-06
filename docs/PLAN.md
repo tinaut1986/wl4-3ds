@@ -27,13 +27,18 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - The owner hears the low sounds a bit "fried" at 32768 Hz: .45 averages each FIFO byte over
     the output sample (no clipping found on the PC); waiting for their ear.
   - The DEBUG tab: 57 fps with it open on .49 (atlas font), was ~40.
+  - Full View in levels: the backgrounds are black past x=240 (only sprites there) and it runs
+    at 30 fps (video ~460 ms/s). Without Full View the level runs at 60 fps.
+  - The first entry into a level crashed (fixed in `fix/first-level-crash`, BIOS open bus and
+    28-bit fault addresses); the vortex scene before it was black at ~2 fps once, not seen since.
 - **Waiting for the owner:** listen to the low sounds on .54. Decide D6 (GPL).
 
 | Branch | Content | State |
 |---|---|---|
 | `main` | everything up to the console fixes of 2026-12-06 (`feat/bottom-screen` -> `staging` -> `release/v0.1.0` -> `main`, owner's request) | pushed; no tag, nothing published |
 | `release/v0.1.0` | same as `main` | pushed |
-| `staging` | same, plus `main` merged back | pushed; new topic branches start here |
+| `staging` | `main` merged back, plus `fix/first-level-crash` | not pushed since the merge |
+| `feat/save-states` | P5.2 save states (D12) | tested on the New 3DS; for the owner to try |
 
 ## Decisions log
 
@@ -119,6 +124,20 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D12 (2026-12-06) Save states independent of the build.** Owner: "que no dependan de la
+  versión que hay instalada". Everything the game keeps is in GBA memory at fixed addresses (the
+  3DS block is at constant addresses too), ROM data is read at its ROM address and function
+  pointers in GBA memory are GBA addresses, so GBA memory is the same in every build. Pointers to
+  data in the executable cannot be in it: the Windows build's image is above 4 GiB and would stop
+  on storing one (`GbaPtrAddress_`). What is left is the game's stack: a state is taken only
+  while `AgbMain` halts between steps (nothing else is on the stack), and loading one starts a new
+  coroutine whose `AgbMain` jumps back into that halt (`PortFrameResumingState`, a `goto` under
+  `PORTABLE`). The port's device state (frame loop, I/O with the display line and DMA, the sound
+  chip, functions copied to RAM by GBA address, Full View's OAM notes) is written field by field
+  in tagged chunks that are only ever extended. SRAM is in the state, as in MZM and emulators:
+  the game keeps a working copy of the save in EWRAM, and without SRAM a state loaded in a fresh
+  run differed from the uninterrupted one. The renderer's caches compare VRAM contents, so they
+  need no reset; Full View's streamed layers are redrawn.
 - **D11 (2026-12-06) No exit with an FTP client connected.** Ending the process with a client's
   control connection open hung the system's start of the next one every time (both screens
   black, `main` never reached; the exit itself completed, as the log's `exit:` lines show). A
@@ -187,7 +206,12 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 ### P5 Saves and states
 
 - [x] **P5.1** SRAM to the data folder; the PC port's save format.
-- [ ] **P5.2** Save states (as MZM).
+- [x] **P5.2** Save states (as MZM), D12. Core in `port/src/save_state.c` with the PC's
+  `--state-save`/`--state-load`; the 3DS list, files and STATES tab in `states_3ds.c` and
+  `bottom_3ds.c`; SITE STATESAVE/STATELOAD/STATELIST. Checked: PC runs loaded from states at a dozen
+  points (intro, menus, a level; with and without Full View) dump the same memory as the
+  uninterrupted run for 300+ frames after; on the New 3DS, saved and loaded from the intro and a
+  level, through SITE and the tab, across a restart into a newer build.
 
 ### P6 Bottom screen and tools
 

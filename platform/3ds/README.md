@@ -34,13 +34,16 @@ Drawn by the GPU (citro2d) in the same frame as the top screen (`source/bottom_3
 look of the Metroid and Minish Cap ports: the drawing kit (`source/ui_kit_3ds.c`: the 5x7 pixel
 font, buttons with a press flash, the tab icons, clock/Wi-Fi/battery) is Metroid's
 `port_bottom_ui.c` moved to citro2d. It is redrawn only when what it shows changes, while a
-button flashes and once a second. Four icon tabs, chosen by touch:
+button flashes and once a second. Five icon tabs, chosen by touch:
 
 - **STATUS**: Wario's eight hearts and the heart gauge, coins, the escape timer; the passage and
   level being played with this attempt's jewel pieces (the jewel's four quarters), CD and
   Keyzer; the score and difficulty; **PAUSE/RESUME**, which presses START for the game.
 - **MAP**: the six passages as buttons (the one being played until another is tapped); the
   chosen passage's levels and boss with what the save has collected.
+- **STATES**: save states (below): **NEW SAVE STATE**, then the list, newest first, dragged to
+  scroll. A tap on a state opens its picture and data with **LOAD**, **OVERWRITE** and **DELETE**,
+  each asking for a second tap.
 - **OPTIONS**: Full View and the picture size as toggle buttons, kept in `settings.cfg` in the
   data folder (`source/settings_3ds.c`, one `key=value` a line); the shortcuts; the version.
 - **DEBUG**: the counters below, once a second, the last log lines and a **SCREENSHOT** button
@@ -48,6 +51,18 @@ button flashes and once a second. Four icon tabs, chosen by touch:
 
 The game's values are read in `source/bottom_game_3ds.c` (the game's headers and libctru's cannot
 share a file).
+
+### Save states
+
+As in the Metroid and Minish Cap ports: any number of them, each in its own file
+`states/state-<id>.wl4s` in the data folder (about 440 KiB, with a 200x120 picture of the top
+screen). They do not depend on the build: a later version loads the states of an earlier one, so
+updates keep them. A state holds the save (SRAM) too, as in emulators, so loading one also puts
+the save file back to what it was then. A state is taken between two steps of the game's main
+loop, where it waits for VBlank, which is nearly every frame; in the rare frame where it is not,
+saving waits up to two seconds for it. The format and what makes it independent of the build:
+`port/include/port/save_state.h`. The SD card work runs between frames
+(`source/states_3ds.c`); the game stops for a moment while a state is written.
 
 While the FTP server receives or installs a build, a banner says so on every tab. Before the
 game starts (no ROM, a bad ROM) and on a crash, the text console has the bottom screen.
@@ -100,6 +115,9 @@ Makefile builds without it.
 - `SITE STATE`: frame, steps, fps, Full View, the game's mode and sub-mode.
 - `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses
   (`0x03000C3C`) are translated into the GBA block.
+- `SITE STATESAVE`: takes a save state now and replies its id; `SITE STATELOAD <id>` loads one;
+  `SITE STATELIST` lists them as `id=frame/mode/submode`. The files can be copied to the PC and
+  loaded there with `wl4 --state-load` (`port/README.md`).
 
 ## Full View
 
