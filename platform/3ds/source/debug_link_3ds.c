@@ -314,6 +314,21 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
                               (unsigned long)gpu.mapRebuildReason[0], (unsigned long)gpu.mapRebuildReason[1],
                               (unsigned long)gpu.mapRebuildReason[2], (unsigned long)gpu.mapRebuildReason[3],
                               (unsigned long)gpu.mapRebuildReason[4]);
+            // The last frame's bands and vertices, and the batches drawn since the start.
+            if (n > 0 && (unsigned)n < cap)
+                n += snprintf(reply + n, cap - n, " bandsn=%lu verts=%lu batches=%llu",
+                              (unsigned long)gpu.lastBands, (unsigned long)gpu.lastVertices,
+                              (unsigned long long)gpu.batches);
+            {
+                extern void PortPpuGpu3DS_BatchHistogram(uint32_t out[9]);
+                uint32_t h[9];
+                PortPpuGpu3DS_BatchHistogram(h);
+                if (n > 0 && (unsigned)n < cap)
+                    n += snprintf(reply + n, cap - n, " last=%lu bg=%lu,%lu,%lu,%lu obj=%lu bd=%lu fx=%lu same=%lu",
+                                  (unsigned long)h[8], (unsigned long)h[0], (unsigned long)h[1], (unsigned long)h[2],
+                                  (unsigned long)h[3], (unsigned long)h[4], (unsigned long)h[5], (unsigned long)h[6],
+                                  (unsigned long)h[7]);
+            }
         }
         if (n > 0 && (unsigned)n < cap)
             snprintf(reply + n, cap - n, " ringwhy=%u%u%u%u", (unsigned)gPpuGpu3DSRingWhy[0],
