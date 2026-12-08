@@ -19,6 +19,7 @@ struct Settings3ds {
     bool fullView;      // the levels at 400x240, 1:1 (port/include/port/view.h)
     bool pixelPerfect;  // 240x160 screens at 1:1 instead of 1.5x
     unsigned char frameSkip;  // enum Settings3dsFrameSkip
+    bool stereo3d;      // the levels' layers at their own depth while the 3D slider is up (stereo_3ds.c)
 };
 
 // Reads settings.cfg (defaults when it is missing or unreadable) and applies it.
@@ -28,5 +29,6 @@ const struct Settings3ds *Settings3dsGet(void);
 void Settings3dsSetFullView(bool on);
 void Settings3dsSetPixelPerfect(bool on);
 void Settings3dsSetFrameSkip(unsigned mode);
+void Settings3dsSetStereo3d(bool on);
 
 #endif  // WL4_3DS_SETTINGS_3DS_H

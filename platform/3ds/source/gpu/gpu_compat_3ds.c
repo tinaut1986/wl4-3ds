@@ -46,38 +46,7 @@ bool Port_Config_GetColorCorrection(void) { return false; }
 
 const char* Port_PPU_3DS_LastDumpPrefix(void) { return WL4_3DS_DATA_DIR "dump"; }
 
-/* Stereo 3D: off for now (P6). */
-void Stereo3DS_BeginFrame(void) {}
-bool Stereo3DS_Active(void) { return false; }
-bool Stereo3DS_HasDepth(void) { return false; }
-bool Stereo3DS_WorldScene(void) { return false; }
-float Stereo3DS_LayerShift(unsigned layer, unsigned priority, Stereo3DSEye eye)
-{
-    (void)layer; (void)priority; (void)eye;
-    return 0.0f;
-}
-float Stereo3DS_SpriteShift(unsigned depthQuarters, Stereo3DSEye eye)
-{
-    (void)depthQuarters; (void)eye;
-    return 0.0f;
-}
-bool Stereo3DS_ObjWindowFollows(unsigned* layer, unsigned* priority)
-{
-    (void)layer; (void)priority;
-    return false;
-}
-int Stereo3DS_LayerDepth(unsigned layer, unsigned priority)
-{
-    (void)layer; (void)priority;
-    return 0;
-}
-bool Stereo3DS_LayerSeeThrough(unsigned layer, unsigned priority)
-{
-    (void)layer; (void)priority;
-    return false;
-}
-void Stereo3DS_SetForce(bool on) { (void)on; }
-bool Stereo3DS_Forced(void) { return false; }
+/* Stereo 3D: ../stereo_3ds.c. */
 
 /* Zone depth fixes: Minish Cap's per-room tables; none here. */
 void ZoneDepth3DS_BeginFrame(bool world) { (void)world; }

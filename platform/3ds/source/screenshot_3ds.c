@@ -52,13 +52,14 @@ static void ReadFramebufferPixel(const uint8_t* pixel, GSPGPU_FramebufferFormat 
 }
 
 static bool SaveCapturedFramebufferBmp(const char* path, const GSPGPU_CaptureInfoEntry* capture,
-                                       int width, int height) {
-    if (!path || !capture || !capture->framebuf0_vaddr) return false;
+                                       int width, int height, bool rightEye) {
+    const void* source = capture ? (rightEye ? capture->framebuf1_vaddr : capture->framebuf0_vaddr) : NULL;
+    if (!path || !source) return false;
     const GSPGPU_FramebufferFormat format = (GSPGPU_FramebufferFormat)(capture->format & 7u);
     const unsigned bytesPerPixel = gspGetBytesPerPixel(format);
     if (bytesPerPixel < 2 || bytesPerPixel > 4 || capture->framebuf_widthbytesize == 0) return false;
 
-    const uint8_t* framebuffer = (const uint8_t*)capture->framebuf0_vaddr;
+    const uint8_t* framebuffer = (const uint8_t*)source;
     GSPGPU_InvalidateDataCache(framebuffer, capture->framebuf_widthbytesize * (u32)width);
 
     const int rowSize = (width * 3 + 3) & ~3;
@@ -103,8 +104,18 @@ bool Screenshot3dsSave(const char *topPath, const char *bottomPath)
     memset(&capture, 0, sizeof(capture));
     if (R_FAILED(GSPGPU_ImportDisplayCaptureInfo(&capture)))
         return false;
-    topOk = SaveCapturedFramebufferBmp(topPath, &capture.screencapture[GSP_SCREEN_TOP], 400, 240);
-    bottomOk = SaveCapturedFramebufferBmp(bottomPath, &capture.screencapture[GSP_SCREEN_BOTTOM], 320, 240);
+    topOk = SaveCapturedFramebufferBmp(topPath, &capture.screencapture[GSP_SCREEN_TOP], 400, 240, false);
+    bottomOk = SaveCapturedFramebufferBmp(bottomPath, &capture.screencapture[GSP_SCREEN_BOTTOM], 320, 240, false);
+    // In 3D the right eye too, beside the top one as <top>-right.bmp (stereo_3ds.c).
+    if (topOk && gfxIs3D()) {
+        char rightPath[256];
+        const size_t length = strlen(topPath);
+        if (length > 4 && length + 7 < sizeof(rightPath)) {
+            memcpy(rightPath, topPath, length - 4);
+            strcpy(rightPath + length - 4, "-right.bmp");
+            SaveCapturedFramebufferBmp(rightPath, &capture.screencapture[GSP_SCREEN_TOP], 400, 240, true);
+        }
+    }
     return topOk && bottomOk;
 }
 

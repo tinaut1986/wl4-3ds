@@ -16,6 +16,7 @@
 #include "screenshot_3ds.h"
 #include "video_3ds.h"
 #include "states_3ds.h"
+#include "stereo_3ds.h"
 
 #include <3ds.h>
 #include <stdio.h>
@@ -296,6 +297,16 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         RunOnMainThread(LINK_OP_SHOT, reply, cap);
         return true;
     }
+    if (!strcmp(verb, "STEREO")) {
+        int on;
+        if (sscanf(args, "%d", &on) != 1) {
+            snprintf(reply, cap, "501 STEREO <0|1>");
+            return true;
+        }
+        Stereo3DS_SetForce(on != 0);
+        snprintf(reply, cap, "200 3D slider %s", on ? "forced up" : "as it is");
+        return true;
+    }
     if (!strcmp(verb, "STATE")) {
         unsigned long back[3], kernelTraps, patched, unpatched;
         Os3dsFaultBack(back);
@@ -303,11 +314,12 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         const volatile uint8_t *main = (const volatile uint8_t *)PortHostAddress(GBA_MAIN_GAME_MODE);
         const volatile uint8_t *sub = (const volatile uint8_t *)PortHostAddress(GBA_SUB_GAME_MODE);
         snprintf(reply, cap,
-                 "200 frame=%u steps=%u fps=%u shown=%u fullview=%d view=%dx%d mode=%u submode=%u ms/s game=%u video=%u wait=%u audio=%u"
+                 "200 frame=%u steps=%u fps=%u shown=%u fullview=%d view=%dx%d mode=%u submode=%u 3d=%d%s ms/s game=%u video=%u wait=%u audio=%u"
                  " | sound=%u apu=%u hblank=%u build=%u draw=%u bottom=%u logic=%u | ktraps=%lu patched=%lu"
                  " unpatched=%lu skip=%u | worst=%u.%u (game %u.%u) late=%u gpu=%u.%u gpuworst=%u.%u | fault pc+0 %lu -8 %lu -4 %lu",
                  PortFrameCount(), PortFrameSteps(), sFps, sShown, PortViewFullViewOption(), PortViewWidth(),
-                 PortViewHeight(), *main, *sub, sGameMs, sVideoMs, sWaitMs, sAudioMs,
+                 PortViewHeight(), *main, *sub, Stereo3DS_Active() ? (Stereo3DS_HasDepth() ? 2 : 1) : 0,
+                 Stereo3DS_Forced() ? "f" : "", sGameMs, sVideoMs, sWaitMs, sAudioMs,
                  sProfileMs[PORT_PROFILE_SOUND_MAIN], sProfileMs[PORT_PROFILE_APU], sProfileMs[PORT_PROFILE_HBLANK],
                  sProfileMs[PORT_PROFILE_VIDEO_BUILD], sProfileMs[PORT_PROFILE_VIDEO_DRAW],
                  sProfileMs[PORT_PROFILE_VIDEO_BOTTOM], sProfileMs[PORT_PROFILE_GAME_LOGIC], kernelTraps, patched,
