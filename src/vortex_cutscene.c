@@ -5,6 +5,9 @@
 #include "stage_results.h"
 #include "stage_select.h"
 #include "voice_set.h"
+#ifdef PORTABLE
+#include "port/view.h"
+#endif
 
 extern u8 gColorFading;
 extern u8 gUnk_3003C34;
@@ -473,6 +476,9 @@ void UpdateVortexCutsceneAffine(void)
     s32* valueAlias;
     s32 temp;
     s16* affine;
+#ifdef PORTABLE
+    PortViewMarkCentredScene();
+#endif
     if (gUnk_3003C34 == 0) {
         gUnk_3003D68 = (gUnk_3003D68 + 5) & 0xFF;
     } else {

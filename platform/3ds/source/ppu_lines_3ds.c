@@ -24,6 +24,12 @@ static uint8_t sLines[2][VIEW_LINES][PPU_LINES_3DS_ROW] __attribute__((aligned(4
 static uint16_t sDispcnt[2][VIEW_LINES];
 static int sUniform[2];
 static int sHeight[2];    // the view lines of each buffer's frame
+// A centred scene (PortViewCentredWide): GBA line L is view line L + CENTRED_TOP of a 240-line
+// view, the lines above and below repeat the first and last line's registers, and the affine
+// reference points are those of a 400x240 view centred on the GBA's screen.
+#define CENTRED_LEFT ((PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2)
+#define CENTRED_TOP ((PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2)
+static int sCentred[2];
 static int sBuilding;     // the buffer lines are recorded into
 static unsigned int sFrames;
 // The affine reference points are latched at the start of the frame and advanced by PB/PD each
@@ -52,6 +58,51 @@ void PortPpuReset(enum PortPpuColors colors)
     sBuilding = 0;
 }
 
+// One GBA line of a centred scene into view line line + CENTRED_TOP; the first and the last also
+// fill the view lines above and below with their registers, the reference points going on by
+// (PB, PD) a line as the hardware's would. A view pixel x shows what GBA pixel x - CENTRED_LEFT
+// would, so each reference point moves back by PA (PC) times CENTRED_LEFT.
+static void RecordCentred(const uint8_t *io, unsigned int line)
+{
+    static const unsigned int kMatrix[2] = { 0x20, 0x30 };  // BG2PA, BG3PA
+    const unsigned int v = line + CENTRED_TOP;
+    int32_t ref[4], step[4];
+    unsigned int i, u;
+
+    for (i = 0; i < 4; i++) {
+        const unsigned int m = kMatrix[i / 2];
+        // X: PA (shift) and PB (line step); Y: PC and PD.
+        ref[i] = sLatch[i] - Read16s(io, m + (i & 1) * 4) * CENTRED_LEFT;
+        step[i] = Read16s(io, m + 2 + (i & 1) * 4);
+    }
+    memcpy(sLines[sBuilding][v], io, PPU_LINES_3DS_IO_BYTES);
+    sDispcnt[sBuilding][v] = (uint16_t)(io[0] | io[1] << 8);
+    for (i = 0; i < 4; i++)
+        sRef[sBuilding][i][v] = ref[i];
+    if (line == 0) {
+        sUniform[sBuilding] = 1;
+        for (u = 0; u < CENTRED_TOP; u++) {
+            memcpy(sLines[sBuilding][u], io, PPU_LINES_3DS_IO_BYTES);
+            sDispcnt[sBuilding][u] = sDispcnt[sBuilding][v];
+            for (i = 0; i < 4; i++)
+                sRef[sBuilding][i][u] = ref[i] - step[i] * (int32_t)(CENTRED_TOP - u);
+        }
+    } else if (sUniform[sBuilding] && memcmp(sLines[sBuilding][v], sLines[sBuilding][0], PPU_LINES_3DS_IO_BYTES) != 0) {
+        sUniform[sBuilding] = 0;
+    }
+    if (line == PORT_SCREEN_HEIGHT - 1)
+        for (u = v + 1; u < PORT_VIEW_FULL_HEIGHT; u++) {
+            memcpy(sLines[sBuilding][u], io, PPU_LINES_3DS_IO_BYTES);
+            sDispcnt[sBuilding][u] = sDispcnt[sBuilding][v];
+            for (i = 0; i < 4; i++)
+                sRef[sBuilding][i][u] = ref[i] + step[i] * (int32_t)(u - v);
+        }
+    sLatch[0] += step[0];
+    sLatch[1] += step[1];
+    sLatch[2] += step[2];
+    sLatch[3] += step[3];
+}
+
 void PortPpuHBlank(unsigned int line)
 {
     static const unsigned int kRef[4] = { 0x28, 0x2C, 0x38, 0x3C };
@@ -64,12 +115,17 @@ void PortPpuHBlank(unsigned int line)
         sHeight[sBuilding] = PortViewHeight();
         if (sHeight[sBuilding] > VIEW_LINES || sHeight[sBuilding] < PORT_SCREEN_HEIGHT)
             sHeight[sBuilding] = PORT_SCREEN_HEIGHT;
+        sCentred[sBuilding] = sHeight[sBuilding] == PORT_SCREEN_HEIGHT && PortViewCentredWide();
+        if (sCentred[sBuilding])
+            sHeight[sBuilding] = PORT_VIEW_FULL_HEIGHT;
     } else {
         for (i = 0; i < 4; i++)
             if (writes & (1u << i))
                 sLatch[i] = Read28(io, kRef[i]);
     }
-    if (line < PORT_SCREEN_HEIGHT) {
+    if (line < PORT_SCREEN_HEIGHT && sCentred[sBuilding]) {
+        RecordCentred(io, line);
+    } else if (line < PORT_SCREEN_HEIGHT) {
         unsigned int height = (unsigned int)sHeight[sBuilding];
         unsigned int first = line * height / PORT_SCREEN_HEIGHT;
         unsigned int end = (line + 1) * height / PORT_SCREEN_HEIGHT, v;
@@ -127,6 +183,7 @@ void PpuLines3dsLast(struct PpuLines3dsFrame *out)
     out->bg3x = sRef[b][2];
     out->bg3y = sRef[b][3];
     out->uniform = sUniform[b];
+    out->centred = sCentred[b];
     out->height = sHeight[b] ? sHeight[b] : PORT_SCREEN_HEIGHT;
 }
 

@@ -8,6 +8,7 @@
 #include "global_data.h"
 #include "oam.h"
 #include "port/save_state.h"
+#include "port/frame.h"
 
 // See port/include/port/view.h. Built with the game's headers (wl4_game_native), as it reads
 // the game's mode to know which scenes Full View applies to.
@@ -38,6 +39,21 @@ volatile int gPortViewFillEdges = 1;
 static int sFilling;
 // The OAM slots the HUD took this frame (PortViewPlaceHud): the world's sprites come after.
 static unsigned int sHudSlots;
+
+// The frame PortViewMarkCentredScene was last called in (+1, 0 never).
+static unsigned int sCentredFrame;
+
+void PortViewMarkCentredScene(void)
+{
+    sCentredFrame = PortFrameCount() + 1u;
+}
+
+int PortViewCentredWide(void)
+{
+    // Marked this frame or the one before (the mark comes from the game's update, before or after
+    // the lines of the frame are drawn).
+    return sFullView && gMainGameMode != GM_GAME_SCREEN && sCentredFrame != 0 && PortFrameCount() + 1u - sCentredFrame <= 1u;
+}
 
 void PortViewSetFullView(int on)
 {
