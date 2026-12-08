@@ -616,10 +616,15 @@ int main(void)
         u64 now, tIn, t0, t1, t2, t3, tSave;
         static u64 lastT0, worstWork, worstGame;
         static unsigned lateFrames;
+        static bool skippedLast;
         u32 held, down;
 
-        // 60 steps a second from the screen: the GPU frame no longer waits for the refresh.
-        Video3dsPaceToScreen();
+        // 60 steps a second from the screen: the GPU frame no longer waits for the refresh. Not
+        // after a step whose drawing was skipped: the frame skip skips because the game is behind
+        // the clock, and only steps that do not wait catch it up (waiting, the game stayed behind
+        // and every frame was skipped: a black screen after a slow room change).
+        if (!skippedLast)
+            Video3dsPaceToScreen();
         tIn = svcGetSystemTick();
         gMain3dsPhase = MAIN3DS_INPUT;
         hidScanInput();
@@ -674,7 +679,8 @@ int main(void)
 
             if (skipMode != SETTINGS3DS_SKIP_OFF)
                 Video3dsOamTick();
-            if (FrameSkipThisStep(skipMode, &slept)) {
+            skippedLast = FrameSkipThisStep(skipMode, &slept);
+            if (skippedLast) {
                 Video3dsSkipFrame(slept);
             } else {
                 Video3dsRenderFrame();
