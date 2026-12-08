@@ -1176,6 +1176,59 @@ static void SetBatchOffset(float x, float y) {
     sLastOffsetY = y;
 }
 
+/* C3D_DrawElements writes ~15 registers one GPUCMD_Add call at a time after flushing the changed state, and on the
+ * Old 3DS that fixed part cost ~12 us of CPU a draw: ~1.1 ms a frame for the ~90 draws of a busy level, twice that
+ * with 3D (PLAN D18). DrawIndexed flushes the state the same way (C3Di_UpdateContext) and writes the same
+ * registers, in the same order, straight into the command buffer: citro3d's own sequence for indexed
+ * GPU_TRIANGLES with 16-bit indices (C3D_DrawElements in citro3d's base.c), which is all this file draws.
+ * The first draw on a target still goes through citro3d, which marks the target drawn on so that it is flushed
+ * when the next target is bound; the target does not change within DrawOutput, so later draws need no mark. */
+extern void C3Di_UpdateContext(void);
+static bool sDirectDraws, sDirectDrawsOk;
+/* sIndices' physical address from the bound vertex buffers' base: the index buffer register holds the offset. */
+static u32 sIndexOffset;
+
+static void BeginIndexedDraws(const C3D_BufInfo* buffers) {
+    const u32 indices = osConvertVirtToPhys(sIndices);
+    sIndexOffset = indices - buffers->base_paddr;
+    /* citro3d checks only that the indices lie above the base (0x18000000, VRAM; they are in FCRAM); the
+     * register's offset field is 28 bits wide, bit 31 the index size. */
+    sDirectDrawsOk = indices >= buffers->base_paddr && indices - buffers->base_paddr < 0x10000000u;
+    sDirectDraws = false;
+}
+
+static void EndIndexedDraws(void) {
+    sDirectDraws = sDirectDrawsOk = false;
+}
+
+static void DrawIndexed(unsigned count, unsigned firstIndex) {
+    if (!sDirectDraws || gpuCmdBufOffset + 30u > gpuCmdBufSize) {
+        C3D_DrawElements(GPU_TRIANGLES, (int)count, C3D_UNSIGNED_SHORT, sIndices + firstIndex);
+        sDirectDraws = sDirectDrawsOk;
+        return;
+    }
+    C3Di_UpdateContext();
+    u32* cmd = gpuCmdBuf + gpuCmdBufOffset;
+#define DRAW_WRITE(reg, mask, value) (cmd[0] = (value), cmd[1] = (u32)(reg) | ((u32)(mask) << 16u), cmd += 2)
+    DRAW_WRITE(GPUREG_PRIMITIVE_CONFIG, 0x2, GPU_GEOMETRY_PRIM);
+    DRAW_WRITE(GPUREG_RESTART_PRIMITIVE, 0xf, 1);
+    DRAW_WRITE(GPUREG_INDEXBUFFER_CONFIG, 0xf, (sIndexOffset + firstIndex * 2u) | (1u << 31)); /* 16-bit indices */
+    DRAW_WRITE(GPUREG_NUMVERTICES, 0xf, count);
+    DRAW_WRITE(GPUREG_VERTEX_OFFSET, 0xf, 0);
+    DRAW_WRITE(GPUREG_GEOSTAGE_CONFIG, 0x2, 0x100);
+    DRAW_WRITE(GPUREG_GEOSTAGE_CONFIG2, 0x2, 0x100);
+    DRAW_WRITE(GPUREG_START_DRAW_FUNC0, 0x1, 0);
+    DRAW_WRITE(GPUREG_DRAWELEMENTS, 0xf, 1);
+    DRAW_WRITE(GPUREG_START_DRAW_FUNC0, 0x1, 1);
+    DRAW_WRITE(GPUREG_GEOSTAGE_CONFIG, 0x2, 0);
+    DRAW_WRITE(GPUREG_GEOSTAGE_CONFIG2, 0x2, 0);
+    DRAW_WRITE(GPUREG_VTX_FUNC, 0xf, 1);
+    DRAW_WRITE(GPUREG_PRIMITIVE_CONFIG, 0x8, 0);
+    DRAW_WRITE(GPUREG_PRIMITIVE_CONFIG, 0x8, 0);
+#undef DRAW_WRITE
+    gpuCmdBufOffset += 30u;
+}
+
 /* Counted so the log can show the stall condition was actually present and is
  * now being skipped, rather than leaving that as an inference. */
 static unsigned long long sEmptyDrawsSkipped;
@@ -1247,8 +1300,7 @@ static void DrawBatch(const PpuGpu3DSBatch* batch) {
         right = movedRight > (int)sPreparedWidth ? sPreparedWidth : (movedRight < 0 ? 0u : (u32)movedRight);
     }
     SetScissorCached(left, top, right, bottom);
-    C3D_DrawElements(GPU_TRIANGLES, (int)batch->indexCount,
-                     C3D_UNSIGNED_SHORT, sIndices + batch->firstIndex);
+    DrawIndexed(batch->indexCount, batch->firstIndex);
 }
 
 static bool FinishDraw(bool rendered, uint64_t startTick) {
@@ -1300,8 +1352,7 @@ static void ClearStencilPlane(void) {
     CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_DEPTH);
     CachedStencilTest(true, GPU_ALWAYS, 0, 0xff, 0xff);
     CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_REPLACE);
-    C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT,
-                     sIndices + PPU_GPU3DS_CLEAR_FIRST_INDEX);
+    DrawIndexed(6, PPU_GPU3DS_CLEAR_FIRST_INDEX);
 }
 
 /* What a DrawOutput call draws. ALL: the whole frame. BASE: only the layers on the screen plane,
@@ -1382,7 +1433,7 @@ static void CopyLeftOutput(void) {
     CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
     SetBatchOffset(0.0f, 0.0f);
     SetScissorCached(0, sViewportOffset, sPreparedWidth, sViewportOffset + sPreparedHeight);
-    C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT, sIndices + PPU_GPU3DS_COPY_FIRST_INDEX);
+    DrawIndexed(6, PPU_GPU3DS_COPY_FIRST_INDEX);
 }
 
 /* Depth back to the clear value, stencil kept: the sprites in front pick their order among themselves again
@@ -1394,7 +1445,7 @@ static void ClearDepthPlane(void) {
     CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
     CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
     CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_DEPTH);
-    C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT, sIndices + PPU_GPU3DS_CLEAR_FIRST_INDEX);
+    DrawIndexed(6, PPU_GPU3DS_CLEAR_FIRST_INDEX);
 }
 
 /* A background layer that stands out of the screen leaves, where it moves, a strip of whatever is under it: a hole
@@ -1510,7 +1561,7 @@ static void DrawZoneBatch(const PpuGpu3DSBatch* batch, const ZoneDepth3DSRect* z
     const u32 top = flipped ? yOffset + sPreparedHeight - (u32)cut.bottom : yOffset + (u32)cut.top;
     const u32 bottom = flipped ? yOffset + sPreparedHeight - (u32)cut.top : yOffset + (u32)cut.bottom;
     SetScissorCached((u32)cut.left, top, (u32)cut.right, bottom);
-    C3D_DrawElements(GPU_TRIANGLES, (int)batch->indexCount, C3D_UNSIGNED_SHORT, sIndices + batch->firstIndex);
+    DrawIndexed(batch->indexCount, batch->firstIndex);
 }
 
 /* The zones anchored at batch `index`, just drawn. */
@@ -1552,6 +1603,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
     C3D_BindProgram(&sProgram);
     C3D_SetAttrInfo(&sAttributes);
     C3D_SetBufInfo(&sBufferInfo[sBuildBuffer]);
+    BeginIndexedDraws(&sBufferInfo[sBuildBuffer]);
     C3D_CullFace(GPU_CULL_NONE);
     /* Nothing about the previous frame's state survives here. */
     sLastOffsetX = 1.0f;
@@ -1673,7 +1725,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
         CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
         SetBatchOffset(0.0f, 0.0f);
         SetScissorCached(0, yOffset, sPreparedWidth, yOffset + sPreparedHeight);
-        C3D_DrawElements(GPU_TRIANGLES, (int)sIrisIndexCount, C3D_UNSIGNED_SHORT, sIndices + sIrisFirstIndex);
+        DrawIndexed(sIrisIndexCount, sIrisFirstIndex);
     }
 
     /* A uniform screen fade (docs/gpu-fade.md): the picture above was drawn from
@@ -1697,8 +1749,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
         CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
         SetBatchOffset(0.0f, 0.0f);
         SetScissorCached(0, yOffset, sPreparedWidth, yOffset + sPreparedHeight);
-        C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT,
-                         sIndices + PPU_GPU3DS_CLEAR_FIRST_INDEX);
+        DrawIndexed(6, PPU_GPU3DS_CLEAR_FIRST_INDEX);
     }
 
     for (int stage = 0; stage < 4; ++stage)
@@ -1718,6 +1769,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
     C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
     sScissorKeyLow = 0xffffffffu;
     sScissorKeyHigh = 0xffffffffu;
+    EndIndexedDraws();
     return true;
 }
 
