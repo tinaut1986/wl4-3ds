@@ -923,6 +923,50 @@ static u32 Coefficient8(unsigned coefficient) {
  * where the presenter samples it. */
 static u32 sViewportOffset;
 
+/* The alpha, depth and stencil tests the same way: citro3d marks its whole "effect" state dirty on any of these
+ * calls and writes all of its registers again before the next draw, and the draw loops set them for every batch
+ * though consecutive batches mostly want the same. With 3D the escape draws ~180 batches a frame (a base and one
+ * pass in front for each eye), and that command writing was the Old 3DS's CPU work that kept it under 60 (PLAN
+ * D18). Every call in this file goes through
+ * these; the keys are forgotten (ForgetTestState) wherever the TEV and blend keys are, since citro2d sets the
+ * same state between frames. */
+static uint32_t sAlphaTestKey = 0xffffffffu, sDepthTestKey = 0xffffffffu, sStencilOpKey = 0xffffffffu;
+static uint64_t sStencilTestKey = ~0ull;
+
+static void ForgetTestState(void) {
+    sAlphaTestKey = sDepthTestKey = sStencilOpKey = 0xffffffffu;
+    sStencilTestKey = ~0ull;
+}
+
+static void CachedAlphaTest(bool enable, GPU_TESTFUNC function, int ref) {
+    const uint32_t key = (uint32_t)enable | ((uint32_t)function << 1u) | (((uint32_t)ref & 0xffu) << 8u);
+    if (key == sAlphaTestKey) return;
+    sAlphaTestKey = key;
+    C3D_AlphaTest(enable, function, ref);
+}
+
+static void CachedDepthTest(bool enable, GPU_TESTFUNC function, GPU_WRITEMASK writemask) {
+    const uint32_t key = (uint32_t)enable | ((uint32_t)function << 1u) | ((uint32_t)writemask << 8u);
+    if (key == sDepthTestKey) return;
+    sDepthTestKey = key;
+    C3D_DepthTest(enable, function, writemask);
+}
+
+static void CachedStencilTest(bool enable, GPU_TESTFUNC function, int ref, int inputMask, int writeMask) {
+    const uint64_t key = (uint64_t)enable | ((uint64_t)function << 1u) | (((uint64_t)ref & 0xffu) << 8u) |
+                         (((uint64_t)inputMask & 0xffu) << 16u) | (((uint64_t)writeMask & 0xffu) << 24u);
+    if (key == sStencilTestKey) return;
+    sStencilTestKey = key;
+    C3D_StencilTest(enable, function, ref, inputMask, writeMask);
+}
+
+static void CachedStencilOp(GPU_STENCILOP sfail, GPU_STENCILOP dfail, GPU_STENCILOP pass) {
+    const uint32_t key = (uint32_t)sfail | ((uint32_t)dfail << 8u) | ((uint32_t)pass << 16u);
+    if (key == sStencilOpKey) return;
+    sStencilOpKey = key;
+    C3D_StencilOp(sfail, dfail, pass);
+}
+
 static uint32_t sTevKey = 0xffffffffu;
 static uint32_t sBlendKey = 0xffffffffu;
 /* The scissor is reprogrammed per batch, and a frame can carry 391 of them
@@ -1069,18 +1113,18 @@ static void ResetBlend(const PpuGpu3DSBatch* batch) {
 
 static void SetWindowStencil(const PpuGpu3DSBatch* batch) {
     if (!Port_Config_GpuStencil()) {
-        C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
-        C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
+        CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+        CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
         return;
     }
     const unsigned region = BatchRegion(batch);
-    C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
+    CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
     if (region == 0u)
-        C3D_StencilTest(true, GPU_EQUAL, 0, 0x04, 0);
+        CachedStencilTest(true, GPU_EQUAL, 0, 0x04, 0);
     else if (region == 1u)
-        C3D_StencilTest(true, GPU_EQUAL, 0x04, 0x04, 0);
+        CachedStencilTest(true, GPU_EQUAL, 0x04, 0x04, 0);
     else
-        C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+        CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
 }
 
 /* Stencil bit 0x08 marks a pixel whose top layer so far is a second blend target. With the eyes
@@ -1096,8 +1140,8 @@ static unsigned sTarget2Bit = 0x08u, sTarget2WriteMask = 0x08u;
  * is exactly the band that came back as the clear colour. */
 static void SetColorStencil(const PpuGpu3DSBatch* batch) {
     if (!Port_Config_GpuStencil()) {
-        C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
-        C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
+        CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+        CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
         return;
     }
     const unsigned region = BatchRegion(batch);
@@ -1111,16 +1155,16 @@ static void SetColorStencil(const PpuGpu3DSBatch* batch) {
     if (alphaBranch) {
         mask |= sTarget2Bit;
         if (oldTarget) ref |= sTarget2Bit;
-        C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
+        CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
                       oldTarget == (batch->target2 != 0)
                               ? GPU_STENCIL_KEEP
                               : GPU_STENCIL_INVERT);
     } else {
         if (batch->target2) ref |= sTarget2WriteMask;
-        C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
+        CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
                       GPU_STENCIL_REPLACE);
     }
-    C3D_StencilTest(true, mask ? GPU_EQUAL : GPU_ALWAYS, ref, mask, sTarget2WriteMask);
+    CachedStencilTest(true, mask ? GPU_EQUAL : GPU_ALWAYS, ref, mask, sTarget2WriteMask);
 }
 
 /* The vertex shader adds this to every position; only map-space background
@@ -1248,14 +1292,14 @@ static void ClearStencilPlane(void) {
     SetBatchOffset(0.0f, 0.0f);
     const u32 yOffset = sViewportOffset;
     SetScissorCached(0, yOffset, sPreparedWidth, yOffset + sPreparedHeight);
-    C3D_AlphaTest(false, GPU_ALWAYS, 0);
+    CachedAlphaTest(false, GPU_ALWAYS, 0);
     /* Stencil and depth, no colour: the quad is at z = 0, the depth the target clear writes. The
      * right eye shares the left's depth-stencil (EnsureRightOutput), and both target clears are
      * queued before either eye's commands run, so the second eye would start from the first
      * eye's depth: sprites cut where the other eye's were. */
-    C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_DEPTH);
-    C3D_StencilTest(true, GPU_ALWAYS, 0, 0xff, 0xff);
-    C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_REPLACE);
+    CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_DEPTH);
+    CachedStencilTest(true, GPU_ALWAYS, 0, 0xff, 0xff);
+    CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_REPLACE);
     C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT,
                      sIndices + PPU_GPU3DS_CLEAR_FIRST_INDEX);
 }
@@ -1324,6 +1368,7 @@ static void CopyLeftOutput(void) {
     C3D_TexEnvSrc(env, C3D_Both, GPU_TEXTURE0, GPU_TEXTURE0, GPU_TEXTURE0);
     C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
     sTevKey = 0xffffffffu;
+    ForgetTestState();
     sTintKey = 0xffffffffu;
     sTevTintAdd = sTevTintSub = 0xffffffffu;
     C3D_TexSetFilter(&sOutputTexture, GPU_NEAREST, GPU_NEAREST);
@@ -1332,9 +1377,9 @@ static void CopyLeftOutput(void) {
     C3D_BlendingColor(0);
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
     sBlendKey = 0xffffffffu;
-    C3D_AlphaTest(false, GPU_ALWAYS, 0);
-    C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
-    C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
+    CachedAlphaTest(false, GPU_ALWAYS, 0);
+    CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+    CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
     SetBatchOffset(0.0f, 0.0f);
     SetScissorCached(0, sViewportOffset, sPreparedWidth, sViewportOffset + sPreparedHeight);
     C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT, sIndices + PPU_GPU3DS_COPY_FIRST_INDEX);
@@ -1345,10 +1390,10 @@ static void CopyLeftOutput(void) {
 static void ClearDepthPlane(void) {
     SetBatchOffset(0.0f, 0.0f);
     SetScissorCached(0, sViewportOffset, sPreparedWidth, sViewportOffset + sPreparedHeight);
-    C3D_AlphaTest(false, GPU_ALWAYS, 0);
-    C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
-    C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
-    C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_DEPTH);
+    CachedAlphaTest(false, GPU_ALWAYS, 0);
+    CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+    CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
+    CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_DEPTH);
     C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT, sIndices + PPU_GPU3DS_CLEAR_FIRST_INDEX);
 }
 
@@ -1456,9 +1501,9 @@ static void DrawZoneBatch(const PpuGpu3DSBatch* batch, const ZoneDepth3DSRect* z
     ResetTev(batch);
     sTintLayer = -1;
     ResetBlend(batch);
-    C3D_AlphaTest(true, GPU_GREATER, 0);
+    CachedAlphaTest(true, GPU_GREATER, 0);
     SetColorStencil(batch);
-    C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
+    CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
     /* Lines in the target as DrawBatch has them: flipped, except with gpu_scissor_mode 2. */
     const u32 yOffset = sViewportOffset;
     const bool flipped = Port_Config_GpuScissorMode() != 2;
@@ -1513,6 +1558,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
     sLastOffsetY = 1.0f;
     SetBatchOffset(0.0f, 0.0f);
     sTevKey = 0xffffffffu;
+    ForgetTestState();
     sBlendKey = 0xffffffffu;
     sTintKey = 0xffffffffu;
     sTevTintAdd = sTevTintSub = 0xffffffffu;
@@ -1551,10 +1597,10 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
         if (!batch->objWindow || front) continue; /* DrawEyesOverBase: the OBJ windows are all in the base */
         ResetTev(batch);
         ResetBlend(batch);
-        C3D_AlphaTest(true, GPU_GREATER, 0);
-        C3D_DepthTest(true, GPU_ALWAYS, (GPU_WRITEMASK)0);
-        C3D_StencilTest(true, GPU_ALWAYS, 0x04, 0xff, 0x04);
-        C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
+        CachedAlphaTest(true, GPU_GREATER, 0);
+        CachedDepthTest(true, GPU_ALWAYS, (GPU_WRITEMASK)0);
+        CachedStencilTest(true, GPU_ALWAYS, 0x04, 0xff, 0x04);
+        CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
                       GPU_STENCIL_REPLACE);
         DrawBatch(batch);
     }
@@ -1565,9 +1611,9 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
         if (IsPainterBatch(batch)) continue; /* no depth: it is drawn in the order the list has them */
         ResetTev(batch);
         ResetBlend(batch);
-        C3D_AlphaTest(true, GPU_GREATER, 0);
+        CachedAlphaTest(true, GPU_GREATER, 0);
         SetWindowStencil(batch);
-        C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_DEPTH);
+        CachedDepthTest(true, GPU_GREATER, GPU_WRITE_DEPTH);
         DrawBatch(batch);
     }
 
@@ -1577,22 +1623,22 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
         if (batch->layer == PPU_GPU3DS_BACKDROP) {
             ResetTev(batch);
             ResetBlend(batch);
-            C3D_AlphaTest(false, GPU_ALWAYS, 0);
-            C3D_DepthTest(true, GPU_ALWAYS, (GPU_WRITEMASK)0);
-            C3D_StencilTest(true, GPU_ALWAYS, sTarget2WriteMask, 0, sTarget2WriteMask);
-            C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
+            CachedAlphaTest(false, GPU_ALWAYS, 0);
+            CachedDepthTest(true, GPU_ALWAYS, (GPU_WRITEMASK)0);
+            CachedStencilTest(true, GPU_ALWAYS, sTarget2WriteMask, 0, sTarget2WriteMask);
+            CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP,
                           GPU_STENCIL_REPLACE);
             DrawBatch(batch);
             continue;
         }
         ResetTev(batch);
         ResetBlend(batch);
-        C3D_AlphaTest(true, GPU_GREATER, 0);
+        CachedAlphaTest(true, GPU_GREATER, 0);
         SetColorStencil(batch);
         if (batch->layer == PPU_GPU3DS_OBJ)
-            C3D_DepthTest(true, IsPainterBatch(batch) ? GPU_ALWAYS : GPU_EQUAL, GPU_WRITE_COLOR);
+            CachedDepthTest(true, IsPainterBatch(batch) ? GPU_ALWAYS : GPU_EQUAL, GPU_WRITE_COLOR);
         else
-            C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
+            CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
         if (pass != PASS_BASE && IsGhostBatch(batch)) {
             sNoShift = true;
             DrawBatch(batch);
@@ -1622,9 +1668,9 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
                                      (((b << 3u) | (b >> 2u)) << 16u) | 0xff000000u);
         C3D_BlendingColor(0);
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
-        C3D_AlphaTest(false, GPU_ALWAYS, 0);
-        C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
-        C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
+        CachedAlphaTest(false, GPU_ALWAYS, 0);
+        CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+        CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
         SetBatchOffset(0.0f, 0.0f);
         SetScissorCached(0, yOffset, sPreparedWidth, yOffset + sPreparedHeight);
         C3D_DrawElements(GPU_TRIANGLES, (int)sIrisIndexCount, C3D_UNSIGNED_SHORT, sIndices + sIrisFirstIndex);
@@ -1646,9 +1692,9 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
         C3D_BlendingColor(0);
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
                        GPU_ZERO, GPU_ONE);
-        C3D_AlphaTest(false, GPU_ALWAYS, 0);
-        C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
-        C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
+        CachedAlphaTest(false, GPU_ALWAYS, 0);
+        CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+        CachedDepthTest(true, GPU_ALWAYS, GPU_WRITE_COLOR);
         SetBatchOffset(0.0f, 0.0f);
         SetScissorCached(0, yOffset, sPreparedWidth, yOffset + sPreparedHeight);
         C3D_DrawElements(GPU_TRIANGLES, 6, C3D_UNSIGNED_SHORT,
@@ -1660,10 +1706,10 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
     C3D_BlendingColor(0);
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO,
                    GPU_ONE, GPU_ZERO);
-    C3D_AlphaTest(false, GPU_ALWAYS, 0);
-    C3D_StencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
-    C3D_StencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
-    C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_ALL);
+    CachedAlphaTest(false, GPU_ALWAYS, 0);
+    CachedStencilOp(GPU_STENCIL_KEEP, GPU_STENCIL_KEEP, GPU_STENCIL_KEEP);
+    CachedStencilTest(false, GPU_ALWAYS, 0, 0xff, 0);
+    CachedDepthTest(false, GPU_ALWAYS, GPU_WRITE_ALL);
     /* Scissor state is global Citro3D state, not render-target state.  Leaving
      * the last GBA scanline band active clips Citro2D's following top-screen
      * pass at screen x=240: this is why the end of DUMP SAVED was missing.
