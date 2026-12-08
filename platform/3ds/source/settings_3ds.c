@@ -15,7 +15,6 @@ static struct Settings3ds sSettings = {
     .fullView = false,
     .pixelPerfect = false,
     .frameSkip = SETTINGS3DS_SKIP_AUTO,
-    .stereo3d = true,
 };
 
 static void Apply(void)
@@ -36,7 +35,6 @@ static void Save(void)
     fprintf(f, "full_view=%d\n", sSettings.fullView ? 1 : 0);
     fprintf(f, "pixel_perfect=%d\n", sSettings.pixelPerfect ? 1 : 0);
     fprintf(f, "frame_skip=%d\n", sSettings.frameSkip);
-    fprintf(f, "stereo_3d=%d\n", sSettings.stereo3d ? 1 : 0);
     if (fclose(f) != 0) {
         Os3dsLogQuiet("settings: the write failed");
         return;
@@ -60,8 +58,6 @@ void Settings3dsLoad(void)
                 sSettings.pixelPerfect = value != 0;
             else if (sscanf(line, "frame_skip=%d", &value) == 1 && value >= 0 && value < SETTINGS3DS_SKIP_MODES)
                 sSettings.frameSkip = (unsigned char)value;
-            else if (sscanf(line, "stereo_3d=%d", &value) == 1)
-                sSettings.stereo3d = value != 0;
         }
         fclose(f);
     }
@@ -92,11 +88,5 @@ void Settings3dsSetFrameSkip(unsigned mode)
     if (mode >= SETTINGS3DS_SKIP_MODES)
         return;
     sSettings.frameSkip = (unsigned char)mode;
-    Save();
-}
-
-void Settings3dsSetStereo3d(bool on)
-{
-    sSettings.stereo3d = on;
     Save();
 }

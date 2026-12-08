@@ -54,7 +54,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
 | `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06), the second (D16, D17: escape scene 59-60 fps with the GPU tint) on 2026-12-07; neither pushed. PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
-| `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, `stereo_3d` setting, SITE STEREO | from `staging` 2026-12-08, not merged; both eyes checked on the New 3DS (forced), Old 2DS timing pending |
+| `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, no option (the slider is the switch, owner), SITE STEREO | from `staging` 2026-12-08, not merged; both eyes checked on the New 3DS (forced), Old 2DS timing pending |
 
 ## Decisions log
 

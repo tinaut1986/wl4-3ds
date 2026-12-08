@@ -18,7 +18,6 @@
 #include "bottom_game_3ds.h"
 #include "os_3ds.h"
 #include "port_ppu_gpu_3ds_model.h"
-#include "settings_3ds.h"
 
 // Pixels at the full slider (positive: out of the screen), by GBA priority.
 static const signed char kBgDepth[4] = { 0, -3, -6, -10 };
@@ -35,16 +34,15 @@ bool Stereo3DS_Forced(void) { return gStereo3dsForce != 0; }
 
 void Stereo3DS_BeginFrame(void)
 {
-    const bool setting = Settings3dsGet()->stereo3d;
     static int lastLogged = -1;
 
     sForce = gStereo3dsForce != 0;
     sSlider = sForce ? 1.0f : osGet3DSliderState();
-    sActive = setting && sSlider > 0.0f;
+    sActive = sSlider > 0.0f;
     sScene = BottomGamePlaying() != 0;
     sHasDepth = sActive && sScene;
     if ((int)sActive != lastLogged) {
-        Os3dsLogQuiet("stereo: setting %d, slider %d%%, %s", setting, (int)(sSlider * 100.0f), sActive ? "3D on" : "2D");
+        Os3dsLogQuiet("stereo: slider %d%%, %s", (int)(sSlider * 100.0f), sActive ? "3D on" : "2D");
         lastLogged = sActive;
     }
 }

@@ -1,5 +1,5 @@
 /* The platform services the GPU renderer imported from zelda-tmc-3ds expects (platform_3ds.h,
- * stereo_3ds.h, zone_depth_3ds.h, debug_log_3ds.h), for this port: no stereo 3D yet, no zone
+ * stereo_3ds.h, zone_depth_3ds.h, debug_log_3ds.h), for this port (stereo 3D: ../stereo_3ds.c): no zone
  * depth fixes (those are Minish Cap's per-room tables), the default renderer settings. */
 #include <3ds.h>
 

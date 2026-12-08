@@ -154,7 +154,7 @@ screen: the front one (the main layer) on the screen plane, the others 3, 6 and 
 the screen at the full slider; a sprite takes the depth of the layers just in front of it, so
 Wario and the enemies stand on the main layer's plane; the HUD (sprites at priority 0) 4 pixels
 out of the screen. Everything else (title, menus, the map, the pause screen) is flat in both eyes.
-`stereo_3d=0` in `settings.cfg` turns it off.
+There is no option to turn it off: the slider down is 2D (owner, 2026-12-08).
 
 ## Full View
 
