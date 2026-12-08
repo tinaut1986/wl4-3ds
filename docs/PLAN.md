@@ -54,6 +54,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
 | `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06), the second (D16, D17: escape scene 59-60 fps with the GPU tint) on 2026-12-07; neither pushed. PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
+| `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, `stereo_3d` setting, SITE STEREO | from `staging` 2026-12-08, not merged; both eyes checked on the New 3DS (forced), Old 2DS timing pending |
 
 ## Decisions log
 
@@ -334,7 +335,9 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - [ ] **P3.5** Stereoscopic 3D by layers (owner, 2026-12-05), as MZM and Mania: each BG layer and
   the sprites at their own depth with the 3D slider. The renderer already has the pieces from
   Minish Cap (`objDepth`, `bgDepthQ`, the right-eye texture, `stereo_3ds.h`); works with or
-  without Full View.
+  without Full View. First step (2026-12-08, `feat/stereo-3d`): the levels only, depth by
+  the GBA priority a layer is drawn at (front 0, then -3, -6, -10 px; sprites at the depth of the
+  layers just in front of them, the HUD +4), `platform/3ds/README.md`. Other scenes flat.
 
 ### P4 Audio
 
