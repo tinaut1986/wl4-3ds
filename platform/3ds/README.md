@@ -121,6 +121,9 @@ Makefile builds without it.
 - `SITE STATE`: frame, steps, fps (game steps a second), shown (frames drawn a second), Full View,
   the game's mode and sub-mode, `3d=` (0 2D, 1 3D with nothing off the screen plane, 2 3D with
   depth; `f` while `SITE STEREO` forces it).
+- `SITE POKE` on `gPpuGpu3DSSkipLayers` (address from `arm-none-eabi-nm wl4-3ds.elf`): bit n
+  leaves the renderer's layer n out (0-3 BG0-BG3, 4 OBJ, 5 backdrop), to time each layer's share
+  of the GPU (`gpu=` in SITE STATE).
 - `SITE STEREO <0|1>`: 1 makes the 3D slider read fully up, so a 2DS draws (and times) both eyes;
   0 reads the slider again.
 - `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses

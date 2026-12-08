@@ -1140,6 +1140,10 @@ unsigned long long PortPpuGpu3DS_EmptyDrawsSkipped(void) {
     return sEmptyDrawsSkipped;
 }
 
+/* Debug (SITE POKE): batches of the layers set here (bit n: PpuGpu3DSLayer n) are not drawn, to time each layer's
+ * share of the GPU's drawing (SITE STATE gpu=). */
+volatile uint8_t gPpuGpu3DSSkipLayers;
+
 static void DrawBatch(const PpuGpu3DSBatch* batch) {
     /* A zero-count draw never signals completion on PICA200: the GX queue's
      * interrupt count never reaches the number of entries queued, and the next
@@ -1149,6 +1153,7 @@ static void DrawBatch(const PpuGpu3DSBatch* batch) {
         ++sEmptyDrawsSkipped;
         return;
     }
+    if (gPpuGpu3DSSkipLayers & (1u << batch->layer)) return;
     if (batch->texture != sBoundTexture) {
         sBoundTexture = batch->texture;
         C3D_TexBind(0, batch->texture == 0                                   ? &sAtlas

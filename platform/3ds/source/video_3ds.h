@@ -37,6 +37,8 @@ void Video3dsGetStats(struct Video3dsStats *out);
 unsigned long long Video3dsTakeWaitTicks(void);
 // The part of that in the last Video3dsRenderFrame.
 unsigned long long Video3dsFrameWaitTicks(void);
+// Before each game step: waits for the screen's refresh unless one came since the last call.
+void Video3dsPaceToScreen(void);
 // The GPU's drawing time per frame since the last call, average and worst, in tenths of a ms.
 void Video3dsTakeGpuTimes(unsigned *averageTenths, unsigned *worstTenths);
 void Video3dsExit(void);

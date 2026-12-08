@@ -459,7 +459,7 @@ static bool FrameSkipThisStep(unsigned mode, u64 *sleptTicks)
         }
         return true;
     }
-    // AUTO: drawing waits for the screen, so the game is never ahead for long; a lead is dropped,
+    // AUTO: each step waits for the screen (Video3dsPaceToScreen), so the game is never ahead for long; a lead is dropped,
     // and only a step more than half a refresh late is skipped.
     if (drift > 0) {
         sSkipClock = now;
@@ -618,6 +618,8 @@ int main(void)
         static unsigned lateFrames;
         u32 held, down;
 
+        // 60 steps a second from the screen: the GPU frame no longer waits for the refresh.
+        Video3dsPaceToScreen();
         tIn = svcGetSystemTick();
         gMain3dsPhase = MAIN3DS_INPUT;
         hidScanInput();

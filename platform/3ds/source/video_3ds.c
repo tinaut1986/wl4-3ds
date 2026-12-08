@@ -50,8 +50,13 @@ bool PlatformGpu3DS_BeginCustomTop(void)
         return false;
     if (sFrameActive)
         return true;
-    // SYNCDRAW: the previous frame's drawing has retired before the builder reuses its buffers.
-    if (!C3D_FrameBegin(C3D_FRAME_SYNCDRAW))
+    // Waits for the previous frame's GPU work (drawing and transfers) to retire, so the builder can
+    // reuse its buffers; not for the screen: the loop waits for the refresh before the game step
+    // (Video3dsPaceToScreen). C3D_FRAME_SYNCDRAW also waited for the next refresh here, so the
+    // frame's commands and the GPU's drawing always started on a refresh and had to end before the
+    // next one: with both eyes of 3D (~12 ms of GPU on an Old 3DS) that was too short and the
+    // frame skip held 30 (PLAN D18).
+    if (!C3D_FrameBegin(0))
         return false;
     sFrameActive = true;
     return true;
@@ -291,6 +296,16 @@ static bool BeginTop(void)
     sWaitTicks += d;
     sFrameWaitTicks += d;
     return ok;
+}
+
+void Video3dsPaceToScreen(void)
+{
+    // At most one step a refresh: returns at once when a refresh has come since the last call
+    // (the event stays signalled until taken), so a late step does not wait for another one.
+    u64 t = svcGetSystemTick();
+
+    gspWaitForEvent(GSPGPU_EVENT_VBlank0, false);
+    sWaitTicks += svcGetSystemTick() - t;
 }
 
 unsigned long long Video3dsFrameWaitTicks(void)
