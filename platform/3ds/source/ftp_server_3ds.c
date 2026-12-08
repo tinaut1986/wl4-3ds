@@ -10,6 +10,7 @@
 #include "os_3ds.h"
 
 #include <3ds.h>
+#include <malloc.h>
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <errno.h>
@@ -605,6 +606,21 @@ bool FtpServer_Start(void)
     if (!sThread)
         sThread = threadCreate(FtpMain, NULL, 64 * 1024, priority, 0, false);
     if (!sThread) {
+        /* threadCreate takes its stack from the newlib heap: say how much was left (in the
+         * arena and still to grow into) and how many threads the process has running. */
+        extern char *fake_heap_end;
+        struct mallinfo heap = mallinfo();
+        char *top = (char *)sbrk(0);
+        Handle limit = 0;
+        ResourceLimitType type = RESLIMIT_THREAD;
+        s64 threadsMax = -1, threadsUsed = -1;
+        if (R_SUCCEEDED(svcGetResourceLimit(&limit, CUR_PROCESS_HANDLE))) {
+            svcGetResourceLimitLimitValues(&threadsMax, limit, &type, 1);
+            svcGetResourceLimitCurrentValues(&threadsUsed, limit, &type, 1);
+            svcCloseHandle(limit);
+        }
+        Os3dsLogQuiet("ftp: no thread: heap free %u + %u to grow, threads %lld of %lld", (unsigned)heap.fordblks,
+                      (unsigned)(fake_heap_end - top), (long long)threadsUsed, (long long)threadsMax);
         FtpServer_Stop();
         snprintf(sStatus, sizeof(sStatus), "no thread");
         return false;
