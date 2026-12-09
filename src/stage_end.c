@@ -8,6 +8,7 @@
 #include "main.h"
 #include "score.h"
 #ifdef PORTABLE
+#include "port/frame.h"
 #include "port/view.h"
 #endif
 
@@ -425,6 +426,51 @@ void InitStageEndAffine(void)
     gStageEndHorizontalDirection = 1;
 }
 
+#ifdef PORTABLE
+// Full View: the zoom's picture is the GBA's screen, smaller than the view. The room's own layers
+// stay instead (BG1 and BG2, its wall and floor; BG3, its swirl, standing for the picture's swirl),
+// with their scroll as the room left it, scaled by the picture's matrix about the same place
+// (port/view.h, PortViewSetLayerZoom); BG0, faded out by now, is left off.
+// UpdateStageEndAffineTransform put the picture in the view, so a view pixel's place in the room
+// is the picture's texel plus that offset. Called by both VBlank handlers of the zoom (this one,
+// then func_801C050's); 0 without Full View, where the GBA's picture is used.
+int PortStageEndWideZoom(void)
+{
+    // The room's BG1 and BG2 scroll as the zoom found it, kept for the zoom: the game takes BG1's
+    // registers for the swirl while it runs. Taken again when the last zoom frame is more than a
+    // second old: a new zoom.
+    static u16 sScroll[4];
+    static unsigned int sLastFrame;
+    struct PortViewZoom zoom = { 0 };
+    int x, y;
+
+    if (PortViewWidth() <= PORT_VIEW_GBA_WIDTH)
+        return 0;
+    if (sLastFrame == 0 || PortFrameCount() - sLastFrame > 60u) {
+        sScroll[0] = REG_BG1HOFS;
+        sScroll[1] = REG_BG1VOFS;
+        sScroll[2] = REG_BG2HOFS;
+        sScroll[3] = REG_BG2VOFS;
+    }
+    sLastFrame = PortFrameCount() | 1u;
+    zoom.hofs[1] = sScroll[0];
+    zoom.vofs[1] = sScroll[1];
+    zoom.hofs[2] = sScroll[2];
+    zoom.vofs[2] = sScroll[3];
+    PortViewGbaScreenOffset(&x, &y);
+    zoom.mask = 0x6;
+    zoom.pa = gBg2PA;
+    zoom.pb = gBg2PB;
+    zoom.pc = gBg2PC;
+    zoom.pd = gBg2PD;
+    zoom.x0 = gBg2X + x * 256;
+    zoom.y0 = gBg2Y + y * 256;
+    PortViewSetLayerZoom(&zoom);
+    REG_DISPCNT &= ~DISPCNT_BG0_ON;
+    return 1;
+}
+
+#endif
 void StageEndVBlank(void)
 {
     vu16* ioRegister;
@@ -437,6 +483,14 @@ void StageEndVBlank(void)
     ((vu32*)ioRegister)[1] = GBA_HW(0x07000000);
     ((vu32*)ioRegister)[2] = 0x84000100;
     ((vu32*)ioRegister)[2];
+
+#ifdef PORTABLE
+    if (PortStageEndWideZoom()) {
+        SetHBlankMode(0xE);
+        *(vu16*)GBA_HW(0x05000000) = 0;
+        return;
+    }
+#endif
 
     *(vu16*)GBA_HW(0x04000014) = 0;
     *(vu16*)GBA_HW(0x04000016) = 0;

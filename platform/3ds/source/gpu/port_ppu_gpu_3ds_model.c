@@ -3023,10 +3023,27 @@ static bool build_bg_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
  * the band's scroll; `shift` moves the source right of where it is drawn (the
  * HUD's right-hand buttons). The texture is transposed: u follows the map's
  * rows, v its columns. */
-static void emit_ring_quad(const PpuGpu3DSFrameView* frame, PpuGpu3DSCommandBuffer* cmd,
+static void emit_ring_quad(const PpuGpu3DSFrameView* frame, PpuGpu3DSCommandBuffer* cmd, unsigned bg,
                            const PpuGpu3DSBand* band, unsigned scrollX, unsigned scrollY,
                            int left, int right, int shift, size_t* vertexCursor, size_t* indexCursor) {
-    if (quad_room(cmd, vertexCursor, indexCursor)) {
+    if (((frame->zoomMask >> bg) & 1u) && quad_room(cmd, vertexCursor, indexCursor)) {
+        /* A zoomed layer (frame->zoomMask): each corner samples the ring where the matrix puts it;
+         * the mapping is affine, so the quad's two triangles draw it exactly. */
+        const float invWidth = 2.0f / (float)frame->width;
+        const float invHeight = 2.0f / (float)frame->height;
+        const int xs[4] = { left, right, right, left };
+        const int top = band->firstLine, bottom = band->firstLine + band->lineCount;
+        const int ys[4] = { top, top, bottom, bottom };
+        PpuGpu3DSVertex* const vertices = cmd->vertices + *vertexCursor;
+        for (unsigned k = 0; k < 4u; ++k) {
+            const float sx = (float)(frame->zoomX0 + frame->zoomPA * xs[k] + frame->zoomPB * ys[k]) * (1.0f / 256.0f);
+            const float sy = (float)(frame->zoomY0 + frame->zoomPC * xs[k] + frame->zoomPD * ys[k]) * (1.0f / 256.0f);
+            vertices[k] = (PpuGpu3DSVertex){
+                (float)xs[k] * invWidth - 1.0f, 1.0f - (float)ys[k] * invHeight, 0.0f,
+                PpuGpu3DS_PackUV((sy + (float)scrollY) * (1.0f / PPU_GPU3DS_RING_TEX_WIDTH)),
+                PpuGpu3DS_PackUV(1.0f - (sx + (float)scrollX - (float)shift) * (1.0f / PPU_GPU3DS_RING_TEX_HEIGHT)) };
+        }
+    } else if (quad_room(cmd, vertexCursor, indexCursor)) {
         const float invWidth = 2.0f / (float)frame->width;
         const float invHeight = 2.0f / (float)frame->height;
         const float x0 = (float)left * invWidth - 1.0f;
@@ -3375,7 +3392,7 @@ static bool build_text_bg(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
                     const typeof(map->ringPiece[0])* pc =
                             segMsg[seg] ? (const void*)&map->ringMsgPiece[piece] : &map->ringPiece[piece];
                     if (pc->variant != variant) continue;
-                    emit_ring_quad(frame, cmd, &part, scrollX, scrollY, pc->left, pc->right, pc->shift,
+                    emit_ring_quad(frame, cmd, bg, &part, scrollX, scrollY, pc->left, pc->right, pc->shift,
                                    vertexCursor, indexCursor);
                 }
                 if (*indexCursor == groupFirst) continue;
@@ -5216,7 +5233,7 @@ static bool build_text_bg_ring_group(const PpuGpu3DSFrameView* frame, PpuGpu3DSC
             for (unsigned piece = 0; piece < map->ringPieces; ++piece) {
                 const typeof(map->ringPiece[0])* pc = &map->ringPiece[piece];
                 if (pc->variant != variant) continue;
-                emit_ring_quad(frame, cmd, band, scrollX, scrollY, pc->left, pc->right, pc->shift, vertexCursor,
+                emit_ring_quad(frame, cmd, bg, band, scrollX, scrollY, pc->left, pc->right, pc->shift, vertexCursor,
                                indexCursor);
             }
         }

@@ -1,6 +1,8 @@
 #ifndef GUARD_PORT_VIEW_H
 #define GUARD_PORT_VIEW_H
 
+#include <stdint.h>
+
 // Full View: the game's view at 400x240 instead of the GBA's 240x160, one game pixel to one
 // screen pixel, showing more of the room around Wario. It is an option (off by default), and
 // it applies only to scenes that have the map for it (for now, the levels). Other scenes keep
@@ -39,6 +41,21 @@ int PortViewWindowY(int y);
 // would take around Wario in the shown part of the room, from the view's. Pictures the game draws
 // for the GBA's screen (the boss door's zoom, src/stage_end.c) go there.
 void PortViewGbaScreenOffset(int *x, int *y);
+
+// A zoom of some of the room's background layers (Full View): the boss door's zoom, which on the
+// GBA swaps the room for a picture of its screen, keeps the room's own layers across the view and
+// scales them as that picture would be (src/stage_end.c). A view pixel (x, y) shows the layer's
+// unzoomed view pixel ((x0 + pa*x + pb*y) >> 8, (y0 + pc*x + pd*y) >> 8), at the layer scroll
+// given here. Set each frame by the
+// game's VBlank; PortViewLayerZoom gives it while it was set in the last two frames (the 3DS draws on another
+// thread).
+struct PortViewZoom {
+    unsigned int mask;  // bit n: BGn
+    int32_t pa, pb, pc, pd, x0, y0;
+    uint16_t hofs[4], vofs[4];  // each layer's scroll, which the zoom keeps (not the registers')
+};
+void PortViewSetLayerZoom(const struct PortViewZoom *zoom);
+int PortViewLayerZoom(struct PortViewZoom *zoom);
 
 // The picture the frontend shows, in pixels.
 int PortViewCanvasWidth(void);

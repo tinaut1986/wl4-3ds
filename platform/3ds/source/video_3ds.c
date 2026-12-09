@@ -670,6 +670,39 @@ static bool FindBgTint(const uint16_t *palette, const uint16_t *base, int8_t tin
     return true;
 }
 
+// The boss door's zoom in a Full View (port/view.h, PortViewLayerZoom): the room's layers drawn
+// zoomed from their rings, at the scroll the zoom keeps for them. The lines' registers are this
+// frame's copy (ppu_lines_3ds.c), rewritten here for the zoomed layers.
+static void ZoomLayers(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines, int contentX, int contentY)
+{
+    struct PortViewZoom zoom;
+    uint8_t *io = (uint8_t *)lines->io;
+    int line;
+    unsigned int bg;
+
+    if (!PortViewLayerZoom(&zoom))
+        return;
+    for (bg = 0; bg < 4; bg++) {
+        if (!((zoom.mask >> bg) & 1u))
+            continue;
+        for (line = 0; line < lines->height; line++) {
+            uint8_t *row = io + (size_t)line * PPU_LINES_3DS_ROW + 0x10 + bg * 4;
+
+            row[0] = (uint8_t)zoom.hofs[bg];
+            row[1] = (uint8_t)(zoom.hofs[bg] >> 8);
+            row[2] = (uint8_t)zoom.vofs[bg];
+            row[3] = (uint8_t)(zoom.vofs[bg] >> 8);
+        }
+    }
+    view->zoomMask = (uint8_t)zoom.mask;
+    view->zoomPA = zoom.pa;
+    view->zoomPB = zoom.pb;
+    view->zoomPC = zoom.pc;
+    view->zoomPD = zoom.pd;
+    view->zoomX0 = zoom.x0 + zoom.pa * contentX + zoom.pb * contentY;
+    view->zoomY0 = zoom.y0 + zoom.pc * contentX + zoom.pd * contentY;
+}
+
 static void FillView(PpuGpu3DSFrameView *view, bool wide)
 {
     struct PpuLines3dsFrame lines;
@@ -751,6 +784,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         }
         view->objYNegative = sObjYNegative;
         view->objHidden = sObjParked;
+        ZoomLayers(view, &lines, contentX, contentY);
     }
 }
 

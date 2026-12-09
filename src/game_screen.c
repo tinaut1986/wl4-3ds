@@ -335,6 +335,10 @@ void func_801C050(void)
         REG_WIN1V = (gWindow.top << 8) | gWindow.bottom;
     }
     if (gStageExitType == 0x80) {
+#ifdef PORTABLE
+        if (PortStageEndWideZoom())
+            return;
+#endif
         REG_BG2PA = gBg2PA;
         REG_BG2PB = gBg2PB;
         REG_BG2PC = gBg2PC;

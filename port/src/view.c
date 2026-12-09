@@ -244,6 +244,23 @@ void PortViewGbaScreenOffset(int *x, int *y)
           (int)gBg1YPosition) / 4 + dy;
 }
 
+static struct PortViewZoom sZoom;
+static unsigned int sZoomFrame;  // PortFrameCount() + 1 when set; 0 never
+
+void PortViewSetLayerZoom(const struct PortViewZoom *zoom)
+{
+    sZoom = *zoom;
+    sZoomFrame = PortFrameCount() + 1u;
+}
+
+int PortViewLayerZoom(struct PortViewZoom *zoom)
+{
+    if (sZoomFrame == 0 || PortFrameCount() + 1u - sZoomFrame > 2u || !SceneIsWide())
+        return 0;
+    *zoom = sZoom;
+    return 1;
+}
+
 void PortViewFillOffset(int *dx, int *dy)
 {
     int on = SceneIsWide() && sFilling;

@@ -177,7 +177,9 @@ the sprites' full Y (`objYNegative`) and windows scaled from the GBA's 240x160 t
 (`windowsToViewEdges`, added to the renderer for this; the game gives Wario's place for a door's
 curtain in those coordinates, `PortViewWindowX/Y`, PLAN D21). Affine reference points step by
 each view line, as on the PC; a picture the game draws for the GBA's screen (the boss door's zoom)
-is placed where that screen is in the view (`PortViewGbaScreenOffset`, PLAN D22). The renderer is built for 400x240
+is placed where that screen is in the view (`PortViewGbaScreenOffset`, PLAN D22); in a Full View the
+boss door's zoom scales the room's own layers instead, each ring quad's texture coordinates taken
+from the zoom's matrix (`zoomMask`, PLAN D22). The renderer is built for 400x240
 (`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size.
 
 A room smaller than the view is drawn across all of it (`gPortViewFillEdges`, on; 0 by SITE POKE

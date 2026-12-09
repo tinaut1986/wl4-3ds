@@ -251,6 +251,11 @@ typedef struct PpuGpu3DSFrameView {
     VirtuaPPUMode1GbaMemory memory;
     const uint8_t* ioPerLine;
     const uint16_t* dispcntPerLine;
+    /* Text BGs drawn zoomed (bit n: BGn; the wl4 port's boss door, port/view.h PortViewZoom): a
+     * frame pixel (x, y) shows the layer's unzoomed pixel ((zoomX0 + zoomPA*x + zoomPB*y) >> 8,
+     * (zoomY0 + zoomPC*x + zoomPD*y) >> 8). Only from a ring; the layer's scroll is in ioPerLine. */
+    uint8_t zoomMask;
+    int32_t zoomPA, zoomPB, zoomPC, zoomPD, zoomX0, zoomY0;
     const int32_t* affineRefX;
     const int32_t* affineRefY;
     const uint16_t* wsShadow;
