@@ -7,6 +7,9 @@
 #include "interrupt_callbacks.h"
 #include "main.h"
 #include "score.h"
+#ifdef PORTABLE
+#include "port/view.h"
+#endif
 
 s32 RunCurrentPassageStageEnd(void);
 
@@ -369,6 +372,17 @@ void UpdateStageEndAffineTransform(void)
     gBg2X = (((gUnk_3003BF6 - (s16)gStageEndAffineOriginX) << 8) - (gBg2PA * gUnk_3003BF6)) - (gBg2PB * gUnk_3003BF5);
 
     gBg2Y = (((gUnk_3003BF5 - (s16)gStageEndAffineOriginY) << 8) - (gBg2PC * gUnk_3003BF6)) - (gBg2PD * gUnk_3003BF5);
+#ifdef PORTABLE
+    {
+        // Full View: the zoomed picture is the GBA's screen; it goes where that screen is in the
+        // view, so the door stays under Wario.
+        int x, y;
+
+        PortViewGbaScreenOffset(&x, &y);
+        gBg2X -= gBg2PA * x + gBg2PB * y;
+        gBg2Y -= gBg2PC * x + gBg2PD * y;
+    }
+#endif
 }
 
 void UpdateStageEndScale(void)

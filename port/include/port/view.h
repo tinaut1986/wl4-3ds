@@ -35,6 +35,10 @@ int PortViewHeight(void);
 // coordinates here, kept inside the screen. Outside a Full View they are the same.
 int PortViewWindowX(int x);
 int PortViewWindowY(int y);
+// Where the GBA's screen would be in the view, in view pixels: the camera the GBA's 240x160 one
+// would take around Wario in the shown part of the room, from the view's. Pictures the game draws
+// for the GBA's screen (the boss door's zoom, src/stage_end.c) go there.
+void PortViewGbaScreenOffset(int *x, int *y);
 
 // The picture the frontend shows, in pixels.
 int PortViewCanvasWidth(void);
