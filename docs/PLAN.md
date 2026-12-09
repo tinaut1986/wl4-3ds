@@ -56,7 +56,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06), the second (D16, D17: escape scene 59-60 fps with the GPU tint) on 2026-12-07; neither pushed. PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
 | `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, no option (the slider is the switch, owner), SITE STEREO | merged into `staging` 2026-12-09 and pushed (owner); both eyes checked on the New 3DS; 60 with 3D at 268 MHz after D18; Old 2DS escape with 3D at 60 (D18) |
 | `feat/edge-fill` | D19: small rooms drawn across a Full View (owner's test, walls by depth layers), the vortex's black screen fixed, the vortex across 400x240 with its spiral continued, 3D in the vortex | merged into `staging` 2026-12-09 and pushed (owner); first version of the edge fill for the first level, a couple of things to correct (owner) |
-| `fix/boss-full-view` | D22: the boss's arena centred, the boss door's zoom under Wario, 3DS affine fixes (256 colours, per view line) | for the owner to check on the Old 2DS (dev.1.66 installed) |
+| `fix/boss-full-view` | D22: the boss's arena centred, the boss door's zoom under Wario, 3DS affine fixes (256 colours, per view line), fine mosaics left out of a Full View, SITE GPU | for the owner to check on the Old 2DS (dev.1.68 installed) |
 | `feat/door-full-view` | D20, D21: the door opening across 400x240 from its own tiles, Full View OFF/ON/ON + AI (Wario's body from the owner's generated picture, ON + AI only), level windows scaled to the view (the door curtain on Wario) | merged into `staging` 2026-12-09; entering and leaving the Item Shop checked on the Old 2DS (owner) |
 
 ## Decisions log
@@ -75,6 +75,13 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
     on the GBA); the zoom leaves it clear and came out as 16-colour garbage.
   - The 3DS moved the affine reference points on once a GBA line, so in a 240-line view the picture
     was stretched 1.5 times; they now move on each view line, as on the PC.
+  - Owner, after those: the screen then froze for about two seconds and the boss's room appeared
+    all at once. BG1's mosaic during the zoom is a quad a block; a 2x2 or 3x3 mosaic across
+    400x240 overflowed the vertex buffer, the frames were dropped and the screen held the last
+    one (the zoom, the fade to black and the boss's room fading in were never shown). A layer
+    whose mosaic would need more than 10,000 quads is now drawn without it (`bg_mosaic_on`), so
+    across a Full View the mosaic shows from 4x4 blocks. `SITE GPU` gives the frames the renderer
+    could not build and why.
 
 - **D21 (2026-12-09) Windows in a level's Full View are scaled.** Owner: the curtain of a door
   (the shop's, any room's) looked wrong in Full View. The game opens WIN1 as a point at Wario's
