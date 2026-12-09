@@ -24,6 +24,7 @@
 #include "port/profile.h"
 #include "port/view.h"
 #include "ppu_lines_3ds.h"
+#include "settings_3ds.h"
 #include "stereo_3ds.h"
 #include "video_3ds.h"
 
@@ -726,7 +727,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
             view->affinePicture = VortexPicture((uint16_t)(lines.io[0x0C] | lines.io[0x0D] << 8),
                                                 &view->affinePictureVersion);
         CentreOam(view->memory.oam_mem);
-        if (door != NULL)
+        if (door != NULL && Settings3dsGet()->aiArt)
             DoorWario(view->frameDispcnt);
         view->memory.oam_mem = sOamCentred;
         view->objYWrap = 256;

@@ -72,8 +72,10 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   outside the repository: template, context, palette, prompt). `platform/3ds/tools/door_art.py`
   keeps only the generated pixels, in his palette's indices (`source/door_art.c`), and the frontend
   draws them as more sprites with his matrix, in free OBJ tiles of the VRAM copy, only over the
-  sprite the art was made for (a digest of its tiles). The first generated art is the one in use
-  (owner: not quite what was expected, but only a part shows).
+  sprite the art was made for (a digest of its tiles). In use: the owner's second picture, the
+  black lines inside the arms turned dark red as the shoulders' (owner). Generated parts show
+  only with Full View **ON + AI** (`ai_art`, off by default; owner: WIDE and WIDE + AI as in MZM);
+  plain ON widens with the game's data only and leaves Wario cut at his shoulders.
 
 - **D19 (2026-12-09) Small rooms across the view; the vortex in Full View and 3D.** Owner's test:
   a room smaller than a Full View drawn across all of it instead of centred in black

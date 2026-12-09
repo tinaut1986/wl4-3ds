@@ -46,6 +46,8 @@ button flashes and once a second. Five icon tabs, chosen by touch:
   each asking for a second tap.
 - **OPTIONS**: Full View, the picture size and the frame skip as buttons, kept in `settings.cfg`
   in the data folder (`source/settings_3ds.c`, one `key=value` a line); the shortcuts; the version.
+  Full View cycles **OFF**, **ON** (widened with the game's own data only) and **ON + AI**
+  (`ai_art=1`: also the parts generated with an AI, the door opening's Wario; off by default).
   Frame skip (`frame_skip`, as MZM's): **AUTO** (default) does not draw a frame when the game has
   fallen behind real time, so a slow scene judders instead of slowing the game down; **30 FPS**
   draws every other frame, paced; **OFF** draws every frame. The game always runs 60 steps a
@@ -189,7 +191,7 @@ the view and continue the brick wall, the arch and the floor past it from their 
 (`DoorVram`), and scales the game's opening and closing window to the view (`win0Lines`). Wario's
 back, which the game's sprite has only down to his shoulders, is continued by generated art
 (`source/door_art.c`, made by `tools/door_art.py` from the picture the AI drew, PLAN D20), drawn as
-extra sprites with his scale (`DoorWario`).
+extra sprites with his scale (`DoorWario`), with Full View's **ON + AI** only.
 
 ## Building
 

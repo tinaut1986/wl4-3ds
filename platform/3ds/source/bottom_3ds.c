@@ -70,7 +70,7 @@ static const char *const kDifficulty[3] = { "NORMAL", "HARD", "S-HARD" };
 struct Shown {
     uint8_t tab, mapPassage;
     struct BottomGame game;
-    uint8_t fullView, pixelPerfect, frameSkip;
+    uint8_t fullView, aiArt, pixelPerfect, frameSkip;
     char debug[DEBUG_LINES][DEBUG_WIDTH];
     char notice[48];  // an FTP install in progress, shown on every tab
     char log[LOG_LINES][LOG_WIDTH];
@@ -298,8 +298,18 @@ static void TapOptions(int x, int y)
 {
     const struct Settings3ds *settings = Settings3dsGet();
 
-    if (Hit(OptionBox(0), x, y))
-        Settings3dsSetFullView(!settings->fullView);
+    if (Hit(OptionBox(0), x, y)) {
+        // OFF, ON (the game's own data), ON + AI (generated parts too), OFF.
+        if (!settings->fullView) {
+            Settings3dsSetAiArt(false);
+            Settings3dsSetFullView(true);
+        } else if (!settings->aiArt) {
+            Settings3dsSetAiArt(true);
+        } else {
+            Settings3dsSetAiArt(false);
+            Settings3dsSetFullView(false);
+        }
+    }
     else if (Hit(OptionBox(1), x, y))
         Settings3dsSetPixelPerfect(!settings->pixelPerfect);
     else if (Hit(OptionBox(2), x, y))
@@ -544,6 +554,7 @@ static void Gather(struct Shown *s)
     if (sMapFollow)
         s->mapPassage = s->game.passage;
     s->fullView = settings->fullView;
+    s->aiArt = settings->aiArt;
     s->pixelPerfect = settings->pixelPerfect;
     s->frameSkip = settings->frameSkip;
     memcpy(s->debug, sDebug, sizeof(s->debug));
@@ -957,7 +968,8 @@ static void DrawOptions(const struct Shown *s)
     };
 
     Panel(6, TOP, 308, 142, "DISPLAY");
-    OptionRow(0, "FULL VIEW", "LEVELS AT 400X240  1:1", s->fullView ? "ON" : "OFF", s->fullView);
+    OptionRow(0, "FULL VIEW", s->fullView && s->aiArt ? "400X240, SOME PARTS BY AI" : "LEVELS AT 400X240  1:1",
+              !s->fullView ? "OFF" : s->aiArt ? "ON + AI" : "ON", s->fullView);
     OptionRow(1, "PICTURE SIZE", "OTHER SCREENS", s->pixelPerfect ? "1:1" : "1.5X", s->pixelPerfect);
     OptionRow(2, "FRAME SKIP", kSkipDetail[s->frameSkip % SETTINGS3DS_SKIP_MODES],
               kSkip[s->frameSkip % SETTINGS3DS_SKIP_MODES], s->frameSkip != SETTINGS3DS_SKIP_OFF);

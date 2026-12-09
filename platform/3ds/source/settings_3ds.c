@@ -13,6 +13,7 @@
 
 static struct Settings3ds sSettings = {
     .fullView = false,
+    .aiArt = false,
     .pixelPerfect = false,
     .frameSkip = SETTINGS3DS_SKIP_AUTO,
 };
@@ -33,6 +34,7 @@ static void Save(void)
         return;
     }
     fprintf(f, "full_view=%d\n", sSettings.fullView ? 1 : 0);
+    fprintf(f, "ai_art=%d\n", sSettings.aiArt ? 1 : 0);
     fprintf(f, "pixel_perfect=%d\n", sSettings.pixelPerfect ? 1 : 0);
     fprintf(f, "frame_skip=%d\n", sSettings.frameSkip);
     if (fclose(f) != 0) {
@@ -54,6 +56,8 @@ void Settings3dsLoad(void)
             int value;
             if (sscanf(line, "full_view=%d", &value) == 1)
                 sSettings.fullView = value != 0;
+            else if (sscanf(line, "ai_art=%d", &value) == 1)
+                sSettings.aiArt = value != 0;
             else if (sscanf(line, "pixel_perfect=%d", &value) == 1)
                 sSettings.pixelPerfect = value != 0;
             else if (sscanf(line, "frame_skip=%d", &value) == 1 && value >= 0 && value < SETTINGS3DS_SKIP_MODES)
@@ -73,6 +77,12 @@ void Settings3dsSetFullView(bool on)
 {
     sSettings.fullView = on;
     Apply();
+    Save();
+}
+
+void Settings3dsSetAiArt(bool on)
+{
+    sSettings.aiArt = on;
     Save();
 }
 

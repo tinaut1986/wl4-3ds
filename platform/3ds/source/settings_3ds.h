@@ -17,6 +17,9 @@ enum Settings3dsFrameSkip {
 
 struct Settings3ds {
     bool fullView;      // the levels at 400x240, 1:1 (port/include/port/view.h)
+    // With Full View, the parts of scenes that the game never drew, made with a generative AI (the
+    // door opening's Wario, PLAN D20). Off: those scenes are widened with the game's own data only.
+    bool aiArt;
     bool pixelPerfect;  // 240x160 screens at 1:1 instead of 1.5x
     unsigned char frameSkip;  // enum Settings3dsFrameSkip
 };
@@ -26,6 +29,7 @@ void Settings3dsLoad(void);
 const struct Settings3ds *Settings3dsGet(void);
 // Changes one option, applies it at once and writes the file.
 void Settings3dsSetFullView(bool on);
+void Settings3dsSetAiArt(bool on);
 void Settings3dsSetPixelPerfect(bool on);
 void Settings3dsSetFrameSkip(unsigned mode);
 
