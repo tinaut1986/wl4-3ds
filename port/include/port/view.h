@@ -29,6 +29,12 @@ int PortViewFullViewOption(void);
 // The view the game draws, in pixels.
 int PortViewWidth(void);
 int PortViewHeight(void);
+// Full View: the windows the game opens over a level stay in the GBA screen's coordinates, and the
+// renderers scale them to the view (0-240 across its width, 0-160 down its height). A point of the
+// view the game puts a window at (Wario, for the curtain of a door, PLAN D21) is turned into those
+// coordinates here, kept inside the screen. Outside a Full View they are the same.
+int PortViewWindowX(int x);
+int PortViewWindowY(int y);
 
 // The picture the frontend shows, in pixels.
 int PortViewCanvasWidth(void);

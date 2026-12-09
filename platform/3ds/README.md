@@ -170,8 +170,9 @@ Wario, like Minish Cap's Full View. Off by default. The game side is shared with
 (`port/include/port/view.h`). On the 3DS, `source/ppu_lines_3ds.c` records the per-line registers
 at the view's height (each GBA line covers 1.5 view lines) and `source/video_3ds.c` gives the GPU
 renderer the view's size, every layer drawn across it from its own 512x256 map (`bgRepeatMask`),
-the sprites' full Y (`objYNegative`) and windows that reach the view's edges
-(`windowsToViewEdges`, added to the renderer for this). The renderer is built for 400x240
+the sprites' full Y (`objYNegative`) and windows scaled from the GBA's 240x160 to the view
+(`windowsToViewEdges`, added to the renderer for this; the game gives Wario's place for a door's
+curtain in those coordinates, `PortViewWindowX/Y`, PLAN D21). The renderer is built for 400x240
 (`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size.
 
 A room smaller than the view is drawn across all of it (`gPortViewFillEdges`, on; 0 by SITE POKE

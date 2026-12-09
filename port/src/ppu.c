@@ -601,14 +601,17 @@ static void DrawSprites(unsigned int line, uint16_t dispcnt, uint16_t mosaic)
 
 // Whether v is inside a window's range, from its register (start in the high byte, end in the
 // low byte). mGBA clamps the values to the screen; an end before the start wraps around.
-// In a Full View, a range that reaches the GBA screen's edge (`gbaLimit`) reaches the view's:
-// the game opens a window over the whole screen to keep effects out of the rest.
+// In a Full View the range is in the GBA screen's coordinates, scaled to the view's (port/view.h,
+// PortViewWindowX): the game opens a window over the whole screen to keep effects out of the rest,
+// and a door's curtain closes on Wario's place in the view.
 static int InWindowRange(unsigned int v, uint16_t reg, unsigned int limit, unsigned int gbaLimit)
 {
     unsigned int start = reg >> 8, end = reg & 0xFF;
 
-    if (limit != gbaLimit && end >= gbaLimit && start <= end)
-        end = limit;
+    if (limit != gbaLimit) {
+        start = start * limit / gbaLimit;
+        end = end * limit / gbaLimit;
+    }
 
     if (start > limit && start > end)
         start = 0;

@@ -90,6 +90,28 @@ int PortViewHeight(void)
     return SceneIsWide() ? PORT_VIEW_FULL_HEIGHT : PORT_VIEW_GBA_HEIGHT;
 }
 
+int PortViewWindowX(int x)
+{
+    const int width = PortViewWidth();
+
+    if (x < 0)
+        x = 0;
+    if (x > width)
+        x = width;
+    return x * PORT_VIEW_GBA_WIDTH / width;
+}
+
+int PortViewWindowY(int y)
+{
+    const int height = PortViewHeight();
+
+    if (y < 0)
+        y = 0;
+    if (y > height)
+        y = height;
+    return y * PORT_VIEW_GBA_HEIGHT / height;
+}
+
 int PortViewCanvasWidth(void)
 {
     return sFullView ? PORT_VIEW_FULL_WIDTH : PORT_VIEW_GBA_WIDTH;

@@ -59,6 +59,16 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 ## Decisions log
 
+- **D21 (2026-12-09) Windows in a level's Full View are scaled.** Owner: the curtain of a door
+  (the shop's, any room's) looked wrong in Full View. The game opens WIN1 as a point at Wario's
+  screen position and grows it to 240x160 (or shrinks it onto him), in 8-bit registers: his place
+  in the 400-wide view did not fit and wrapped, and the renderers only stretched a window that
+  reached the GBA's right or bottom edge. Now the game turns his place into the GBA screen's
+  coordinates (`PortViewWindowX/Y`, in `color_fading.c` and `game_screen_helpers.c` behind
+  `PORTABLE`) and both renderers scale every window of a level's Full View from 240x160 to the
+  view (3DS `windowsToViewEdges`, PC `InWindowRange`): the curtain opens and closes on Wario
+  across the whole view. A window over the whole GBA screen still covers the view.
+
 - **D20 (2026-12-09) The door opening in Full View.** Owner: the scene after the passage screen
   (Wario walking into a level's door) was 240x160 in a Full View. It is a centred scene
   (`PORT_CENTRED_DOOR`, marked by `UpdateBossDoorOpeningDisplay`): its three text layers are drawn
