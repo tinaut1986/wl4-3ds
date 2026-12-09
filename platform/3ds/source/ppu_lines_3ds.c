@@ -115,7 +115,7 @@ void PortPpuHBlank(unsigned int line)
         sHeight[sBuilding] = PortViewHeight();
         if (sHeight[sBuilding] > VIEW_LINES || sHeight[sBuilding] < PORT_SCREEN_HEIGHT)
             sHeight[sBuilding] = PORT_SCREEN_HEIGHT;
-        sCentred[sBuilding] = sHeight[sBuilding] == PORT_SCREEN_HEIGHT && PortViewCentredWide();
+        sCentred[sBuilding] = sHeight[sBuilding] == PORT_SCREEN_HEIGHT ? PortViewCentredWide() : 0;
         if (sCentred[sBuilding])
             sHeight[sBuilding] = PORT_VIEW_FULL_HEIGHT;
     } else {

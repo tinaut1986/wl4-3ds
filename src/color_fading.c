@@ -8,6 +8,9 @@
 #include "score.h"
 #include "scrolling.h"
 #include "sound.h"
+#ifdef PORTABLE
+#include "port/view.h"
+#endif
 #include "wario.h"
 
 struct AGB_ALIGN GrayscaleWeights {
@@ -2035,6 +2038,11 @@ s32 CollapseColorFadeWindowAroundWario(void)
                 targetY = 160;
             }
         }
+#ifdef PORTABLE
+        // Wario's place in a Full View, in the window's coordinates (port/view.h).
+        targetX = PortViewWindowX((gWarioData.xPosition - gBg1XPosition) >> 2);
+        targetY = PortViewWindowY((gWarioData.yPosition - (gBg1YPosition + 63)) >> 2);
+#endif
     }
 
     distances[0] = targetX - window->left;

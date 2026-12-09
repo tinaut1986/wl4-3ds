@@ -42,7 +42,7 @@ static int CurrentScene(void)
 {
     if (BottomGamePlaying() != 0)
         return SCENE_LEVEL;
-    return PortViewCentredScene() ? SCENE_VORTEX : SCENE_NONE;
+    return PortViewCentredScene() == PORT_CENTRED_VORTEX ? SCENE_VORTEX : SCENE_NONE;
 }
 
 void Stereo3DS_BeginFrame(void)

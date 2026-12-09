@@ -9,6 +9,9 @@
 #include "main.h"
 #include "score.h"
 #include "sound.h"
+#ifdef PORTABLE
+#include "port/view.h"
+#endif
 #include "transparency.h"
 #include "view.h"
 #include "wario.h"
@@ -313,6 +316,11 @@ void ConfigureRoomDisplay(void)
                 }
             }
         }
+#ifdef PORTABLE
+        // Wario's place in a Full View, in the window's coordinates (port/view.h).
+        gWindow.left = (u8)PortViewWindowX((gWarioData.xPosition - gBg1XPosition) >> 2);
+        gWindow.top = (u8)PortViewWindowY((gWarioData.yPosition - (gBg1YPosition + 63)) >> 2);
+#endif
         gWindow.right = gWindow.left;
         gWindow.bottom = gWindow.top;
         gWindow.content = 0;

@@ -46,6 +46,8 @@ button flashes and once a second. Five icon tabs, chosen by touch:
   each asking for a second tap.
 - **OPTIONS**: Full View, the picture size and the frame skip as buttons, kept in `settings.cfg`
   in the data folder (`source/settings_3ds.c`, one `key=value` a line); the shortcuts; the version.
+  Full View cycles **OFF**, **ON** (widened with the game's own data only) and **ON + AI**
+  (`ai_art=1`: also the parts generated with an AI, the door opening's Wario; off by default).
   Frame skip (`frame_skip`, as MZM's): **AUTO** (default) does not draw a frame when the game has
   fallen behind real time, so a slow scene judders instead of slowing the game down; **30 FPS**
   draws every other frame, paced; **OFF** draws every frame. The game always runs 60 steps a
@@ -168,8 +170,9 @@ Wario, like Minish Cap's Full View. Off by default. The game side is shared with
 (`port/include/port/view.h`). On the 3DS, `source/ppu_lines_3ds.c` records the per-line registers
 at the view's height (each GBA line covers 1.5 view lines) and `source/video_3ds.c` gives the GPU
 renderer the view's size, every layer drawn across it from its own 512x256 map (`bgRepeatMask`),
-the sprites' full Y (`objYNegative`) and windows that reach the view's edges
-(`windowsToViewEdges`, added to the renderer for this). The renderer is built for 400x240
+the sprites' full Y (`objYNegative`) and windows scaled from the GBA's 240x160 to the view
+(`windowsToViewEdges`, added to the renderer for this; the game gives Wario's place for a door's
+curtain in those coordinates, `PortViewWindowX/Y`, PLAN D21). The renderer is built for 400x240
 (`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size.
 
 A room smaller than the view is drawn across all of it (`gPortViewFillEdges`, on; 0 by SITE POKE
@@ -182,6 +185,14 @@ The vortex after a level stays 240x160 for the game (a centred scene, `PortViewM
 rotated BG2 is drawn across all of it, from a copy of its map whose spiral `video_3ds.c` continues
 past where the map's drawing stops (`affinePicture`), and the text layers and the sprites stay in
 the centred 240x160 (`bgNativeMask`).
+
+A level's door opening, after the passage screen, is a centred scene too (`PORT_CENTRED_DOOR`):
+`video_3ds.c` gives the renderer a copy of VRAM whose maps hold the GBA's picture in the middle of
+the view and continue the brick wall, the arch and the floor past it from their own tiles
+(`DoorVram`), and scales the game's opening and closing window to the view (`win0Lines`). Wario's
+back, which the game's sprite has only down to his shoulders, is continued by generated art
+(`source/door_art.c`, made by `tools/door_art.py` from the picture the AI drew, PLAN D20), drawn as
+extra sprites with his scale (`DoorWario`), with Full View's **ON + AI** only.
 
 ## Building
 

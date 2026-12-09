@@ -40,24 +40,28 @@ static int sFilling;
 // The OAM slots the HUD took this frame (PortViewPlaceHud): the world's sprites come after.
 static unsigned int sHudSlots;
 
-// The frame PortViewMarkCentredScene was last called in (+1, 0 never).
+// The frame PortViewMarkCentredScene was last called in (+1, 0 never), and the scene.
 static unsigned int sCentredFrame;
+static int sCentredScene;
 
-void PortViewMarkCentredScene(void)
+void PortViewMarkCentredScene(int scene)
 {
     sCentredFrame = PortFrameCount() + 1u;
+    sCentredScene = scene;
 }
 
 int PortViewCentredScene(void)
 {
     // Marked this frame or the one before (the mark comes from the game's update, before or after
     // the lines of the frame are drawn).
-    return gMainGameMode != GM_GAME_SCREEN && sCentredFrame != 0 && PortFrameCount() + 1u - sCentredFrame <= 1u;
+    if (gMainGameMode == GM_GAME_SCREEN || sCentredFrame == 0 || PortFrameCount() + 1u - sCentredFrame > 1u)
+        return 0;
+    return sCentredScene;
 }
 
 int PortViewCentredWide(void)
 {
-    return sFullView && PortViewCentredScene();
+    return sFullView ? PortViewCentredScene() : 0;
 }
 
 void PortViewSetFullView(int on)
@@ -84,6 +88,28 @@ int PortViewWidth(void)
 int PortViewHeight(void)
 {
     return SceneIsWide() ? PORT_VIEW_FULL_HEIGHT : PORT_VIEW_GBA_HEIGHT;
+}
+
+int PortViewWindowX(int x)
+{
+    const int width = PortViewWidth();
+
+    if (x < 0)
+        x = 0;
+    if (x > width)
+        x = width;
+    return x * PORT_VIEW_GBA_WIDTH / width;
+}
+
+int PortViewWindowY(int y)
+{
+    const int height = PortViewHeight();
+
+    if (y < 0)
+        y = 0;
+    if (y > height)
+        y = height;
+    return y * PORT_VIEW_GBA_HEIGHT / height;
 }
 
 int PortViewCanvasWidth(void)

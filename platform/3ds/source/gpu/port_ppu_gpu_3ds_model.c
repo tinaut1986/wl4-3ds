@@ -679,8 +679,12 @@ static bool window_vertical_active(const PpuGpu3DSFrameView* frame, uint16_t dis
     unsigned top = vertical >> 8u;
     unsigned bottom = vertical & 0xffu;
     if ((dispcnt & enable) == 0) return false;
-    /* windowsToViewEdges: a window down to the GBA screen's bottom reaches the view's. */
-    if (frame->windowsToViewEdges && bottom >= MODE1_GBA_NATIVE_HEIGHT && top <= bottom) bottom = frame->height;
+    /* windowsToViewEdges: the window is in the GBA screen's coordinates, scaled to the view's
+     * (WL4's Full View, port/view.h PortViewWindowY): 160 is the view's bottom. */
+    if (frame->windowsToViewEdges) {
+        top = top * frame->height / MODE1_GBA_NATIVE_HEIGHT;
+        bottom = bottom * frame->height / MODE1_GBA_NATIVE_HEIGHT;
+    }
     if (bottom > MODE1_GBA_HEIGHT) bottom = MODE1_GBA_HEIGHT;
     return top > bottom ? line >= top || line < bottom
                         : line >= top && line < bottom;
@@ -744,8 +748,11 @@ static bool frame_features_supported(const PpuGpu3DSFrameView* frame,
 static bool in_horizontal_window(const PpuGpu3DSFrameView* frame, unsigned x, unsigned left, unsigned right,
                                  unsigned width) {
     if (left == right) return false;
-    /* windowsToViewEdges: a window out to the GBA screen's right edge reaches the view's. */
-    if (frame->windowsToViewEdges && right >= MODE1_GBA_BG_CLIP_X && left <= right) right = width;
+    /* windowsToViewEdges: scaled from the GBA screen's 240 columns to the view's (PortViewWindowX). */
+    if (frame->windowsToViewEdges) {
+        left = left * width / MODE1_GBA_BG_CLIP_X;
+        right = right * width / MODE1_GBA_BG_CLIP_X;
+    }
     if (right > width) right = width;
     return left > right ? x >= left || x < right : x >= left && x < right;
 }

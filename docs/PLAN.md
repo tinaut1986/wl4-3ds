@@ -56,8 +56,37 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06), the second (D16, D17: escape scene 59-60 fps with the GPU tint) on 2026-12-07; neither pushed. PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
 | `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, no option (the slider is the switch, owner), SITE STEREO | merged into `staging` 2026-12-09 and pushed (owner); both eyes checked on the New 3DS; 60 with 3D at 268 MHz after D18; Old 2DS escape with 3D at 60 (D18) |
 | `feat/edge-fill` | D19: small rooms drawn across a Full View (owner's test, walls by depth layers), the vortex's black screen fixed, the vortex across 400x240 with its spiral continued, 3D in the vortex | merged into `staging` 2026-12-09 and pushed (owner); first version of the edge fill for the first level, a couple of things to correct (owner) |
+| `feat/door-full-view` | D20, D21: the door opening across 400x240 from its own tiles, Full View OFF/ON/ON + AI (Wario's body from the owner's generated picture, ON + AI only), level windows scaled to the view (the door curtain on Wario) | merged into `staging` 2026-12-09; entering and leaving the Item Shop checked on the Old 2DS (owner) |
 
 ## Decisions log
+
+- **D21 (2026-12-09) Windows in a level's Full View are scaled.** Owner: the curtain of a door
+  (the shop's, any room's) looked wrong in Full View. The game opens WIN1 as a point at Wario's
+  screen position and grows it to 240x160 (or shrinks it onto him), in 8-bit registers: his place
+  in the 400-wide view did not fit and wrapped, and the renderers only stretched a window that
+  reached the GBA's right or bottom edge. Now the game turns his place into the GBA screen's
+  coordinates (`PortViewWindowX/Y`, in `color_fading.c` and `game_screen_helpers.c` behind
+  `PORTABLE`) and both renderers scale every window of a level's Full View from 240x160 to the
+  view (3DS `windowsToViewEdges`, PC `InWindowRange`): the curtain opens and closes on Wario
+  across the whole view. A window over the whole GBA screen still covers the view.
+
+- **D20 (2026-12-09) The door opening in Full View.** Owner: the scene after the passage screen
+  (Wario walking into a level's door) was 240x160 in a Full View. It is a centred scene
+  (`PORT_CENTRED_DOOR`, marked by `UpdateBossDoorOpeningDisplay`): its three text layers are drawn
+  across 400x240 from a copy of VRAM whose maps continue the picture from its own tiles, by the
+  period the tiles at each edge repeat with (bricks every 4 columns and 2 rows); the bands above
+  and below take the left side's columns, and an edge that is partly empty and does not repeat
+  (the arch's top) is not continued (owner: the top was wrong when the arch was repeated). The
+  window that opens and closes the scene is scaled to the view. Wario's one sprite (64x64, affine,
+  scaled as he walks in) has art only down to his shoulders, the GBA's bottom edge hid the rest:
+  the owner generated his back and arms with Gemini from a package (`Pictures/WL4/door-wario/`,
+  outside the repository: template, context, palette, prompt). `platform/3ds/tools/door_art.py`
+  keeps only the generated pixels, in his palette's indices (`source/door_art.c`), and the frontend
+  draws them as more sprites with his matrix, in free OBJ tiles of the VRAM copy, only over the
+  sprite the art was made for (a digest of its tiles). In use: the owner's second picture, the
+  black lines inside the arms turned dark red as the shoulders' (owner). Generated parts show
+  only with Full View **ON + AI** (`ai_art`, off by default; owner: WIDE and WIDE + AI as in MZM);
+  plain ON widens with the game's data only and leaves Wario cut at his shoulders.
 
 - **D19 (2026-12-09) Small rooms across the view; the vortex in Full View and 3D.** Owner's test:
   a room smaller than a Full View drawn across all of it instead of centred in black
