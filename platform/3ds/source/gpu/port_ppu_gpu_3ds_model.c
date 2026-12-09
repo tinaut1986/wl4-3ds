@@ -1744,6 +1744,103 @@ static bool affine_scaled_from_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCa
     return true;
 }
 
+/* The pixels x of [0, width) whose source r + s*x (8.8) lies in [0, limit): [*lo, *hi). */
+static void affine_inside(int64_t r, int64_t s, int64_t limit, int32_t width, int32_t* lo, int32_t* hi) {
+    int64_t a = 0, b = width;
+    if (s == 0) {
+        if (r < 0 || r >= limit) b = 0;
+    } else if (s > 0) {
+        /* x >= ceil(-r / s), x < ceil((limit - r) / s) */
+        const int64_t n0 = -r, n1 = limit - r;
+        const int64_t c0 = n0 >= 0 ? (n0 + s - 1) / s : -((-n0) / s);
+        const int64_t c1 = n1 >= 0 ? (n1 + s - 1) / s : -((-n1) / s);
+        if (c0 > a) a = c0;
+        if (c1 < b) b = c1;
+    } else {
+        /* x <= floor(r / -s), x > floor((r - limit) / -s) */
+        const int64_t t = -s, n0 = r, n1 = r - limit;
+        const int64_t f0 = n0 >= 0 ? n0 / t : -((-n0 + t - 1) / t);
+        const int64_t f1 = n1 >= 0 ? n1 / t : -((-n1 + t - 1) / t);
+        if (f1 + 1 > a) a = f1 + 1;
+        if (f0 + 1 < b) b = f0 + 1;
+    }
+    *lo = (int32_t)a;
+    *hi = (int32_t)(b > a ? b : a);
+}
+
+/* A rotated (or sheared) affine BG2 whose map is at most 256x256 and does not wrap -- the vortex
+ * after a level, whose matrix and reference change every line -- drawn from the ring that
+ * affine_scaled_from_ring decodes, a quad a line: within a line the source moves by (PA, PC) a
+ * pixel, a linear map the GPU interpolates exactly, and each quad is cut to the pixels whose source
+ * lies inside the map. The general path's quad per run of texels cost the vortex ~66000 vertices,
+ * past what 16-bit indices reach, and the frame was not drawn at all. */
+static bool affine_rotated_from_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
+                                     PpuGpu3DSCommandBuffer* cmd, const PpuGpu3DSBand* band, const uint8_t* io,
+                                     uint16_t bgcnt, bool emit, size_t* vertexCursor, size_t* indexCursor) {
+    const unsigned size = (bgcnt >> 14u) & 3u;
+    if (size > 1u || (bgcnt & (1u << 13u)) != 0 || (bgcnt & (1u << 6u)) != 0) return false;
+    PpuGpu3DSRing* const ring = &cache->ring[PPU_GPU3DS_AFFINE_RING];
+    if (!ring->pixels || (gPpuGpu3DSRingDisable & (1u << 2u)) != 0) return false;
+    const int32_t mapSize = 128 << size;
+    ring_init_tables();
+    /* Decoded once a frame (bit 2; bits 0-1 are the 512x512 halves', which share the ring). */
+    if ((cmd->affineRingDone & 4u) == 0 || cmd->affineRingBgcnt[0] != bgcnt) {
+        if (!ring_update(frame, cache, ring, 2u, false, false, 0, 0, PPU_GPU3DS_RING_COLS - 1u, 0,
+                         PPU_GPU3DS_RING_ROWS - 1u, bgcnt, (unsigned)mapSize / 8u))
+            return false;
+        cmd->affineRingDone = (uint8_t)((cmd->affineRingDone & ~1u) | 4u);
+        cmd->affineRingBgcnt[0] = bgcnt;
+    }
+    const int32_t pa = (int16_t)read16(io, 0x20);
+    const int32_t pb = (int16_t)read16(io, 0x22);
+    const int32_t pc = (int16_t)read16(io, 0x24);
+    const int32_t pd = (int16_t)read16(io, 0x26);
+    const int64_t limit = (int64_t)mapSize * 256;
+    const float invWidth = 2.0f / (float)frame->width, invHeight = 2.0f / (float)frame->height;
+    const float bias = 1.0f / 16.0f;
+    const unsigned end = (unsigned)band->firstLine + band->lineCount;
+    for (unsigned line = band->firstLine; line < end; ++line) {
+        const int64_t rx = frame->affineRefX[line], ry = frame->affineRefY[line];
+        /* A margin past each side: a layer moved apart for the two eyes (stereo 3D) still covers
+         * the screen's edges. */
+        enum { MARGIN = 16 };
+        int32_t ax, bx, ay, by;
+        affine_inside(rx - (int64_t)pa * MARGIN, pa, limit, (int32_t)frame->width + 2 * MARGIN, &ax, &bx);
+        affine_inside(ry - (int64_t)pc * MARGIN, pc, limit, (int32_t)frame->width + 2 * MARGIN, &ay, &by);
+        const int32_t x0 = (ax > ay ? ax : ay) - MARGIN, x1 = (bx < by ? bx : by) - MARGIN;
+        if (x1 <= x0) continue;
+        if (quad_room(cmd, vertexCursor, indexCursor) && emit) {
+            /* Corners on pixel edges, shifted back half a step each way so the pixel's centre
+             * samples exactly where the GBA samples (the pixel's own source). */
+            const float baseX = ((float)rx - 0.5f * (float)pa - 0.5f * (float)pb) / 256.0f + bias;
+            const float baseY = ((float)ry - 0.5f * (float)pc - 0.5f * (float)pd) / 256.0f + bias;
+            const float mx[4] = {
+                baseX + (float)pa * (float)x0 / 256.0f,
+                baseX + (float)pa * (float)x1 / 256.0f,
+                baseX + ((float)pa * (float)x1 + (float)pb) / 256.0f,
+                baseX + ((float)pa * (float)x0 + (float)pb) / 256.0f,
+            };
+            const float my[4] = {
+                baseY + (float)pc * (float)x0 / 256.0f,
+                baseY + (float)pc * (float)x1 / 256.0f,
+                baseY + ((float)pc * (float)x1 + (float)pd) / 256.0f,
+                baseY + ((float)pc * (float)x0 + (float)pd) / 256.0f,
+            };
+            const float sx0 = (float)x0 * invWidth - 1.0f, sx1 = (float)x1 * invWidth - 1.0f;
+            const float sy0 = 1.0f - (float)line * invHeight, sy1 = 1.0f - (float)(line + 1u) * invHeight;
+            const float sx[4] = { sx0, sx1, sx1, sx0 }, sy[4] = { sy0, sy0, sy1, sy1 };
+            PpuGpu3DSVertex* const vertices = cmd->vertices + *vertexCursor;
+            for (unsigned i = 0; i < 4u; ++i)
+                vertices[i] = (PpuGpu3DSVertex){ sx[i], sy[i], 0.0f,
+                                                 PpuGpu3DS_PackUV(my[i] / PPU_GPU3DS_RING_TEX_WIDTH),
+                                                 PpuGpu3DS_PackUV(1.0f - mx[i] / PPU_GPU3DS_RING_TEX_HEIGHT) };
+        }
+        *vertexCursor += 4;
+        *indexCursor += 6;
+    }
+    return true;
+}
+
 /* An affine BG2 that is only scaled -- no rotation or shear (PB = PC = 0) and the
  * reference advancing PD per line as the hardware does without HDMA -- maps every
  * map tile to an axis-aligned screen rectangle. One quad a tile replaces the
@@ -1993,6 +2090,16 @@ static bool build_affine_bg_band(const PpuGpu3DSFrameView* frame,
                                 &scaledIndexCount))
         return false;
     uint8_t texture = 0;
+    if (!fromMap && !scaled) {
+        const size_t rotatedFirstIndex = *indexCursor;
+        if (affine_rotated_from_ring(frame, cache, cmd, band, io, bgcnt, emit, vertexCursor, indexCursor)) {
+            scaled = true;
+            scaledFirstIndex = (uint32_t)rotatedFirstIndex;
+            scaledIndexCount = (uint32_t)(*indexCursor - rotatedFirstIndex);
+            cmd->affineShare.valid = false;
+            cmd->affineShare.texture = (uint8_t)(1u + PPU_GPU3DS_AFFINE_RING);
+        }
+    }
     if (scaled) {
         /* Drawn from the shared whole-screen geometry, like a map slice. */
         fromMap = true;
@@ -2446,10 +2553,17 @@ static void ring_decode_cell(PpuGpu3DSCache* cache, PpuGpu3DSRing* ring, const u
             }
         }
     } else {
-        for (unsigned pixel = 0; pixel < 64u; ++pixel) {
-            const uint8_t colorIndex = source[pixel];
-            dest[order[pixel]] = colorIndex ? PpuGpu3DS_PackRgba5551(cache->bgPalette[colorIndex], true) : 0;
+        /* Packed once a palette generation: the vortex's cycling palette re-decodes every cell
+         * of its map every five frames. */
+        uint16_t* const lut = cache->lut256;
+        if (!cache->lut256Valid || cache->lut256Generation != generation) {
+            lut[0] = 0;
+            for (unsigned index = 1; index < 256u; ++index)
+                lut[index] = PpuGpu3DS_PackRgba5551(cache->bgPalette[index], true);
+            cache->lut256Generation = generation;
+            cache->lut256Valid = true;
         }
+        for (unsigned pixel = 0; pixel < 64u; ++pixel) dest[order[pixel]] = lut[source[pixel]];
     }
     ring_mark_dirty(ring, cell);
 }
@@ -2483,6 +2597,8 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
     if (screenBase > MODE1_VRAM_SIZE - (wideMap ? 0x1000u : 0x800u)) return false;
     const uint32_t tileBytes = bpp8 ? 64u : 32u;
     const unsigned chunkFirst = charBase / PPU_GPU3DS_RING_CHUNK;
+    const bool picture = affineTiles == 32u && bg == 2u && bpp8 && frame->affinePicture != NULL &&
+                         frame->affinePictureVersion != 0u && frame->affinePictureVersion < 16u;
 
     /* Character data that changed since its cells were decoded: those cells go
      * stale, visible or not. Only the chunks the ring has used are watched. */
@@ -2593,8 +2709,15 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
             } else if (affineTiles != 0) {
                 /* An affine map: a byte a tile, affineTiles square; past it the ring stays empty. */
                 const uint32_t offset = screenBase + R * affineTiles + A;
-                if (A < affineTiles && R < affineTiles && offset < MODE1_VRAM_SIZE) entry = frame->memory.vram[offset];
-                else blank = true;
+                if (picture) {
+                    /* The frontend's picture: a cell of its own per map cell, keyed by its version. */
+                    if (A < 32u && R < 32u) entry = (uint16_t)((R * 32u + A) | (frame->affinePictureVersion << 12u));
+                    else blank = true;
+                } else if (A < affineTiles && R < affineTiles && offset < MODE1_VRAM_SIZE) {
+                    entry = frame->memory.vram[offset];
+                } else {
+                    blank = true;
+                }
             } else {
                 entry = read16(vramRow + (wideMap ? ((A >> 5u) & 1u) * 0x800u : 0u), (A & 31u) * 2u);
             }
@@ -2632,6 +2755,8 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
             const uint8_t* source = NULL;
             if (zoneSource != NULL) {
                 source = zoneSource;
+            } else if (picture && !blank) {
+                source = frame->affinePicture + (size_t)(entry & 0x03ffu) * 64u;
             } else if (!blank) {
                 const uint32_t tileOffset = charBase + (uint32_t)(entry & 0x03ffu) * tileBytes;
                 if (tileOffset > MODE1_VRAM_SIZE - tileBytes) return false;
@@ -2650,7 +2775,7 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                  * cell already decoded this frame: copy it. Asked before the
                  * emptiness scan below, which is the dearer test; a tile with
                  * no opaque pixel is never entered here. */
-                const uint32_t ctx = (charBase >> 14u) | (bpp8 ? 4u : 0u) | (variant << 8u);
+                const uint32_t ctx = (charBase >> 14u) | (bpp8 ? 4u : 0u) | (variant << 8u) | (picture ? 0x80u : 0u);
                 const unsigned slot = (key * 0x9e3779b1u >> 22u) & (PPU_GPU3DS_RING_MEMO_SIZE - 1u);
                 struct PpuGpu3DSRingMemo* const memo = &cache->ringMemo[slot];
                 uint16_t* const pooled = sRingMemoPixels[slot];
@@ -4837,6 +4962,15 @@ static bool bands_share_layer(const PpuGpu3DSFrameView* frame, unsigned layer,
                     (int16_t)read16(a, 0x20) > 0 && pdA > 0 &&
                     read16(a, 0x20) == read16(b, 0x20) &&
                     read16(a, 0x26) == read16(b, 0x26);
+            /* A rotated layer (PB or PC not 0) of a map affine_rotated_from_ring draws: a quad a line
+             * from each line's own reference point, so bands with one matrix are one band (the vortex:
+             * 160 bands, 240 in a centred Full View, each building its regions and batches). */
+            const uint16_t cntA = read16(a, MODE1_IO_BG2CNT);
+            const bool rotated = !scrolled && !scaled && (read16(a, 0x22) != 0 || read16(a, 0x24) != 0) &&
+                                 ((cntA >> 14u) & 3u) <= 1u && (cntA & ((1u << 13u) | (1u << 6u))) == 0 &&
+                                 cntA == read16(b, MODE1_IO_BG2CNT) &&
+                                 memcmp(a + 0x20, b + 0x20, 8) == 0;
+            if (rotated) return true;
             if (scrolled) {
                 if (leftBase != rightBase ||
                     frame->affineRefX[left->firstLine] !=

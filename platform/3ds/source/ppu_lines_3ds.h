@@ -18,6 +18,7 @@ struct PpuLines3dsFrame {
     const int32_t *bg3x, *bg3y;
     int uniform;                 // every line saw the same registers
     int height;                  // view lines: 160, or 240 in a Full View level (port/view.h)
+    int centred;                 // a centred scene (PortViewCentredWide): 240 lines, the GBA's at 40-199
 };
 
 // The last complete frame. Valid until the next frame completes.

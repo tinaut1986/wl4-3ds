@@ -206,6 +206,10 @@ typedef struct PpuGpu3DSCache {
     uint16_t bankLut[2][16][16];
     uint32_t bankLutGeneration[2][16];
     bool bankLutValid[2][16];
+    /* The same for 256-colour BG tiles (ring_decode_cell): the packed colours of the BG palette. */
+    uint16_t lut256[256];
+    uint32_t lut256Generation;
+    bool lut256Valid;
     uint32_t bg256Generation;
     uint32_t obj256Generation;
     uint32_t frame;
@@ -291,6 +295,12 @@ typedef struct PpuGpu3DSFrameView {
      * bigger view, at their own scroll (the file select's windows and text,
      * whose 256-wide maps would repeat across it). */
     uint8_t bgNativeMask;
+    /* A 256x256 affine BG2 (8 bits a pixel) drawn from this picture instead of its map and tiles:
+     * 32x32 tiles of 64 bytes, row-major tile order, each tile's pixels row-major. The frontend's
+     * extension of a map past what the GBA shows (WL4's vortex in a centred Full View). Cells decoded
+     * from it are keyed by affinePictureVersion (1-15), changed whenever the picture is. NULL: none. */
+    const uint8_t* affinePicture;
+    uint8_t affinePictureVersion;
     /* Full View (Wide + Pixel Perfect): the shadow tilemaps cover the whole
      * view from x=0, not only the columns past 240 (virtuappu_mode1_ws_full_view). */
     bool wsFullView;

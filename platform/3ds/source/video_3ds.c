@@ -10,6 +10,7 @@
 #include <citro2d.h>
 #include <citro3d.h>
 
+#include <math.h>
 #include <string.h>
 
 #include "bottom_3ds.h"
@@ -102,7 +103,174 @@ enum Video3dsStyle Video3dsStyle(void)
 // view's height (the scene can change between the recording and the drawing).
 static bool FrameIsWide(const struct PpuLines3dsFrame *lines)
 {
-    return PortViewHeight() == PORT_VIEW_FULL_HEIGHT && lines->height == PORT_VIEW_FULL_HEIGHT;
+    return (PortViewHeight() == PORT_VIEW_FULL_HEIGHT || lines->centred) && lines->height == PORT_VIEW_FULL_HEIGHT;
+}
+
+// A centred scene (port/view.h, PortViewCentredWide): its OAM moved by the GBA screen's place in
+// the 400x240 view. Each entry's position is decoded as the GBA draws it (a sprite past the right
+// or bottom edge that reaches round to the left or top is there), then moved; the Y is kept in 8
+// bits with the entries above the top flagged, and entries off the view (or parked by the game)
+// are not drawn.
+static uint16_t sOamCentred[0x400 / 2];
+
+// The vortex's map in a centred Full View. Its BG2 is a 256x256 map of 8-bit tiles: a spiral of
+// colour bands drawn out to the radius the GBA's corners reach (~72 map pixels at its zoom), then
+// one colour, with the last arm cut where the map's drawing stops and a stray tile below it. At
+// 400x240 the view reaches ~117: the outermost arm is continued as the spiral it is. Its outer edge
+// is fitted as r = a + b*phi (phi the angle the arm turns through), and every pixel past the bands
+// takes the arm's colour index within its width of that edge, a turn apart, and the background's
+// elsewhere. The palette cycling acts on those indices as on the drawn ones.
+static uint8_t sVortexPicture[32 * 32 * 64];
+static uint8_t sVortexIndices[256 * 256];
+static uint32_t sVortexDigest;
+static uint8_t sVortexVersion;
+static bool sVortexValid;
+
+static bool ExtendVortex(uint8_t *px)
+{
+    const float cx = 128.0f, cy = 128.0f;
+    const uint8_t background = px[0];
+    unsigned counts[256] = { 0 };
+    float outer[72];
+    unsigned i, arm = 0;
+
+    for (i = 0; i < 256 * 256; i++) {
+        const float dx = (float)(i & 255) + 0.5f - cx, dy = (float)(i >> 8) + 0.5f - cy;
+        if (dx * dx + dy * dy > 50.0f * 50.0f && px[i] != background)
+            counts[px[i]]++;
+    }
+    for (i = 1; i < 256; i++)
+        if (counts[i] > counts[arm])
+            arm = i;
+    if (counts[arm] < 200)
+        return false;
+    // The arm's outer edge in 5-degree bins of phi = -angle (the way it widens).
+    for (i = 0; i < 72; i++)
+        outer[i] = 0.0f;
+    for (i = 0; i < 256 * 256; i++) {
+        const float dx = (float)(i & 255) + 0.5f - cx, dy = (float)(i >> 8) + 0.5f - cy;
+        float r, phi;
+        unsigned bin;
+        if (px[i] != arm)
+            continue;
+        r = sqrtf(dx * dx + dy * dy);
+        if (r < 50.0f)
+            continue;
+        phi = -atan2f(dy, dx) * (180.0f / 3.14159265f);
+        if (phi < 0.0f)
+            phi += 360.0f;
+        bin = (unsigned)(phi / 5.0f) % 72u;
+        if (r > outer[bin])
+            outer[bin] = r;
+    }
+    {
+        // Least squares over the bins away from where the arm starts and where the map cuts it.
+        float n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, a, b, pitch, width = 10.5f;
+        for (i = 3; i < 60; i++) {
+            const float x = (float)i * 5.0f + 2.5f;
+            if (outer[i] <= 0.0f)
+                continue;
+            n += 1;
+            sx += x;
+            sy += outer[i];
+            sxx += x * x;
+            sxy += x * outer[i];
+        }
+        if (n < 20 || n * sxx - sx * sx == 0.0f)
+            return false;
+        b = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+        a = (sy - b * sx) / n;
+        pitch = 360.0f * b;
+        if (pitch < 15.0f || pitch > 40.0f || a < 40.0f || a > 90.0f)
+            return false;
+        for (i = 0; i < 256 * 256; i++) {
+            const float dx = (float)(i & 255) + 0.5f - cx, dy = (float)(i >> 8) + 0.5f - cy;
+            const float r = sqrtf(dx * dx + dy * dy);
+            float phi, t;
+            if (r < a - 3.0f || (px[i] != background && px[i] != arm && r < a + 15.0f))
+                continue;
+            phi = -atan2f(dy, dx) * (180.0f / 3.14159265f);
+            if (phi < 0.0f)
+                phi += 360.0f;
+            t = fmodf(r - (a + b * phi), pitch);
+            if (t < 0.0f)
+                t += pitch;
+            px[i] = t >= pitch - width ? (uint8_t)arm : background;
+        }
+    }
+    return true;
+}
+
+// The picture for the frame's BG2, or NULL: rebuilt when the map or its tiles change.
+static const uint8_t *VortexPicture(uint16_t bgcnt, uint8_t *version)
+{
+    const uint8_t *vram = (const uint8_t *)WL4_3DS_VRAM_HOST;
+    const uint32_t screenBase = ((bgcnt >> 8) & 0x1Fu) * 0x800u, charBase = ((bgcnt >> 2) & 3u) * 0x4000u;
+    const uint32_t *words;
+    uint32_t digest = 2166136261u;
+    unsigned i, x, y;
+
+    // 256x256, 8 bits a pixel, no wrap, no mosaic.
+    if (((bgcnt >> 14) & 3u) != 1u || (bgcnt & 0x2040u) != 0 || (bgcnt & 0x80u) == 0)
+        return NULL;
+    words = (const uint32_t *)(vram + screenBase);
+    for (i = 0; i < 1024 / 4; i++)
+        digest = (digest ^ words[i]) * 16777619u;
+    words = (const uint32_t *)(vram + charBase);
+    for (i = 0; i < 0x4000 / 4; i++)
+        digest = (digest ^ words[i]) * 16777619u;
+    if (digest != sVortexDigest || sVortexVersion == 0) {
+        sVortexDigest = digest;
+        for (y = 0; y < 256; y++)
+            for (x = 0; x < 256; x++) {
+                const uint8_t tile = vram[screenBase + (y >> 3) * 32 + (x >> 3)];
+                sVortexIndices[y * 256 + x] = vram[charBase + tile * 64u + (y & 7) * 8 + (x & 7)];
+            }
+        sVortexValid = ExtendVortex(sVortexIndices);
+        for (y = 0; y < 256; y++)
+            for (x = 0; x < 256; x++)
+                sVortexPicture[((y >> 3) * 32 + (x >> 3)) * 64 + (y & 7) * 8 + (x & 7)] = sVortexIndices[y * 256 + x];
+        sVortexVersion = (uint8_t)(sVortexVersion % 15u + 1u);
+    }
+    *version = sVortexVersion;
+    return sVortexValid ? sVortexPicture : NULL;
+}
+
+static void CentreOam(const uint16_t *oam)
+{
+    static const uint8_t kWidth[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
+    static const uint8_t kHeight[3][4] = { { 8, 16, 32, 64 }, { 8, 8, 16, 32 }, { 16, 32, 32, 64 } };
+    const int left = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2;
+    const int top = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2;
+    unsigned int i;
+
+    memcpy(sOamCentred, oam, sizeof(sOamCentred));
+    for (i = 0; i < 128; i++) {
+        uint16_t *entry = &sOamCentred[i * 4];
+        const unsigned int shape = entry[0] >> 14, size = entry[1] >> 14;
+        const int doubled = (entry[0] & 0x300) == 0x300 ? 2 : 1;
+        int width, height, x = entry[1] & 0x1FF, y = entry[0] & 0xFF;
+
+        sObjParked[i] = entry[0] == 0x00FF && entry[1] == 0x00FF && entry[2] == 0;
+        sObjYNegative[i] = 0;
+        if (shape == 3)
+            continue;
+        width = kWidth[shape][size] * doubled;
+        height = kHeight[shape][size] * doubled;
+        if (x + width > 512)
+            x -= 512;
+        if (y + height > 256)
+            y -= 256;
+        x += left;
+        y += top;
+        if (x >= PORT_VIEW_FULL_WIDTH || x + width <= 0 || y >= PORT_VIEW_FULL_HEIGHT || y + height <= 0) {
+            sObjParked[i] = 1;
+            continue;
+        }
+        sObjYNegative[i] = y < 0;
+        entry[0] = (uint16_t)((entry[0] & 0xFF00) | (y & 0xFF));
+        entry[1] = (uint16_t)((entry[1] & 0xFE00) | (x & 0x1FF));
+    }
 }
 
 // The escape's room tint (the game's BuildRoomTintPalette and UpdatePaletteInterpolation): every few
@@ -166,7 +334,10 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         view->wsShadowBaseTile[bg] = -1;
     view->width = PORT_SCREEN_WIDTH;
     view->height = PORT_SCREEN_HEIGHT;
-    if (wide) {
+    if (wide && lines.centred) {
+        view->width = PORT_VIEW_FULL_WIDTH;
+        view->height = PORT_VIEW_FULL_HEIGHT;
+    } else if (wide) {
         // The part of the view the room covers, from the view's top-left: the rows and columns
         // the game drew it in (port/view.h, PortViewContent).
         PortViewContent(&contentX, &contentY, &contentWidth, &contentHeight);
@@ -191,7 +362,19 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
     view->affineRefY = lines.bg2y;
     view->objYWrap = PORT_SCREEN_HEIGHT;
     view->bg3HofsBase = -1;
-    if (wide) {
+    if (wide && lines.centred) {
+        // The affine background across the view; the text layers (BG0, BG1, and BG3 when not
+        // affine) and the sprites in the GBA's screen in the middle.
+        view->bgNativeMask = (view->frameDispcnt & 7u) == 2u ? 0x03 : 0x0B;
+        if ((view->frameDispcnt & 7u) == 1u)
+            view->affinePicture = VortexPicture((uint16_t)(lines.io[0x0C] | lines.io[0x0D] << 8),
+                                                &view->affinePictureVersion);
+        CentreOam(view->memory.oam_mem);
+        view->memory.oam_mem = sOamCentred;
+        view->objYWrap = 256;
+        view->objYNegative = sObjYNegative;
+        view->objHidden = sObjParked;
+    } else if (wide) {
         const uint16_t *oam = view->memory.oam_mem;
         unsigned int i;
 

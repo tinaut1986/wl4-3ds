@@ -161,6 +161,9 @@ u32 GameScreenSubroutine(void)
             GameScreenDrawWario();
         }
         DrawPrimarySprites();
+#ifdef PORTABLE
+        PortViewShiftWorldOam();
+#endif
         ResetFreeOam();
         DrawGameScreen();
     }
@@ -223,6 +226,9 @@ void func_801BC0C(void)
     REG_BG2VOFS = gBackgroundScroll.bg2Vertical;
     REG_BG3HOFS = gBackgroundScroll.bg3Horizontal;
     REG_BG3VOFS = gBackgroundScroll.bg3Vertical;
+#ifdef PORTABLE
+    PortViewShiftScroll();
+#endif
 }
 
 void func_801BD4C(void)
@@ -257,6 +263,9 @@ void func_801BD4C(void)
     REG_BG2VOFS = gBackgroundScroll.bg2Vertical;
     REG_BG3HOFS = gBackgroundScroll.bg3Horizontal;
     REG_BG3VOFS = gBackgroundScroll.bg3Vertical;
+#ifdef PORTABLE
+    PortViewShiftScroll();
+#endif
 }
 
 void func_801BEA8(void)
@@ -296,6 +305,9 @@ void func_801BEA8(void)
     REG_BG2VOFS = gBackgroundScroll.bg2Vertical;
     REG_BG3HOFS = gBackgroundScroll.bg3Horizontal;
     REG_BG3VOFS = gBackgroundScroll.bg3Vertical;
+#ifdef PORTABLE
+    PortViewShiftScroll();
+#endif
 }
 
 void func_801C040(void)
@@ -343,6 +355,9 @@ void func_801C050(void)
     REG_BG2VOFS = gBackgroundScroll.bg2Vertical;
     REG_BG3HOFS = gBackgroundScroll.bg3Horizontal;
     REG_BG3VOFS = gBackgroundScroll.bg3Vertical;
+#ifdef PORTABLE
+    PortViewShiftScroll();
+#endif
 }
 
 void func_801C1B4(void)
