@@ -186,7 +186,10 @@ the centred 240x160 (`bgNativeMask`).
 A level's door opening, after the passage screen, is a centred scene too (`PORT_CENTRED_DOOR`):
 `video_3ds.c` gives the renderer a copy of VRAM whose maps hold the GBA's picture in the middle of
 the view and continue the brick wall, the arch and the floor past it from their own tiles
-(`DoorVram`), and scales the game's opening and closing window to the view (`win0Lines`).
+(`DoorVram`), and scales the game's opening and closing window to the view (`win0Lines`). Wario's
+back, which the game's sprite has only down to his shoulders, is continued by generated art
+(`source/door_art.c`, made by `tools/door_art.py` from the picture the AI drew, PLAN D20), drawn as
+extra sprites with his scale (`DoorWario`).
 
 ## Building
 

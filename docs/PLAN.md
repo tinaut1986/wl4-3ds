@@ -66,9 +66,14 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   period the tiles at each edge repeat with (bricks every 4 columns and 2 rows); the bands above
   and below take the left side's columns, and an edge that is partly empty and does not repeat
   (the arch's top) is not continued (owner: the top was wrong when the arch was repeated). The
-  window that opens and closes the scene is scaled to the view. Wario's sprite is drawn whole, but
-  its art stops at his shoulders (the GBA's bottom edge hid the rest): his body needs generated
-  art (owner, as in MZM), still to do.
+  window that opens and closes the scene is scaled to the view. Wario's one sprite (64x64, affine,
+  scaled as he walks in) has art only down to his shoulders, the GBA's bottom edge hid the rest:
+  the owner generated his back and arms with Gemini from a package (`Pictures/WL4/door-wario/`,
+  outside the repository: template, context, palette, prompt). `platform/3ds/tools/door_art.py`
+  keeps only the generated pixels, in his palette's indices (`source/door_art.c`), and the frontend
+  draws them as more sprites with his matrix, in free OBJ tiles of the VRAM copy, only over the
+  sprite the art was made for (a digest of its tiles). The first generated art is the one in use
+  (owner: not quite what was expected, but only a part shows).
 
 - **D19 (2026-12-09) Small rooms across the view; the vortex in Full View and 3D.** Owner's test:
   a room smaller than a Full View drawn across all of it instead of centred in black

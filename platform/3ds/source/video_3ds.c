@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "bottom_3ds.h"
+#include "door_art.h"
 #include "gba/gba_hw.h"
 #include "gpu/port_ppu_gpu_3ds.h"
 #include "gpu/platform_gpu_3ds.h"
@@ -483,6 +484,143 @@ static void CentreOam(const uint16_t *oam)
     }
 }
 
+// The door opening's Wario: one 64x64 sprite of his back, scaled as he walks in, whose art stops at
+// his shoulders (the GBA's bottom edge hid the rest). Its continuation (door_art.c, made with a
+// generative AI, PLAN D20) is drawn as more sprites with his matrix, each placed where its part of
+// the canvas lands, their tiles written to free OBJ tiles of the door's VRAM copy: 32x32 pieces
+// below the sprite, 16x32 ones beside it. Only over the sprite it was made for (its digest), and
+// only with 2D OBJ mapping, as the scene has.
+static const struct {
+    uint8_t x, y, shape, size;
+} kDoorPieces[] = {
+    { 0, 0, 2, 2 },  { 0, 32, 2, 2 },  { 80, 0, 2, 2 },  { 80, 32, 2, 2 },
+    { 0, 64, 0, 2 }, { 32, 64, 0, 2 }, { 64, 64, 0, 2 }, { 0, 96, 0, 2 }, { 32, 96, 0, 2 }, { 64, 96, 0, 2 },
+};
+
+static unsigned int DoorArtPixel(int x, int y)
+{
+    if (x < 0 || y < 0 || x >= DOOR_ART_WIDTH || y >= DOOR_ART_HEIGHT)
+        return 0;
+    return (gDoorArt[(y * DOOR_ART_WIDTH + x) / 2] >> ((x & 1) * 4)) & 0xFu;
+}
+
+static void DoorWario(uint16_t dispcnt)
+{
+    static const uint8_t kWidth[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
+    static const uint8_t kHeight[3][4] = { { 8, 16, 32, 64 }, { 8, 8, 16, 32 }, { 16, 32, 32, 64 } };
+    uint8_t used[1024];
+    uint8_t *objTiles = sDoorVram + 0x10000;
+    int wario = -1, slot = 127;
+    unsigned int i, k;
+
+    if (dispcnt & 0x40u)
+        return;
+    memset(used, 0, sizeof(used));
+    for (i = 0; i < 128; i++) {
+        const uint16_t *entry = &sOamCentred[i * 4];
+        const unsigned int shape = entry[0] >> 14, size = entry[1] >> 14, tile = entry[2] & 0x3FFu;
+        const unsigned int tw = shape == 3 ? 0 : kWidth[shape][size] / 8u * ((entry[0] & 0x2000u) ? 2u : 1u);
+        const unsigned int th = shape == 3 ? 0 : kHeight[shape][size] / 8u;
+        unsigned int tx, ty;
+        uint32_t digest = 2166136261u;
+
+        if (sObjParked[i] || (entry[0] & 0x300u) == 0x200u)
+            continue;
+        for (ty = 0; ty < th; ty++)
+            for (tx = 0; tx < tw; tx++)
+                used[(tile + ty * 32u + tx) & 0x3FFu] = 1;
+        if (wario >= 0 || (entry[0] & 0x300u) != 0x300u || shape != 0 || size != 3 || (entry[0] & 0x2000u))
+            continue;
+        for (ty = 0; ty < 8; ty++)
+            for (k = 0; k < 8 * 32; k++)
+                digest = (digest ^ objTiles[((tile + ty * 32u) * 32u + k) & 0x7FFFu]) * 16777619u;
+        if (digest == gDoorArtSpriteDigest)
+            wario = (int)i;
+    }
+    if (wario < 0)
+        return;
+
+    const uint16_t *body = &sOamCentred[wario * 4];
+    const unsigned int group = (body[1] >> 9) & 31u;
+    const int pa = (int16_t)sOamCentred[group * 16 + 3], pb = (int16_t)sOamCentred[group * 16 + 7];
+    const int pc = (int16_t)sOamCentred[group * 16 + 11], pd = (int16_t)sOamCentred[group * 16 + 15];
+    const float det = (float)pa * (float)pd - (float)pb * (float)pc;
+    int x = body[1] & 0x1FF, y = body[0] & 0xFF;
+
+    if (det == 0.0f)
+        return;
+    if (x >= PORT_VIEW_FULL_WIDTH)
+        x -= 512;
+    if (sObjYNegative[wario])
+        y -= 256;
+    // The double-size box's middle is the sprite's, at (32, 32) of the 64x64.
+    const float cx = (float)x + 64.0f, cy = (float)y + 64.0f;
+    const int artX = DOOR_ART_SPRITE_X + 32, artY = DOOR_ART_SPRITE_Y + 32;
+
+    for (k = 0; k < sizeof(kDoorPieces) / sizeof(kDoorPieces[0]); k++) {
+        const int w = kWidth[kDoorPieces[k].shape][kDoorPieces[k].size];
+        const int h = kHeight[kDoorPieces[k].shape][kDoorPieces[k].size];
+        const int tw = w / 8, th = h / 8;
+        bool any = false;
+        int px, py, tile = -1, tx, ty, row, col;
+
+        for (py = 0; py < h && !any; py++)
+            for (px = 0; px < w; px++)
+                if (DoorArtPixel(kDoorPieces[k].x + px, kDoorPieces[k].y + py)) {
+                    any = true;
+                    break;
+                }
+        if (!any)
+            continue;
+        // A free tw x th block of the 32x32 tile grid.
+        for (row = 0; row + th <= 32 && tile < 0; row++)
+            for (col = 0; col + tw <= 32 && tile < 0; col++) {
+                bool free = true;
+
+                for (ty = 0; ty < th && free; ty++)
+                    for (tx = 0; tx < tw; tx++)
+                        if (used[(row + ty) * 32 + col + tx]) {
+                            free = false;
+                            break;
+                        }
+                if (free)
+                    tile = row * 32 + col;
+            }
+        while (slot >= 0 && (!sObjParked[slot] || slot == wario))
+            slot--;
+        if (tile < 0 || slot < 0)
+            return;
+        for (ty = 0; ty < th; ty++)
+            for (tx = 0; tx < tw; tx++) {
+                uint8_t *t = objTiles + (unsigned int)(tile + ty * 32 + tx) * 32u;
+
+                used[tile + ty * 32 + tx] = 1;
+                for (py = 0; py < 8; py++)
+                    for (px = 0; px < 8; px += 2)
+                        t[py * 4 + px / 2] = (uint8_t)(
+                            DoorArtPixel(kDoorPieces[k].x + tx * 8 + px, kDoorPieces[k].y + ty * 8 + py) |
+                            DoorArtPixel(kDoorPieces[k].x + tx * 8 + px + 1, kDoorPieces[k].y + ty * 8 + py) << 4);
+            }
+        // The piece's middle, from the sprite's, in the texture; on the screen through the
+        // inverse of the matrix (which maps the screen to the texture, 8.8).
+        {
+            const float dx = (float)(kDoorPieces[k].x + w / 2 - artX), dy = (float)(kDoorPieces[k].y + h / 2 - artY);
+            const int left = (int)lroundf(cx + ((float)pd * dx - (float)pb * dy) * 256.0f / det) - w;
+            const int top = (int)lroundf(cy + (-(float)pc * dx + (float)pa * dy) * 256.0f / det) - h;
+            uint16_t *entry = &sOamCentred[slot * 4];
+
+            if (left >= PORT_VIEW_FULL_WIDTH || left + 2 * w <= 0 || top >= PORT_VIEW_FULL_HEIGHT || top + 2 * h <= 0)
+                continue;
+            entry[0] = (uint16_t)((kDoorPieces[k].shape << 14) | (body[0] & 0x3C00u) | 0x300u | (top & 0xFF));
+            entry[1] = (uint16_t)((kDoorPieces[k].size << 14) | (group << 9) | (left & 0x1FF));
+            entry[2] = (uint16_t)((body[2] & 0xFC00u) | (unsigned int)tile);
+            sObjParked[slot] = 0;
+            sObjYNegative[slot] = top < 0;
+            slot--;
+        }
+    }
+}
+
 // The escape's room tint (the game's BuildRoomTintPalette and UpdatePaletteInterpolation): every few
 // frames the game rewrites all 256 BG colours as the base palette it keeps at 0x02020400 plus one
 // offset per channel, ramped in and out, so every cached tile would be decoded again (D17). When
@@ -588,6 +726,8 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
             view->affinePicture = VortexPicture((uint16_t)(lines.io[0x0C] | lines.io[0x0D] << 8),
                                                 &view->affinePictureVersion);
         CentreOam(view->memory.oam_mem);
+        if (door != NULL)
+            DoorWario(view->frameDispcnt);
         view->memory.oam_mem = sOamCentred;
         view->objYWrap = 256;
         view->objYNegative = sObjYNegative;
