@@ -156,7 +156,9 @@ depth goes by the GBA priority a layer is drawn at, which is what orders WL4's l
 screen: the front one (the main layer) on the screen plane, the others 3, 6 and 10 pixels into
 the screen at the full slider; a sprite takes the depth of the layers just in front of it, so
 Wario and the enemies stand on the main layer's plane; the HUD (sprites at priority 0) 4 pixels
-out of the screen. Everything else (title, menus, the map, the pause screen) is flat in both eyes.
+out of the screen. The vortex after a level has its own: the spiral 10 pixels into the screen, the
+message window, its text and the sprites on the plane. Everything else (title, menus, the map, the
+pause screen) is flat in both eyes.
 There is no option to turn it off: the slider down is 2D (owner, 2026-12-08).
 
 ## Full View
@@ -168,8 +170,18 @@ at the view's height (each GBA line covers 1.5 view lines) and `source/video_3ds
 renderer the view's size, every layer drawn across it from its own 512x256 map (`bgRepeatMask`),
 the sprites' full Y (`objYNegative`) and windows that reach the view's edges
 (`windowsToViewEdges`, added to the renderer for this). The renderer is built for 400x240
-(`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size. A room smaller than the
-view is drawn whole, centred, black around it.
+(`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size.
+
+A room smaller than the view is drawn across all of it (`gPortViewFillEdges`, on; 0 by SITE POKE
+centres it in black as before): the game draws the room as usual, the scroll and the world's
+sprites are moved by its place in the view, and `port/src/wide_room.c` continues its map past its
+edges, walls by the depth layers learnt from the stage's rooms (PLAN D19).
+
+The vortex after a level stays 240x160 for the game (a centred scene, `PortViewMarkCentredScene`):
+`ppu_lines_3ds.c` records its lines into a 400x240 view with the GBA's screen in the middle, its
+rotated BG2 is drawn across all of it, from a copy of its map whose spiral `video_3ds.c` continues
+past where the map's drawing stops (`affinePicture`), and the text layers and the sprites stay in
+the centred 240x160 (`bgNativeMask`).
 
 ## Building
 

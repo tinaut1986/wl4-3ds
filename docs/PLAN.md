@@ -54,9 +54,33 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
 | `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06), the second (D16, D17: escape scene 59-60 fps with the GPU tint) on 2026-12-07; neither pushed. PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
-| `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, no option (the slider is the switch, owner), SITE STEREO | from `staging` 2026-12-08, not merged; both eyes checked on the New 3DS; 60 with 3D at 268 MHz after D18; Old 2DS escape with 3D at 60 (D18) |
+| `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, no option (the slider is the switch, owner), SITE STEREO | merged into `staging` 2026-12-09 and pushed (owner); both eyes checked on the New 3DS; 60 with 3D at 268 MHz after D18; Old 2DS escape with 3D at 60 (D18) |
+| `feat/edge-fill` | D19: small rooms drawn across a Full View (owner's test, walls by depth layers), the vortex's black screen fixed, the vortex across 400x240 with its spiral continued, 3D in the vortex | merged into `staging` 2026-12-09 and pushed (owner); first version of the edge fill for the first level, a couple of things to correct (owner) |
 
 ## Decisions log
+
+- **D19 (2026-12-09) Small rooms across the view; the vortex in Full View and 3D.** Owner's test:
+  a room smaller than a Full View drawn across all of it instead of centred in black
+  (`gPortViewFillEdges`, on). The game still draws the room as before; the scroll registers and the
+  world's sprites are moved by the room's place in the view (`PortViewShiftScroll`,
+  `PortViewShiftWorldOam`) and the map past the room is continued from its own tiles
+  (`port/src/wide_room.c`). Plain repetition missed the walls' gradient (owner: light stone, broken
+  stone, small stones, plain dark wall, from the edge in), so each tile is given the distance from
+  the open space it is mostly found at, over all the stage's rooms with the room's graphics (EWRAM
+  holds every room's main map), and a wall's inside takes a tile of its distance. Owner: fine as a
+  first version for the first level, a couple of things to correct; per-room exceptions possible.
+  Leaving by the portal then gave a black top screen: the vortex rotates its 256x256 BG2 and the
+  general affine path needed ~66000 vertices, past 16-bit indices, so no frame was drawn (CAPACITY).
+  A rotated BG2 of a map up to 256x256 without wrap is now a quad a line from the ring
+  (`affine_rotated_from_ring`), its bands with one matrix merged, 256-colour cells through a LUT
+  (the palette cycles every 5 frames). With Full View on, the vortex is a centred scene
+  (`PortViewMarkCentredScene`): 240x160 for the game, BG2 across 400x240 with reference points
+  for the bigger view, text and sprites in the centred 240x160 (`bgNativeMask`, a moved OAM). The
+  map's drawing stops at the radius the GBA's corners reach, the last arm cut and a stray tile
+  under it; the frontend fits the outer arm (r = a + b*phi, ~25 px a turn) and continues it to the
+  edges (`affinePicture`). 3D: the spiral 10 px into the screen, the window on the plane; a
+  scissor at the frame's edge stays there when its layer moves for an eye. 60 fps on the Old 2DS
+  and the New 3DS at 268 MHz, no late frames.
 
 - **D1 (2026-12-05) Base.** The game code is TsilaAllaoui's decompilation plus
   BioRhythmicStudios' native PC port (`pc/port` and `pc/linux-port` merged). The PC port has
@@ -352,13 +376,16 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   option, off by default (PC: `--full-view` and Settings; 3DS: SELECT+R). PC done (D8). Accept:
   on the console, big rooms fill the top screen with the HUD at its edges, small rooms centred,
   the paging camera and the vortex work, no marker tiles at room edges; off = as before.
+  The vortex fills the 400x240 screen with its spiral continued (D19); small rooms are drawn
+  across the view (D19, owner's test).
   The setting is kept in `settings.cfg` (P6.1).
 - [ ] **P3.5** Stereoscopic 3D by layers (owner, 2026-12-05), as MZM and Mania: each BG layer and
   the sprites at their own depth with the 3D slider. The renderer already has the pieces from
   Minish Cap (`objDepth`, `bgDepthQ`, the right-eye texture, `stereo_3ds.h`); works with or
   without Full View. First step (2026-12-08, `feat/stereo-3d`): the levels only, depth by
   the GBA priority a layer is drawn at (front 0, then -3, -6, -10 px; sprites at the depth of the
-  layers just in front of them, the HUD +4), `platform/3ds/README.md`. Other scenes flat.
+  layers just in front of them, the HUD +4), `platform/3ds/README.md`. Other scenes flat, but
+  the vortex: its spiral 10 px deep, the window on the screen (D19).
 
 ### P4 Audio
 
