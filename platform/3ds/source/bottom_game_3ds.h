@@ -33,6 +33,9 @@ struct BottomGame {
 };
 
 void BottomGameRead(struct BottomGame *out);
+// A level being played (not its pause screen): the scene stereo_3ds.c gives depth. Cheap, read
+// every frame.
+int BottomGamePlaying(void);
 // For the crash report: the game mode, where Wario is (passage, stage, room table, room) and the
 // current room header's data pointers. Returns the characters written.
 int BottomGameDescribe(char *out, unsigned cap);

@@ -54,6 +54,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `release/v0.1.0` | same as `main` | pushed |
 | `staging` | `main` merged back, plus `fix/first-level-crash` and `feat/save-states` (P5.2) | pushed 2026-12-06; save states tested on the New 3DS, for the owner to try |
 | `perf/old3ds-60fps` | D13: profiling (SITE PERF/PHASES, worst frame), APU in batches, cheaper save check, map geometry kept across scrolls, animated tiles checked by VRAM block, Full View fixes (camera, backgrounds past 240, parked OAM) | first round merged into `staging` (2026-12-06), the second (D16, D17: escape scene 59-60 fps with the GPU tint) on 2026-12-07; neither pushed. PROFILE build of the GPU tint on the Old 2DS, .18 on the New 3DS |
+| `feat/stereo-3d` | P3.5: 3D in the levels, depth by GBA priority (`stereo_3ds.c`), right eye on the top screen, no option (the slider is the switch, owner), SITE STEREO | from `staging` 2026-12-08, not merged; both eyes checked on the New 3DS; 60 with 3D at 268 MHz after D18; Old 2DS escape with 3D at 60 (D18) |
 
 ## Decisions log
 
@@ -139,6 +140,27 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D10 (2026-12-06) DMA addresses volatile.** `DmaRegisters.source`/`destination` are volatile
   under `PORTABLE`: GCC stored them after the control word that starts the transfer
   (`LoadRoomBackgrounds`), so BG3 was copied from the previous DMA's addresses.
+- **D18 (2026-12-08) 3D at 60: the frame no longer waits for the refresh.** First 3D build
+  (`feat/stereo-3d`, P3.5): on the New 3DS at 268 MHz (`no-speedup.flag`, an Old 3DS's speed)
+  with the slider at full, a level held 30. GPU time 12 ms a frame for both eyes (5.7 in 2D);
+  measured by leaving layers out (`gPpuGpu3DSSkipLayers`): each layer 1-1.8 ms, presenting an
+  eye ~1.2 ms, 2.2 ms with nothing drawn. 30 even at 9-10 ms of GPU: `C3D_FRAME_SYNCDRAW` made
+  `C3D_FrameBegin` wait for the next refresh, so the frame's commands (~3 ms for two eyes) and
+  then the GPU's drawing started on a refresh and had to end before the next one. Now
+  `C3D_FrameBegin(0)` (as MZM) waits only for the previous GPU frame and the loop waits for the
+  refresh before each game step unless one already came (`Video3dsPaceToScreen`, the VBlank
+  event without clearing it first): the GPU draws while the next step runs. Same level: 60, no
+  late frames, GPU 11.6 ms. Owner: no 3D option (the slider is the switch) and no depth
+  "tricks" for speed; MZM and sm-3ds keep 60 with 3D.
+  Old 2DS, escape with 3D forced: 56, CPU-bound (~30 ms/s spare). Timed on the console:
+  each `C3D_DrawElements` cost ~22 us of CPU (~9.5 flushing changed state, ~12 writing its
+  fixed ~15 registers one `GPUCMD_Add` at a time); ~90 draws a frame in 2D, ~180 with 3D (a
+  base and one pass in front per eye). (1) The alpha, depth and stencil tests are cached like
+  the TEV and blend (each call dirtied citro3d's whole effect state): 58. (2) `DrawIndexed`
+  writes citro3d's own register sequence for indexed triangles straight into the command
+  buffer after `C3Di_UpdateContext` (the first draw on a target still goes through citro3d,
+  which marks it drawn on): 60, no late frames, draw 210 -> 177 ms/s (2D: level 68 -> 54,
+  escape 97 -> 78). Picture of both eyes unchanged.
 - **D17 (2026-12-06) The escape scene: 26 -> 59-60 fps on the Old 2DS.** After
   D16 (30 fps), on `perf/old3ds-60fps`, Full View on, frame skip off (owner: "quiero FPS
   reales", and 3D later): (1) a layer whose consecutive bands differ only in horizontal scroll
@@ -334,7 +356,9 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - [ ] **P3.5** Stereoscopic 3D by layers (owner, 2026-12-05), as MZM and Mania: each BG layer and
   the sprites at their own depth with the 3D slider. The renderer already has the pieces from
   Minish Cap (`objDepth`, `bgDepthQ`, the right-eye texture, `stereo_3ds.h`); works with or
-  without Full View.
+  without Full View. First step (2026-12-08, `feat/stereo-3d`): the levels only, depth by
+  the GBA priority a layer is drawn at (front 0, then -3, -6, -10 px; sprites at the depth of the
+  layers just in front of them, the HUD +4), `platform/3ds/README.md`. Other scenes flat.
 
 ### P4 Audio
 

@@ -16,6 +16,12 @@ static uint8_t Bits(const struct ItemCollection *c)
                      | (c->jewelPieceSE ? BG_SE : 0) | (c->cd ? BG_CD : 0) | (c->keyzer ? BG_KEYZER : 0));
 }
 
+int BottomGamePlaying(void)
+{
+    return gMainGameMode == GM_GAME_SCREEN && gCurrentPassage < PASSAGE_SOUND_ROOM
+           && gCurrentStageNumber <= STAGE_BOSS;
+}
+
 void BottomGameRead(struct BottomGame *out)
 {
     unsigned p, i;

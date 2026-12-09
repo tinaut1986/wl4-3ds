@@ -116,9 +116,16 @@ Makefile builds without it.
   after 10 s; the bottom screen shows the progress. From the PC:
   `curl -T wl4-3ds.cia -Q "+ALLO <size>" -Q "-SITE INSTALL /3ds/Wario Land 4 3DS/update.cia" "ftp://IP:5000/3ds/Wario%20Land%204%203DS/update.cia"`
 - `SITE KEYS <A+B+LEFT|NONE> [frames]`: holds 3DS buttons for N frames.
-- `SITE SHOT`: the screens as shown, to `debug/shot-top.bmp` and `debug/shot-bottom.bmp`.
+- `SITE SHOT`: the screens as shown, to `debug/shot-top.bmp` and `debug/shot-bottom.bmp`; in 3D
+  the right eye too, `debug/shot-top-right.bmp`.
 - `SITE STATE`: frame, steps, fps (game steps a second), shown (frames drawn a second), Full View,
-  the game's mode and sub-mode.
+  the game's mode and sub-mode, `3d=` (0 2D, 1 3D with nothing off the screen plane, 2 3D with
+  depth; `f` while `SITE STEREO` forces it).
+- `SITE POKE` on `gPpuGpu3DSSkipLayers` (address from `arm-none-eabi-nm wl4-3ds.elf`): bit n
+  leaves the renderer's layer n out (0-3 BG0-BG3, 4 OBJ, 5 backdrop), to time each layer's share
+  of the GPU (`gpu=` in SITE STATE).
+- `SITE STEREO <0|1>`: 1 makes the 3D slider read fully up, so a 2DS draws (and times) both eyes;
+  0 reads the slider again.
 - `SITE PEEK <address> <length>` / `SITE POKE <address> <hex bytes>`: memory; GBA addresses
   (`0x03000C3C`) are translated into the GBA block.
 - `SITE PERF <mask>`: skips a part of the frame to measure it by difference (1 the sound
@@ -140,6 +147,17 @@ Makefile builds without it.
 - `SITE STATESAVE`: takes a save state now and replies its id; `SITE STATELOAD <id>` loads one;
   `SITE STATELIST` lists them as `id=frame/mode/submode`. The files can be copied to the PC and
   loaded there with `wl4 --state-load` (`port/README.md`).
+
+## Stereoscopic 3D
+
+While a level is played and the 3D slider is up, the top screen shows each layer at its own depth
+(`source/stereo_3ds.c`; the renderer's eyes come from Minish Cap, `source/gpu/stereo_3ds.h`). The
+depth goes by the GBA priority a layer is drawn at, which is what orders WL4's layers on the
+screen: the front one (the main layer) on the screen plane, the others 3, 6 and 10 pixels into
+the screen at the full slider; a sprite takes the depth of the layers just in front of it, so
+Wario and the enemies stand on the main layer's plane; the HUD (sprites at priority 0) 4 pixels
+out of the screen. Everything else (title, menus, the map, the pause screen) is flat in both eyes.
+There is no option to turn it off: the slider down is 2D (owner, 2026-12-08).
 
 ## Full View
 

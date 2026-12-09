@@ -22,9 +22,14 @@
 #include "port/profile.h"
 #include "port/view.h"
 #include "ppu_lines_3ds.h"
+#include "stereo_3ds.h"
 #include "video_3ds.h"
 
 static C3D_RenderTarget *sTop;
+// The right eye's screen, made the first time 3D is on and linked to the screen while it is
+// (UpdateStereoOutput).
+static C3D_RenderTarget *sTopRight;
+static bool sStereoLinked;
 static bool sReady, sFrameActive;
 static enum Video3dsStyle sStyle = VIDEO3DS_SCALED;
 static struct Video3dsStats sStats;
@@ -45,8 +50,13 @@ bool PlatformGpu3DS_BeginCustomTop(void)
         return false;
     if (sFrameActive)
         return true;
-    // SYNCDRAW: the previous frame's drawing has retired before the builder reuses its buffers.
-    if (!C3D_FrameBegin(C3D_FRAME_SYNCDRAW))
+    // Waits for the previous frame's GPU work (drawing and transfers) to retire, so the builder can
+    // reuse its buffers; not for the screen: the loop waits for the refresh before the game step
+    // (Video3dsPaceToScreen). C3D_FRAME_SYNCDRAW also waited for the next refresh here, so the
+    // frame's commands and the GPU's drawing always started on a refresh and had to end before the
+    // next one: with both eyes of 3D (~12 ms of GPU on an Old 3DS) that was too short and the
+    // frame skip held 30 (PLAN D18).
+    if (!C3D_FrameBegin(0))
         return false;
     sFrameActive = true;
     return true;
@@ -202,7 +212,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
     }
 }
 
-static void DrawTop(C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
+static void DrawTop(C3D_RenderTarget *target, C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
 {
     static Tex3DS_SubTexture subtex;
     C2D_Image image;
@@ -240,10 +250,35 @@ static void DrawTop(C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
         C3D_TexSetFilter(texture, GPU_LINEAR, GPU_LINEAR);
     }
     C2D_Prepare();
-    C2D_TargetClear(sTop, C2D_Color32(0, 0, 0, 255));
-    C2D_SceneBegin(sTop);
+    C2D_TargetClear(target, C2D_Color32(0, 0, 0, 255));
+    C2D_SceneBegin(target);
     C2D_DrawImage(image, &params, NULL);
     C2D_Flush();
+}
+
+// Between frames: the right eye's target on the top screen, and the screen in 3D mode, while
+// stereo_3ds.h says 3D is on (the setting, and the slider up). The transfer flags are citro2d's
+// (C2D_CreateScreenTarget).
+static void UpdateStereoOutput(void)
+{
+    static const u32 kFlags = GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0)
+                              | GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8)
+                              | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO);
+    bool want = Stereo3DS_Active();
+
+    if (want && sTopRight == NULL) {
+        sTopRight = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH16);
+        if (sTopRight == NULL)
+            want = false;  // no VRAM for it: the screen stays 2D
+    }
+    if (want == sStereoLinked)
+        return;
+    if (want)
+        C3D_RenderTargetSetOutput(sTopRight, GFX_TOP, GFX_RIGHT, kFlags);
+    else
+        C3D_RenderTargetDetachOutput(sTopRight);
+    gfxSet3D(want);
+    sStereoLinked = want;
 }
 
 // The time spent waiting for the GPU frame (the previous frame's display and drawing), in CPU
@@ -261,6 +296,16 @@ static bool BeginTop(void)
     sWaitTicks += d;
     sFrameWaitTicks += d;
     return ok;
+}
+
+void Video3dsPaceToScreen(void)
+{
+    // At most one step a refresh: returns at once when a refresh has come since the last call
+    // (the event stays signalled until taken), so a late step does not wait for another one.
+    u64 t = svcGetSystemTick();
+
+    gspWaitForEvent(GSPGPU_EVENT_VBlank0, false);
+    sWaitTicks += svcGetSystemTick() - t;
 }
 
 unsigned long long Video3dsFrameWaitTicks(void)
@@ -350,6 +395,11 @@ void Video3dsRenderFrame(void)
     wide = FrameIsWide(&lines);
     FillView(&view, wide);
     sStats.frames++;
+    // The slider and the scene, once a frame, before it is built; the screen's 3D mode only
+    // between GPU frames.
+    Stereo3DS_BeginFrame();
+    if (!sFrameActive)
+        UpdateStereoOutput();
     if (gVideo3dsExtraUs != 0) {
         // Busy, not asleep: a slow build keeps the CPU.
         u64 until = svcGetSystemTick() + (u64)gVideo3dsExtraUs * (SYSCLOCK_ARM11 / 1000000u);
@@ -386,8 +436,15 @@ void Video3dsRenderFrame(void)
         PORT_PROFILE_BEGIN(start);
         gMain3dsPhase = MAIN3DS_VIDEO_DRAW;
         ok = ok && PortPpuGpu3DS_DrawPrepared();
-        if (ok)
-            DrawTop((C3D_Tex *)PortPpuGpu3DS_OutputTexture(), &view, wide);
+        if (ok) {
+            C3D_Tex *left = (C3D_Tex *)PortPpuGpu3DS_OutputTexture();
+            C3D_Tex *right = (C3D_Tex *)PortPpuGpu3DS_OutputTextureRight();
+
+            DrawTop(sTop, left, &view, wide);
+            // 3D with nothing off the screen plane (outside the levels): both eyes the same.
+            if (sStereoLinked)
+                DrawTop(sTopRight, right != NULL ? right : left, &view, wide);
+        }
         PORT_PROFILE_END(PORT_PROFILE_VIDEO_DRAW, start);
     }
     if (ok) {
@@ -462,6 +519,11 @@ static bool DrainQueue(void)
 static void Teardown(void)
 {
     PortPpuGpu3DS_Shutdown();
+    if (sTopRight != NULL) {
+        C3D_RenderTargetDelete(sTopRight);
+        sTopRight = NULL;
+    }
+    gfxSet3D(false);
     C2D_Fini();
     C3D_Fini();
 }
