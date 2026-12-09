@@ -7,6 +7,9 @@
 #include "score.h"
 #include "stage_select.h"
 #include "voice_set.h"
+#ifdef PORTABLE
+#include "port/view.h"
+#endif
 
 extern const u8 sUnk_86A9E48[];
 extern const u8 sUnk_86AA048[];
@@ -542,6 +545,9 @@ void UpdateBossDoorOpeningDisplay(void)
     s32 timer;
     u32 mask;
 
+#ifdef PORTABLE
+    PortViewMarkCentredScene(PORT_CENTRED_DOOR);
+#endif
     offset = UpdateStageEntryHorizontalShake();
     *(volatile u16*)GBA_HW(0x04000040) = (gStageEntryWindowLeft << 8) | gStageEntryWindowRight;
     *(volatile u16*)GBA_HW(0x04000044) = (gStageEntryWindowTop << 8) | gStageEntryWindowBottom;

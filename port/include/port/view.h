@@ -63,13 +63,21 @@ int PortWideSpecialCameraY(int y);
 // Called after the game drew its HUD in OAM: moves it to the edges of a Full View.
 void PortViewPlaceHud(void);
 
-// A scene drawn at the GBA's 240x160 whose background can be shown across the whole canvas: the
-// vortex after a level, a rotated 256x256 map that covers 400x240 too. The game marks each frame of
-// it (PortViewMarkCentredScene); with Full View on, the 3DS frontend draws its affine background
-// across the canvas and the rest of the picture (text, sprites) in the 240x160 centred, 1:1. The
+// A scene drawn at the GBA's 240x160 whose background can be shown across the whole canvas. The
+// game marks each frame of it (PortViewMarkCentredScene) with which one it is; with Full View on,
+// the 3DS frontend draws it across the 400x240 canvas, the GBA's screen in the middle, 1:1. The
 // game's view stays 240x160: nothing changes for the game code.
-void PortViewMarkCentredScene(void);
-// The scene is one (marked this frame or the last), Full View or not; and drawn so (Full View on).
+enum {
+    // The vortex after a level: its rotated 256x256 map across the canvas; the text and the
+    // sprites in the 240x160 centred.
+    PORT_CENTRED_VORTEX = 1,
+    // A level's door opening, after the passage screen: its brick wall, arch and floor continued
+    // from their own tiles, its window opening and closing across the canvas.
+    PORT_CENTRED_DOOR = 2,
+};
+void PortViewMarkCentredScene(int scene);
+// The scene marked this frame or the last (0: none), Full View or not; and whether it is drawn so
+// (Full View on).
 int PortViewCentredScene(void);
 int PortViewCentredWide(void);
 

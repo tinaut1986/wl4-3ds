@@ -477,7 +477,7 @@ void UpdateVortexCutsceneAffine(void)
     s32 temp;
     s16* affine;
 #ifdef PORTABLE
-    PortViewMarkCentredScene();
+    PortViewMarkCentredScene(PORT_CENTRED_VORTEX);
 #endif
     if (gUnk_3003C34 == 0) {
         gUnk_3003D68 = (gUnk_3003D68 + 5) & 0xFF;

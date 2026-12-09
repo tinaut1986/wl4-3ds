@@ -59,6 +59,17 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 
 ## Decisions log
 
+- **D20 (2026-12-09) The door opening in Full View.** Owner: the scene after the passage screen
+  (Wario walking into a level's door) was 240x160 in a Full View. It is a centred scene
+  (`PORT_CENTRED_DOOR`, marked by `UpdateBossDoorOpeningDisplay`): its three text layers are drawn
+  across 400x240 from a copy of VRAM whose maps continue the picture from its own tiles, by the
+  period the tiles at each edge repeat with (bricks every 4 columns and 2 rows); the bands above
+  and below take the left side's columns, and an edge that is partly empty and does not repeat
+  (the arch's top) is not continued (owner: the top was wrong when the arch was repeated). The
+  window that opens and closes the scene is scaled to the view. Wario's sprite is drawn whole, but
+  its art stops at his shoulders (the GBA's bottom edge hid the rest): his body needs generated
+  art (owner, as in MZM), still to do.
+
 - **D19 (2026-12-09) Small rooms across the view; the vortex in Full View and 3D.** Owner's test:
   a room smaller than a Full View drawn across all of it instead of centred in black
   (`gPortViewFillEdges`, on). The game still draws the room as before; the scroll registers and the

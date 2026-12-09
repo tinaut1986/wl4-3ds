@@ -183,6 +183,11 @@ rotated BG2 is drawn across all of it, from a copy of its map whose spiral `vide
 past where the map's drawing stops (`affinePicture`), and the text layers and the sprites stay in
 the centred 240x160 (`bgNativeMask`).
 
+A level's door opening, after the passage screen, is a centred scene too (`PORT_CENTRED_DOOR`):
+`video_3ds.c` gives the renderer a copy of VRAM whose maps hold the GBA's picture in the middle of
+the view and continue the brick wall, the arch and the floor past it from their own tiles
+(`DoorVram`), and scales the game's opening and closing window to the view (`win0Lines`).
+
 ## Building
 
 With devkitPro (devkitARM, libctru, citro3d, citro2d): `make -C platform/3ds`. CI does the same

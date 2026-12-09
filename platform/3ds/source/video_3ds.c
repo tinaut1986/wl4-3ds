@@ -236,6 +236,216 @@ static const uint8_t *VortexPicture(uint16_t bgcnt, uint8_t *version)
     return sVortexValid ? sVortexPicture : NULL;
 }
 
+// A level's door opening in a centred Full View (PORT_CENTRED_DOOR): mode 0, a brick wall (BG2),
+// the arch in it (BG1) and the floor (BG0), 512x256 maps of which the game fills the 240x160 it
+// shows, at scroll 0 but for a shake. The renderer gets a copy of VRAM whose maps hold that picture
+// moved to the view's middle and continued past its edges from its own tiles: on each side the
+// line of tiles at the edge is repeated with the period the lines next to it have (the bricks
+// every 4 columns, every 2 rows), and the bands above and below take the left side's columns, so
+// the plain wall goes on above the arch and the corridor. A side whose edge line is partly empty
+// and does not repeat (the arch's top) is not continued: the wall behind it shows. The game's
+// window, which opens the scene from the middle and closes it on the corridor, is scaled to the
+// view (win0Lines), so it opens and closes across all of it.
+enum { DOOR_COLS = 30, DOOR_ROWS = 20, DOOR_STRIP_COLS = 12, DOOR_STRIP_ROWS = 8 };
+
+static uint8_t sDoorVram[0x18000];
+static uint16_t sDoorWin0[PORT_VIEW_FULL_HEIGHT * 2];
+
+struct DoorBg {
+    const uint8_t *vram;
+    uint32_t screenBase, charBase;
+    unsigned int cols, rows;
+};
+
+static uint16_t DoorEntry(const struct DoorBg *bg, int x, int y)
+{
+    const unsigned int tx = (unsigned int)x & (bg->cols - 1u), ty = (unsigned int)y & (bg->rows - 1u);
+    const unsigned int block = (tx >> 5) + (ty >> 5) * (bg->cols >> 5);
+    const uint8_t *p = bg->vram + bg->screenBase + block * 0x800u + ((ty & 31u) * 32u + (tx & 31u)) * 2u;
+
+    return (uint16_t)(p[0] | p[1] << 8);
+}
+
+// Tile i of the edge's lines, k along it: columns (axis 0) or rows (axis 1).
+static uint16_t DoorLine(const struct DoorBg *bg, int axis, int i, int k)
+{
+    return axis == 0 ? DoorEntry(bg, i, k) : DoorEntry(bg, k, i);
+}
+
+static bool DoorBlank(const struct DoorBg *bg, uint16_t entry)
+{
+    const uint8_t *tile = bg->vram + bg->charBase + (entry & 0x3FFu) * 32u;
+    unsigned int i;
+
+    if (bg->charBase + (entry & 0x3FFu) * 32u + 32u > 0x10000u)
+        return true;
+    for (i = 0; i < 32; i++)
+        if (tile[i] != 0)
+            return false;
+    return true;
+}
+
+struct DoorEdge {
+    int period;
+    bool clear;
+};
+
+// side 0: the first line (left, top); 1: the last (right, bottom). n lines, each `along` tiles.
+static struct DoorEdge DoorFindEdge(const struct DoorBg *bg, int axis, int side, int n, int along, int strip)
+{
+    const int edge = side == 0 ? 0 : n - 1, step = side == 0 ? 1 : -1;
+    struct DoorEdge out = { 1, false };
+    float best = -1.0f;
+    bool blank = false, filled = false;
+    int p, i, k;
+
+    for (p = 1; p <= strip / 2; p++) {
+        int equal = 0, total = 0;
+
+        for (i = 0; i < strip - p; i++)
+            for (k = 0; k < along; k++) {
+                total++;
+                equal += DoorLine(bg, axis, edge + step * i, k) == DoorLine(bg, axis, edge + step * (i + p), k);
+            }
+        if ((float)equal / (float)total > best + 0.02f) {
+            best = (float)equal / (float)total;
+            out.period = p;
+        }
+    }
+    if (best >= 0.9f)
+        return out;
+    for (k = 0; k < along; k++) {
+        if (DoorBlank(bg, DoorLine(bg, axis, edge, k)))
+            blank = true;
+        else
+            filled = true;
+    }
+    if (!blank || !filled)
+        return out;
+    for (i = 0; i < out.period && !out.clear; i++)
+        for (k = 0; k < along; k++)
+            if (DoorLine(bg, axis, edge + step * i, k) != DoorLine(bg, axis, edge + step * (i + out.period), k)) {
+                out.clear = true;
+                break;
+            }
+    return out;
+}
+
+static int DoorFold(int s, int n, int left, int right)
+{
+    if (s < 0)
+        return (s % left + left) % left;
+    if (s >= n)
+        return n - right + (s - n) % right;
+    return s;
+}
+
+// A blank tile of the BG's character block, or -1.
+static int DoorBlankTile(const struct DoorBg *bg)
+{
+    unsigned int t;
+
+    for (t = 0; t < 1024u; t++)
+        if (DoorBlank(bg, (uint16_t)t) && bg->charBase + t * 32u + 32u <= 0x10000u)
+            return (int)t;
+    return -1;
+}
+
+static void DoorExtendBg(const struct DoorBg *bg, uint8_t *out)
+{
+    const int left = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 16, top = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 16;
+    const struct DoorEdge edge[4] = {
+        DoorFindEdge(bg, 0, 0, DOOR_COLS, DOOR_ROWS, DOOR_STRIP_COLS),
+        DoorFindEdge(bg, 0, 1, DOOR_COLS, DOOR_ROWS, DOOR_STRIP_COLS),
+        DoorFindEdge(bg, 1, 0, DOOR_ROWS, DOOR_COLS, DOOR_STRIP_ROWS),
+        DoorFindEdge(bg, 1, 1, DOOR_ROWS, DOOR_COLS, DOOR_STRIP_ROWS),
+    };
+    const int blank = DoorBlankTile(bg);
+    unsigned int c, r;
+
+    for (r = 0; r < bg->rows; r++)
+        for (c = 0; c < bg->cols; c++) {
+            // The map's column c is the view's c (scroll 0); the last few are left of (above) the view,
+            // for a shake.
+            const int vc = c < bg->cols - 8u ? (int)c : (int)c - (int)bg->cols;
+            const int vr = r < bg->rows - 2u ? (int)r : (int)r - (int)bg->rows;
+            const int s = vc - left, t = vr - top;
+            const unsigned int block = (c >> 5) + (r >> 5) * (bg->cols >> 5);
+            uint8_t *p = out + bg->screenBase + block * 0x800u + ((r & 31u) * 32u + (c & 31u)) * 2u;
+            uint16_t entry;
+            int sx, sy;
+
+            if (((s < 0 && edge[0].clear) || (s >= DOOR_COLS && edge[1].clear) || (t < 0 && edge[2].clear) ||
+                 (t >= DOOR_ROWS && edge[3].clear)) &&
+                blank >= 0) {
+                entry = (uint16_t)blank;
+            } else {
+                sy = DoorFold(t, DOOR_ROWS, edge[2].period, edge[3].period);
+                sx = t < 0 || t >= DOOR_ROWS ? (s % edge[0].period + edge[0].period) % edge[0].period
+                                             : DoorFold(s, DOOR_COLS, edge[0].period, edge[1].period);
+                entry = DoorEntry(bg, sx, sy);
+            }
+            p[0] = (uint8_t)entry;
+            p[1] = (uint8_t)(entry >> 8);
+        }
+}
+
+// The VRAM to draw the door's frame from, or NULL when it is not as expected (then the scene is
+// drawn as the vortex's: the text layers in the 240x160).
+static const uint8_t *DoorVram(const struct PpuLines3dsFrame *lines)
+{
+    const uint8_t *vram = (const uint8_t *)WL4_3DS_VRAM_HOST;
+    const uint8_t *io = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
+    const uint16_t dispcnt = lines->dispcnt[PORT_VIEW_FULL_HEIGHT / 2];
+    unsigned int n;
+
+    if ((dispcnt & 7u) != 0)
+        return NULL;
+    for (n = 0; n < 4; n++) {
+        const uint16_t cnt = (uint16_t)(io[0x08 + n * 2] | io[0x09 + n * 2] << 8);
+
+        // Each map 512 wide (the view is 50 tiles), 4 bits a pixel.
+        if ((dispcnt & (0x100u << n)) && ((cnt & 0x4000u) == 0 || (cnt & 0x80u)))
+            return NULL;
+    }
+    memcpy(sDoorVram, vram, sizeof(sDoorVram));
+    for (n = 0; n < 4; n++) {
+        const uint16_t cnt = (uint16_t)(io[0x08 + n * 2] | io[0x09 + n * 2] << 8);
+        const struct DoorBg bg = {
+            vram, ((cnt >> 8) & 0x1Fu) * 0x800u, ((cnt >> 2) & 3u) * 0x4000u, 64u, (cnt & 0x8000u) ? 64u : 32u,
+        };
+
+        if (dispcnt & (0x100u << n))
+            DoorExtendBg(&bg, sDoorVram);
+    }
+    return sDoorVram;
+}
+
+// WIN0 of each view line, scaled from the GBA's screen to the view's about their middles.
+static const uint16_t *DoorWindow(const struct PpuLines3dsFrame *lines)
+{
+    unsigned int y;
+
+    for (y = 0; y < PORT_VIEW_FULL_HEIGHT; y++) {
+        const uint8_t *io = lines->io + y * PPU_LINES_3DS_ROW;
+        const int left = io[0x41], right = io[0x40], top = io[0x45], bottom = io[0x44];
+        int l = 0, r = 0;
+
+        if (left <= right && top <= bottom && right <= PORT_SCREEN_WIDTH && bottom <= PORT_SCREEN_HEIGHT) {
+            const int t = PORT_VIEW_FULL_HEIGHT / 2 + (top - PORT_SCREEN_HEIGHT / 2) * PORT_VIEW_FULL_HEIGHT / PORT_SCREEN_HEIGHT;
+            const int b = PORT_VIEW_FULL_HEIGHT / 2 + (bottom - PORT_SCREEN_HEIGHT / 2) * PORT_VIEW_FULL_HEIGHT / PORT_SCREEN_HEIGHT;
+
+            if ((int)y >= t && (int)y < b) {
+                l = PORT_VIEW_FULL_WIDTH / 2 + (left - PORT_SCREEN_WIDTH / 2) * PORT_VIEW_FULL_WIDTH / PORT_SCREEN_WIDTH;
+                r = PORT_VIEW_FULL_WIDTH / 2 + (right - PORT_SCREEN_WIDTH / 2) * PORT_VIEW_FULL_WIDTH / PORT_SCREEN_WIDTH;
+            }
+        }
+        sDoorWin0[y * 2] = (uint16_t)l;
+        sDoorWin0[y * 2 + 1] = (uint16_t)r;
+    }
+    return sDoorWin0;
+}
+
 static void CentreOam(const uint16_t *oam)
 {
     static const uint8_t kWidth[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
@@ -365,8 +575,16 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
     if (wide && lines.centred) {
         // The affine background across the view; the text layers (BG0, BG1, and BG3 when not
         // affine) and the sprites in the GBA's screen in the middle.
+        const uint8_t *door = lines.centred == PORT_CENTRED_DOOR ? DoorVram(&lines) : NULL;
+
         view->bgNativeMask = (view->frameDispcnt & 7u) == 2u ? 0x03 : 0x0B;
-        if ((view->frameDispcnt & 7u) == 1u)
+        if (door != NULL) {
+            view->bgNativeMask = 0;
+            view->bgRepeatMask = 0x0F;
+            view->memory.vram = (uint8_t *)door;
+            if (view->frameDispcnt & 0x2000u)
+                view->win0Lines = DoorWindow(&lines);
+        } else if ((view->frameDispcnt & 7u) == 1u)
             view->affinePicture = VortexPicture((uint16_t)(lines.io[0x0C] | lines.io[0x0D] << 8),
                                                 &view->affinePictureVersion);
         CentreOam(view->memory.oam_mem);
