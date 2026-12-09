@@ -2597,7 +2597,9 @@ _Static_assert(offsetof(PpuGpu3DSRing, rowEntries) % 4u == 0, "ring rows are com
 static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, PpuGpu3DSRing* ring, unsigned bg,
                         bool shadowSource, bool viewRelative, unsigned firstTileX, unsigned cLo, unsigned cHi,
                         unsigned rowLo, unsigned rowHi, uint16_t bgcnt, unsigned affineTiles) {
-    const bool bpp8 = ((bgcnt >> 7u) & 1u) != 0;
+    /* An affine map's tiles are always 256-colour: the GBA ignores BGxCNT bit 7 there, and WL4's
+     * boss door zoom (src/stage_end.c, StageEndVBlank) leaves it clear. */
+    const bool bpp8 = affineTiles != 0u || ((bgcnt >> 7u) & 1u) != 0;
     const uint32_t charBase = ((bgcnt >> 2u) & 3u) * 0x4000u;
     const uint32_t screenBase = ((bgcnt >> 8u) & 0x1fu) * 0x800u;
     const bool wideMap = ((bgcnt >> 14u) & 1u) != 0; /* 512x256: columns 32-63 in the next block */
