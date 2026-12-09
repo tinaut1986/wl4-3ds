@@ -10,6 +10,9 @@
 // the screen, further each step back. A sprite at priority p is drawn in front of the layers at p and
 // behind those at p - 1, so it takes the depth of p - 1: Wario and the enemies (priority 1) stand
 // on the main layer's plane. The HUD (sprites at priority 0) stands out of the screen.
+//
+// The vortex after a level (a centred scene, port/view.h) has its own: the spiral (BG2, the only
+// affine layer) deep into the screen, the message window, the text and the sprites on its plane.
 
 #include "stereo_3ds.h"
 
@@ -17,13 +20,16 @@
 
 #include "bottom_game_3ds.h"
 #include "os_3ds.h"
+#include "port/view.h"
 #include "port_ppu_gpu_3ds_model.h"
 
 // Pixels at the full slider (positive: out of the screen), by GBA priority.
 static const signed char kBgDepth[4] = { 0, -3, -6, -10 };
-enum { HUD_DEPTH = 4 };
+enum { HUD_DEPTH = 4, VORTEX_DEPTH = -10 };
+enum { SCENE_NONE, SCENE_LEVEL, SCENE_VORTEX };
 
-static bool sActive, sHasDepth, sScene, sForce;
+static bool sActive, sHasDepth, sForce;
+static int sScene;
 static float sSlider;
 
 // SITE POKE: 1 makes the slider read fully up (a 2DS has none), so a 2DS draws and times both eyes.
@@ -32,6 +38,13 @@ volatile u8 gStereo3dsForce;
 void Stereo3DS_SetForce(bool on) { gStereo3dsForce = on ? 1 : 0; }
 bool Stereo3DS_Forced(void) { return gStereo3dsForce != 0; }
 
+static int CurrentScene(void)
+{
+    if (BottomGamePlaying() != 0)
+        return SCENE_LEVEL;
+    return PortViewCentredScene() ? SCENE_VORTEX : SCENE_NONE;
+}
+
 void Stereo3DS_BeginFrame(void)
 {
     static int lastLogged = -1;
@@ -39,8 +52,8 @@ void Stereo3DS_BeginFrame(void)
     sForce = gStereo3dsForce != 0;
     sSlider = sForce ? 1.0f : osGet3DSliderState();
     sActive = sSlider > 0.0f;
-    sScene = BottomGamePlaying() != 0;
-    sHasDepth = sActive && sScene;
+    sScene = CurrentScene();
+    sHasDepth = sActive && sScene != SCENE_NONE;
     if ((int)sActive != lastLogged) {
         Os3dsLogQuiet("stereo: slider %d%%, %s", (int)(sSlider * 100.0f), sActive ? "3D on" : "2D");
         lastLogged = sActive;
@@ -52,10 +65,12 @@ bool Stereo3DS_HasDepth(void) { return sHasDepth; }
 // Minish Cap's per-sprite depths (height, support) belong to its world scene; WL4 has none.
 bool Stereo3DS_WorldScene(void) { return false; }
 
-static int DepthFor(bool scene, unsigned layer, unsigned priority)
+static int DepthFor(int scene, unsigned layer, unsigned priority)
 {
-    if (!scene || layer > PPU_GPU3DS_OBJ || priority > 3)
+    if (scene == SCENE_NONE || layer > PPU_GPU3DS_OBJ || priority > 3)
         return 0;
+    if (scene == SCENE_VORTEX)
+        return layer == PPU_GPU3DS_BG2 ? VORTEX_DEPTH : 0;
     if (layer == PPU_GPU3DS_OBJ)
         return priority == 0 ? HUD_DEPTH : kBgDepth[priority - 1];
     return kBgDepth[priority];
@@ -63,7 +78,7 @@ static int DepthFor(bool scene, unsigned layer, unsigned priority)
 
 int Stereo3DS_LayerDepth(unsigned layer, unsigned priority)
 {
-    return DepthFor(BottomGamePlaying() != 0, layer, priority);
+    return DepthFor(CurrentScene(), layer, priority);
 }
 
 // As Minish Cap's: the disparity rounded to whole pixels and split between the eyes, the odd pixel

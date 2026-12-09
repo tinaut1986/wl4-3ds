@@ -1801,10 +1801,13 @@ static bool affine_rotated_from_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSC
     const unsigned end = (unsigned)band->firstLine + band->lineCount;
     for (unsigned line = band->firstLine; line < end; ++line) {
         const int64_t rx = frame->affineRefX[line], ry = frame->affineRefY[line];
+        /* A margin past each side: a layer moved apart for the two eyes (stereo 3D) still covers
+         * the screen's edges. */
+        enum { MARGIN = 16 };
         int32_t ax, bx, ay, by;
-        affine_inside(rx, pa, limit, (int32_t)frame->width, &ax, &bx);
-        affine_inside(ry, pc, limit, (int32_t)frame->width, &ay, &by);
-        const int32_t x0 = ax > ay ? ax : ay, x1 = bx < by ? bx : by;
+        affine_inside(rx - (int64_t)pa * MARGIN, pa, limit, (int32_t)frame->width + 2 * MARGIN, &ax, &bx);
+        affine_inside(ry - (int64_t)pc * MARGIN, pc, limit, (int32_t)frame->width + 2 * MARGIN, &ay, &by);
+        const int32_t x0 = (ax > ay ? ax : ay) - MARGIN, x1 = (bx < by ? bx : by) - MARGIN;
         if (x1 <= x0) continue;
         if (quad_room(cmd, vertexCursor, indexCursor) && emit) {
             /* Corners on pixel edges, shifted back half a step each way so the pixel's centre

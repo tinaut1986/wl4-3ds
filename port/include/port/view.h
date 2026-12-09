@@ -69,6 +69,8 @@ void PortViewPlaceHud(void);
 // across the canvas and the rest of the picture (text, sprites) in the 240x160 centred, 1:1. The
 // game's view stays 240x160: nothing changes for the game code.
 void PortViewMarkCentredScene(void);
+// The scene is one (marked this frame or the last), Full View or not; and drawn so (Full View on).
+int PortViewCentredScene(void);
 int PortViewCentredWide(void);
 
 // Edge fill (port/src/view.c): a room smaller than the view drawn across all of it. The room's

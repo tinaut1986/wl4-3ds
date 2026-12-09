@@ -1295,7 +1295,10 @@ static void DrawBatch(const PpuGpu3DSBatch* batch) {
         const int shift = batch->objWindow && sEyeWindowFollows ? sEyeWindowPx
                           : batch->depth != 0                   ? SpritePx(batch)
                                                                  : sEyeShiftPx[batch->layer][batch->priority & 3u];
-        const int movedLeft = (int)left + shift, movedRight = (int)right + shift;
+        /* A scissor at the frame's edge stays there: art that runs past the edge (the vortex's
+         * spiral) fills it in both eyes instead of leaving a strip uncovered. */
+        const int movedLeft = left == 0u ? 0 : (int)left + shift;
+        const int movedRight = right >= sPreparedWidth ? (int)sPreparedWidth : (int)right + shift;
         left = movedLeft < 0 ? 0u : (u32)movedLeft;
         right = movedRight > (int)sPreparedWidth ? sPreparedWidth : (movedRight < 0 ? 0u : (u32)movedRight);
     }

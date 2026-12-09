@@ -48,11 +48,16 @@ void PortViewMarkCentredScene(void)
     sCentredFrame = PortFrameCount() + 1u;
 }
 
-int PortViewCentredWide(void)
+int PortViewCentredScene(void)
 {
     // Marked this frame or the one before (the mark comes from the game's update, before or after
     // the lines of the frame are drawn).
-    return sFullView && gMainGameMode != GM_GAME_SCREEN && sCentredFrame != 0 && PortFrameCount() + 1u - sCentredFrame <= 1u;
+    return gMainGameMode != GM_GAME_SCREEN && sCentredFrame != 0 && PortFrameCount() + 1u - sCentredFrame <= 1u;
+}
+
+int PortViewCentredWide(void)
+{
+    return sFullView && PortViewCentredScene();
 }
 
 void PortViewSetFullView(int on)
