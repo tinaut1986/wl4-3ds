@@ -745,6 +745,17 @@ static bool frame_features_supported(const PpuGpu3DSFrameView* frame,
     return true;
 }
 
+/* A background's mosaic is drawn as a quad a block: a fine one across a Full View (2x2 or 3x3 at
+ * 400x240, 24,000 or 10,700 quads) would not fit the vertex buffer, and the whole frame was
+ * dropped, the screen held (WL4's boss door zoom, BG1). Such a layer is drawn without it until the
+ * blocks grow (from 4x4); a 240x160 frame keeps every mosaic (2x2: 9,800 quads). */
+#define PPU_GPU3DS_MOSAIC_MAX_QUADS 10000u
+static bool bg_mosaic_on(const PpuGpu3DSFrameView* frame, uint16_t bgcnt, uint16_t mosaic) {
+    const unsigned width = (mosaic & 0x0fu) + 1u, height = ((mosaic >> 4u) & 0x0fu) + 1u;
+    if ((bgcnt & (1u << 6u)) == 0 || (mosaic & 0xffu) == 0) return false;
+    return (frame->width / width + 1u) * (frame->height / height + 1u) <= PPU_GPU3DS_MOSAIC_MAX_QUADS;
+}
+
 static bool in_horizontal_window(const PpuGpu3DSFrameView* frame, unsigned x, unsigned left, unsigned right,
                                  unsigned width) {
     if (left == right) return false;
@@ -1412,8 +1423,7 @@ static bool build_widescreen_bg_geometry(
             read16(io, MODE1_IO_BG0VOFS + bg * 4u) & 0x1ffu;
     const uint16_t mosaic = read16(io, MODE1_IO_MOSAIC);
     const bool mosaicEnabled =
-            (bgcnt & (1u << 6u)) != 0 &&
-            ((mosaic & 0x0fu) != 0 || (mosaic & 0xf0u) != 0);
+            bg_mosaic_on(frame, bgcnt, mosaic);
     const unsigned mosaicWidth =
             mosaicEnabled ? (mosaic & 0x0fu) + 1u : 1u;
     const unsigned mosaicHeight =
@@ -2952,7 +2962,7 @@ static bool build_bg_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
         const uint16_t bgcnt = read16(io, MODE1_IO_BG0CNT + bg * 2u);
         /* 256x256 and 512x256 maps: the ring's 64 columns are a 512-wide map's. */
         if ((any && (bgcnt & ~3u) != (sharedBgcnt & ~3u)) || ((bgcnt >> 14u) & 3u) > 1u ||
-            ((bgcnt & (1u << 6u)) != 0 && (read16(io, MODE1_IO_MOSAIC) & 0xffu) != 0)) {
+            bg_mosaic_on(frame, bgcnt, read16(io, MODE1_IO_MOSAIC))) {
             gPpuGpu3DSRingWhy[bg] = 3;
             return false;
         }
@@ -3290,8 +3300,7 @@ static bool build_text_bg(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
     const size_t firstIndex = *indexCursor;
     const uint16_t mosaic = read16(io, MODE1_IO_MOSAIC);
     const bool mosaicEnabled =
-            (bgcnt & (1u << 6u)) != 0 &&
-            ((mosaic & 0x0fu) != 0 || (mosaic & 0xf0u) != 0);
+            bg_mosaic_on(frame, bgcnt, mosaic);
     const bool widescreenRules =
             frame->width > MODE1_GBA_BG_CLIP_X &&
             (mapWidthTiles == 32u ||
@@ -4332,8 +4341,7 @@ static bool bg_map_uses_screen_space(const PpuGpu3DSFrameView* frame,
              (bg == 0 &&
               (frame->wsHudRightAnchor || frame->wsMsgShift != 0)));
     const bool mosaicEnabled =
-            (bgcnt & (1u << 6u)) != 0 &&
-            ((mosaic & 0x0fu) != 0 || (mosaic & 0xf0u) != 0);
+            bg_mosaic_on(frame, bgcnt, mosaic);
     return widescreenRules || mosaicEnabled;
 }
 
