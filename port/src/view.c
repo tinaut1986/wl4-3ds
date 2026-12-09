@@ -28,6 +28,16 @@ static struct OamY sCommitted[OAM_SLOTS];
 // The part of the view the room covers, in view pixels (0 wide: all of it), and where it is
 // drawn in the view: a room narrower or shorter than the view is centred, black around it.
 static int sContentWidth, sContentHeight, sContentX, sContentY;
+// Edge fill (owner's test, 2026-12-09): a room smaller than the view is drawn across the whole
+// view instead of centred in black. The game still draws it as before, with its camera inside
+// the room; the background scroll and the world's sprites are moved by the room's place in the
+// view when they are shown (PortViewShiftScroll, PortViewShiftWorldOam), the HUD goes to the
+// view's edges, and the map past the room is continued from the room's own tiles
+// (port/src/wide_room.c).
+volatile int gPortViewFillEdges = 1;
+static int sFilling;
+// The OAM slots the HUD took this frame (PortViewPlaceHud): the world's sprites come after.
+static unsigned int sHudSlots;
 
 void PortViewSetFullView(int on)
 {
@@ -135,6 +145,7 @@ void PortClampWideCamera(void)
     int left, right, top, bottom, viewWidth, viewHeight;
 
     sContentWidth = sContentHeight = sContentX = sContentY = 0;
+    sFilling = 0;
     if (!SceneIsWide())
         return;
     ShownRoom(&left, &right, &top, &bottom);
@@ -152,6 +163,59 @@ void PortClampWideCamera(void)
     }
     gBg1XPosition = (u16)ClampAxis((int16_t)gBg1XPosition, left, right, viewWidth);
     gBg1YPosition = (u16)ClampAxis((int16_t)gBg1YPosition, top, bottom, viewHeight);
+    sFilling = gPortViewFillEdges && (sContentX > 0 || sContentY > 0);
+}
+
+void PortViewFillOffset(int *dx, int *dy)
+{
+    int on = SceneIsWide() && sFilling;
+
+    *dx = on ? sContentX : 0;
+    *dy = on ? sContentY : 0;
+}
+
+void PortViewShiftScroll(void)
+{
+    int dx, dy;
+
+    PortViewFillOffset(&dx, &dy);
+    if (dx == 0 && dy == 0)
+        return;
+    REG_BG0HOFS = (u16)(gBackgroundScroll.bg0Horizontal - dx);
+    REG_BG0VOFS = (u16)(gBackgroundScroll.bg0Vertical - dy);
+    REG_BG1HOFS = (u16)(gBackgroundScroll.bg1Horizontal - dx);
+    REG_BG1VOFS = (u16)(gBackgroundScroll.bg1Vertical - dy);
+    REG_BG2HOFS = (u16)(gBackgroundScroll.bg2Horizontal - dx);
+    REG_BG2VOFS = (u16)(gBackgroundScroll.bg2Vertical - dy);
+    REG_BG3HOFS = (u16)(gBackgroundScroll.bg3Horizontal - dx);
+    REG_BG3VOFS = (u16)(gBackgroundScroll.bg3Vertical - dy);
+}
+
+void PortViewShiftWorldOam(void)
+{
+    int dx, dy;
+    unsigned int slot;
+
+    PortViewFillOffset(&dx, &dy);
+    if (dx == 0 && dy == 0)
+        return;
+    for (slot = sHudSlots; slot < gOamSlotsUsed && slot < OAM_SLOTS; slot++) {
+        OamData *oam = &gOamBuffer[slot];
+        int x = oam->split.x, y = oam->split.y;
+
+        if (oam->all.attr0 & 0x0200 && !(oam->all.attr0 & 0x0100))
+            continue;  // hidden
+        if (x >= 256)
+            x -= 512;
+        // The Y the game noted, or the 8 bits read as in the room's picture.
+        if (sNoted[slot].valid && sNoted[slot].y8 == (uint8_t)y)
+            y = sNoted[slot].y;
+        else if (y >= (sContentHeight ? sContentHeight : PortViewHeight()))
+            y -= 256;
+        oam->split.x = (unsigned int)(x + dx) & 0x1FF;
+        oam->split.y = (unsigned int)(y + dy) & 0xFF;
+        PortViewNoteOamY(slot, y + dy);
+    }
 }
 
 int PortWideSpecialCameraY(int y)
@@ -171,6 +235,8 @@ void PortViewContent(int *x, int *y, int *width, int *height)
 {
     int wide = SceneIsWide();
 
+    if (sFilling)
+        wide = 0;  // drawn across the whole view
     *x = wide ? sContentX : 0;
     *y = wide ? sContentY : 0;
     *width = wide && sContentWidth ? sContentWidth : PortViewWidth();
@@ -187,6 +253,7 @@ void PortViewPlaceHud(void)
     int x0, y0, width, height, extraWidth, extraHeight;
     unsigned int slot;
 
+    sHudSlots = gOamSlotsUsed;
     if (!SceneIsWide())
         return;
     // The edges of the room's picture: a room smaller than the view is drawn whole, centred,
@@ -232,4 +299,5 @@ void PortViewStateSync(struct PortStateIo *io)
     PortStateInt(io, &sContentHeight);
     PortStateInt(io, &sContentX);
     PortStateInt(io, &sContentY);
+    PortStateInt(io, &sFilling);
 }

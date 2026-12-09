@@ -63,6 +63,13 @@ int PortWideSpecialCameraY(int y);
 // Called after the game drew its HUD in OAM: moves it to the edges of a Full View.
 void PortViewPlaceHud(void);
 
+// Edge fill (port/src/view.c): a room smaller than the view drawn across all of it. The room's
+// place in the view (0, 0 when it does not apply), the scroll registers moved by it (after the
+// game wrote them), and the world's sprites moved by it (after the game drew them).
+void PortViewFillOffset(int *dx, int *dy);
+void PortViewShiftScroll(void);
+void PortViewShiftWorldOam(void);
+
 // The room's map layers in VRAM for a Full View (port/src/wide_room.c): PortWideStreamRoom in
 // place of the game's streaming each frame, PortWideRoomDrawn once the game drew a room.
 void PortWideStreamRoom(void);
