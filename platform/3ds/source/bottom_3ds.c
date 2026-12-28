@@ -973,8 +973,11 @@ static void DrawOptions(const struct Shown *s)
     OptionRow(1, "PICTURE SIZE", "OTHER SCREENS", s->pixelPerfect ? "1:1" : "1.5X", s->pixelPerfect);
     OptionRow(2, "FRAME SKIP", kSkipDetail[s->frameSkip % SETTINGS3DS_SKIP_MODES],
               kSkip[s->frameSkip % SETTINGS3DS_SKIP_MODES], s->frameSkip != SETTINGS3DS_SKIP_OFF);
-    UiTextCentered(SCREEN_W / 2, TOP + 158, 1.0f, "TAP A BUTTON TO CHANGE IT", COL_DIM);
-    UiTextCentered(SCREEN_W / 2, SCREEN_H - 14, 1.0f, "WARIO LAND 4 3DS " WL4_3DS_VERSION, COL_DIM);
+    UiTextCentered(SCREEN_W / 2, TOP + 154, 1.0f, "TAP A BUTTON TO CHANGE IT", COL_DIM);
+    // Who makes the port and where it comes from: its installers get shared without the page.
+    UiTextCentered(SCREEN_W / 2, SCREEN_H - 36, 1.0f, "WARIO LAND 4 3DS BY TINAUT1986", COL_TEXT);
+    UiTextCentered(SCREEN_W / 2, SCREEN_H - 25, 1.0f, "GITHUB.COM/TINAUT1986/WL4-3DS", COL_DIM);
+    UiTextCentered(SCREEN_W / 2, SCREEN_H - 14, 1.0f, WL4_3DS_VERSION, COL_DIM);
 }
 
 static void DrawDebug(const struct Shown *s)
