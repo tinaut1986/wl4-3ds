@@ -44,7 +44,7 @@ CHANNEL   ?= dev
 
 APP_TITLE        := Wario Land 4 3DS
 APP_DESCRIPTION   = $(shell printf '%s %s' "Native 3DS port of Wario Land 4" "$(VERSION)" | cut -c1-64)
-APP_AUTHOR       := decomp + PC port + tinaut1986
+APP_AUTHOR       := Tinaut1986 (TsilaAllaoui decomp)
 
 #---------------------------------------------------------------------------------
 # Sources
