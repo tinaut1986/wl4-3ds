@@ -58,6 +58,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `feat/edge-fill` | D19: small rooms drawn across a Full View (owner's test, walls by depth layers), the vortex's black screen fixed, the vortex across 400x240 with its spiral continued, 3D in the vortex | merged into `staging` 2026-12-09 and pushed (owner); first version of the edge fill for the first level, a couple of things to correct (owner) |
 | `feat/door-full-view` | D20, D21: the door opening across 400x240 from its own tiles, Full View OFF/ON/ON + AI (Wario's body from the owner's generated picture, ON + AI only), level windows scaled to the view (the door curtain on Wario) | merged into `staging` 2026-12-09; entering and leaving the Item Shop checked on the Old 2DS (owner) |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
+| `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
 ## Decisions log
 
