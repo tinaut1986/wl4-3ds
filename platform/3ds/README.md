@@ -123,6 +123,9 @@ Makefile builds without it.
 - `SITE STATE`: frame, steps, fps (game steps a second), shown (frames drawn a second), Full View,
   the game's mode and sub-mode, `3d=` (0 2D, 1 3D with nothing off the screen plane, 2 3D with
   depth; `f` while `SITE STEREO` forces it).
+- `SITE GPU`: frames asked for, drawn, failed (the renderer could not build them: the screen
+  keeps the last picture), dropped and skipped, and the build failures by reason (arguments,
+  unsupported, capacity, atlas, geometry). A held picture with the game running shows here.
 - `SITE POKE` on `gPpuGpu3DSSkipLayers` (address from `arm-none-eabi-nm wl4-3ds.elf`): bit n
   leaves the renderer's layer n out (0-3 BG0-BG3, 4 OBJ, 5 backdrop), to time each layer's share
   of the GPU (`gpu=` in SITE STATE).
@@ -172,7 +175,11 @@ at the view's height (each GBA line covers 1.5 view lines) and `source/video_3ds
 renderer the view's size, every layer drawn across it from its own 512x256 map (`bgRepeatMask`),
 the sprites' full Y (`objYNegative`) and windows scaled from the GBA's 240x160 to the view
 (`windowsToViewEdges`, added to the renderer for this; the game gives Wario's place for a door's
-curtain in those coordinates, `PortViewWindowX/Y`, PLAN D21). The renderer is built for 400x240
+curtain in those coordinates, `PortViewWindowX/Y`, PLAN D21). Affine reference points step by
+each view line, as on the PC; a picture the game draws for the GBA's screen (the boss door's zoom)
+is placed where that screen is in the view (`PortViewGbaScreenOffset`, PLAN D22); in a Full View the
+boss door's zoom scales the room's own layers instead, each ring quad's texture coordinates taken
+from the zoom's matrix (`zoomMask`, PLAN D22). The renderer is built for 400x240
 (`MODE1_GBA_WIDTH/HEIGHT` in the Makefile); each frame gives its own size.
 
 A room smaller than the view is drawn across all of it (`gPortViewFillEdges`, on; 0 by SITE POKE

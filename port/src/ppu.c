@@ -239,8 +239,70 @@ static uint32_t Mix(uint32_t a, unsigned int eva, uint32_t b, unsigned int evb)
 
 // --- Backgrounds ---------------------------------------------------------------------------
 
+// A layer zoom (port/view.h, PortViewLayerZoom), taken at the start of each frame.
+static struct PortViewZoom sZoom;
+static int sZoomOn;
+
+// One pixel of a text background at map position (inX, inY), 0 if transparent.
+static uint16_t TextPixel(uint16_t cnt, unsigned int inX, unsigned int inY)
+{
+    uint32_t charBase = (uint32_t)((cnt >> 2) & 3) << 14;
+    uint32_t screenBase = (uint32_t)((cnt >> 8) & 0x1F) << 11;
+    unsigned int size = cnt >> 14, tx, ty, index;
+    uint32_t row, entryOffset, tile;
+    uint16_t entry;
+
+    inX &= 0x1FF;
+    inY &= 0x1FF;
+    row = inY & 0xF8;
+    if (size == 2)
+        row += inY & 0x100;
+    else if (size == 3)
+        row += (inY & 0x100) << 1;
+    row = screenBase + row * 8;
+    entryOffset = (inX & 0xF8) >> 2;
+    if (size & 1)
+        entryOffset += (inX & 0x100) << 3;
+    entry = Vram16(row + entryOffset);
+    tx = inX & 7;
+    ty = inY & 7;
+    if (entry & 0x400)
+        tx ^= 7;
+    if (entry & 0x800)
+        ty ^= 7;
+    if (cnt & BGCNT_256_COLORS) {
+        tile = charBase + (entry & 0x3FF) * 64 + ty * 8;
+        if (tile < OBJ_VRAM && (index = Vram8(tile + tx)) != 0)
+            return Palette(index) | OPAQUE;
+    } else {
+        tile = charBase + (entry & 0x3FF) * 32 + ty * 4;
+        if (tile < OBJ_VRAM && (index = (Vram8(tile + tx / 2) >> (tx & 1) * 4) & 0xF) != 0)
+            return Palette((entry >> 12) * 16 + index) | OPAQUE;
+    }
+    return 0;
+}
+
+// A zoomed text layer: each view pixel shows the layer's unzoomed view pixel the matrix gives.
+static void DrawZoomedTextBackground(int n, unsigned int line, uint16_t *out)
+{
+    uint16_t cnt = Reg(REG_BG0CNT + 2 * n);
+    unsigned int hofs = sZoom.hofs[n] & 0x1FF;
+    unsigned int vofs = sZoom.vofs[n] & 0x1FF;
+    int32_t x0 = sZoom.x0 + sZoom.pb * (int32_t)line, y0 = sZoom.y0 + sZoom.pd * (int32_t)line;
+    unsigned int x;
+
+    for (x = 0; x < WIDTH; x++) {
+        int32_t qx = (x0 + sZoom.pa * (int32_t)x) >> 8, qy = (y0 + sZoom.pc * (int32_t)x) >> 8;
+        out[x] = TextPixel(cnt, (unsigned int)(qx + (int32_t)hofs), (unsigned int)(qy + (int32_t)vofs));
+    }
+}
+
 static void DrawTextBackground(int n, unsigned int line, uint16_t mosaic, uint16_t *out)
 {
+    if (sZoomOn && (sZoom.mask >> n) & 1) {
+        DrawZoomedTextBackground(n, line, out);
+        return;
+    }
     uint16_t cnt = Reg(REG_BG0CNT + 2 * n);
     unsigned int hofs = Reg(REG_BG0HOFS + 4 * n) & 0x1FF;
     unsigned int vofs = Reg(REG_BG0HOFS + 4 * n + 2) & 0x1FF;
@@ -861,6 +923,7 @@ static void StartFrame(void)
     sContentY = contentY;
     sContentWidth = contentWidth;
     sContentHeight = contentHeight;
+    sZoomOn = PortViewLayerZoom(&sZoom);
 }
 
 // GBA line `line`: the view lines that belong to it, one each on the GBA's screen.

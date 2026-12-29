@@ -17,6 +17,7 @@
 #include "video_3ds.h"
 #include "states_3ds.h"
 #include "stereo_3ds.h"
+#include "gpu/port_ppu_gpu_3ds.h"
 
 #include <3ds.h>
 #include <stdio.h>
@@ -305,6 +306,23 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
         }
         Stereo3DS_SetForce(on != 0);
         snprintf(reply, cap, "200 3D slider %s", on ? "forced up" : "as it is");
+        return true;
+    }
+    if (!strcmp(verb, "GPU")) {
+        // The frames the renderer could not build (the screen kept the last picture), and why.
+        struct Video3dsStats video;
+        PortPpuGpu3DSStats gpu;
+        Video3dsGetStats(&video);
+        PortPpuGpu3DS_GetStats(&gpu);
+        snprintf(reply, cap,
+                 "200 frames=%lu drawn=%lu failed=%lu dropped=%lu skipped=%lu | build failures: arguments %llu"
+                 " unsupported %llu capacity %llu atlas %llu geometry %llu",
+                 video.frames, video.drawn, video.failed, video.dropped, video.skipped,
+                 (unsigned long long)gpu.buildFailures[PPU_GPU3DS_BUILD_ARGUMENTS],
+                 (unsigned long long)gpu.buildFailures[PPU_GPU3DS_BUILD_UNSUPPORTED],
+                 (unsigned long long)gpu.buildFailures[PPU_GPU3DS_BUILD_CAPACITY],
+                 (unsigned long long)gpu.buildFailures[PPU_GPU3DS_BUILD_ATLAS_FULL],
+                 (unsigned long long)gpu.buildFailures[PPU_GPU3DS_BUILD_GEOMETRY]);
         return true;
     }
     if (!strcmp(verb, "STATE")) {

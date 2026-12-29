@@ -136,19 +136,24 @@ void PortPpuHBlank(unsigned int line)
             sUniform[sBuilding] = 1;
         else if (sUniform[sBuilding] && memcmp(sLines[sBuilding][first], sLines[sBuilding][0], PPU_LINES_3DS_IO_BYTES) != 0)
             sUniform[sBuilding] = 0;
+        // The internal reference points move on by dmx (PB) and dmy (PD) after each line drawn:
+        // each view line, as on the PC's PPU, so an affine picture keeps its scale in a taller view.
+        int32_t step[4];
+
+        step[0] = Read16s(io, 0x22);
+        step[1] = Read16s(io, 0x26);
+        step[2] = Read16s(io, 0x32);
+        step[3] = Read16s(io, 0x36);
         for (i = 0; i < 4; i++)
             sRef[sBuilding][i][first] = sLatch[i];
         for (v = first + 1; v < end; v++) {
             memcpy(sLines[sBuilding][v], sLines[sBuilding][first], PPU_LINES_3DS_IO_BYTES);
             sDispcnt[sBuilding][v] = sDispcnt[sBuilding][first];
             for (i = 0; i < 4; i++)
-                sRef[sBuilding][i][v] = sLatch[i];
+                sRef[sBuilding][i][v] = sLatch[i] + step[i] * (int32_t)(v - first);
         }
-        // After the line: the internal reference points move on by dmx (PB) and dmy (PD).
-        sLatch[0] += Read16s(io, 0x22);
-        sLatch[1] += Read16s(io, 0x26);
-        sLatch[2] += Read16s(io, 0x32);
-        sLatch[3] += Read16s(io, 0x36);
+        for (i = 0; i < 4; i++)
+            sLatch[i] += step[i] * (int32_t)(end - first);
     } else if (line == PORT_SCREEN_HEIGHT) {
         sBuilding ^= 1;
         sFrames++;

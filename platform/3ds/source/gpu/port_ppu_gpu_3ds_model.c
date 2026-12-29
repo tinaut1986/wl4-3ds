@@ -745,6 +745,17 @@ static bool frame_features_supported(const PpuGpu3DSFrameView* frame,
     return true;
 }
 
+/* A background's mosaic is drawn as a quad a block: a fine one across a Full View (2x2 or 3x3 at
+ * 400x240, 24,000 or 10,700 quads) would not fit the vertex buffer, and the whole frame was
+ * dropped, the screen held (WL4's boss door zoom, BG1). Such a layer is drawn without it until the
+ * blocks grow (from 4x4); a 240x160 frame keeps every mosaic (2x2: 9,800 quads). */
+#define PPU_GPU3DS_MOSAIC_MAX_QUADS 10000u
+static bool bg_mosaic_on(const PpuGpu3DSFrameView* frame, uint16_t bgcnt, uint16_t mosaic) {
+    const unsigned width = (mosaic & 0x0fu) + 1u, height = ((mosaic >> 4u) & 0x0fu) + 1u;
+    if ((bgcnt & (1u << 6u)) == 0 || (mosaic & 0xffu) == 0) return false;
+    return (frame->width / width + 1u) * (frame->height / height + 1u) <= PPU_GPU3DS_MOSAIC_MAX_QUADS;
+}
+
 static bool in_horizontal_window(const PpuGpu3DSFrameView* frame, unsigned x, unsigned left, unsigned right,
                                  unsigned width) {
     if (left == right) return false;
@@ -1412,8 +1423,7 @@ static bool build_widescreen_bg_geometry(
             read16(io, MODE1_IO_BG0VOFS + bg * 4u) & 0x1ffu;
     const uint16_t mosaic = read16(io, MODE1_IO_MOSAIC);
     const bool mosaicEnabled =
-            (bgcnt & (1u << 6u)) != 0 &&
-            ((mosaic & 0x0fu) != 0 || (mosaic & 0xf0u) != 0);
+            bg_mosaic_on(frame, bgcnt, mosaic);
     const unsigned mosaicWidth =
             mosaicEnabled ? (mosaic & 0x0fu) + 1u : 1u;
     const unsigned mosaicHeight =
@@ -2597,7 +2607,9 @@ _Static_assert(offsetof(PpuGpu3DSRing, rowEntries) % 4u == 0, "ring rows are com
 static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, PpuGpu3DSRing* ring, unsigned bg,
                         bool shadowSource, bool viewRelative, unsigned firstTileX, unsigned cLo, unsigned cHi,
                         unsigned rowLo, unsigned rowHi, uint16_t bgcnt, unsigned affineTiles) {
-    const bool bpp8 = ((bgcnt >> 7u) & 1u) != 0;
+    /* An affine map's tiles are always 256-colour: the GBA ignores BGxCNT bit 7 there, and WL4's
+     * boss door zoom (src/stage_end.c, StageEndVBlank) leaves it clear. */
+    const bool bpp8 = affineTiles != 0u || ((bgcnt >> 7u) & 1u) != 0;
     const uint32_t charBase = ((bgcnt >> 2u) & 3u) * 0x4000u;
     const uint32_t screenBase = ((bgcnt >> 8u) & 0x1fu) * 0x800u;
     const bool wideMap = ((bgcnt >> 14u) & 1u) != 0; /* 512x256: columns 32-63 in the next block */
@@ -2950,7 +2962,7 @@ static bool build_bg_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
         const uint16_t bgcnt = read16(io, MODE1_IO_BG0CNT + bg * 2u);
         /* 256x256 and 512x256 maps: the ring's 64 columns are a 512-wide map's. */
         if ((any && (bgcnt & ~3u) != (sharedBgcnt & ~3u)) || ((bgcnt >> 14u) & 3u) > 1u ||
-            ((bgcnt & (1u << 6u)) != 0 && (read16(io, MODE1_IO_MOSAIC) & 0xffu) != 0)) {
+            bg_mosaic_on(frame, bgcnt, read16(io, MODE1_IO_MOSAIC))) {
             gPpuGpu3DSRingWhy[bg] = 3;
             return false;
         }
@@ -3011,10 +3023,27 @@ static bool build_bg_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
  * the band's scroll; `shift` moves the source right of where it is drawn (the
  * HUD's right-hand buttons). The texture is transposed: u follows the map's
  * rows, v its columns. */
-static void emit_ring_quad(const PpuGpu3DSFrameView* frame, PpuGpu3DSCommandBuffer* cmd,
+static void emit_ring_quad(const PpuGpu3DSFrameView* frame, PpuGpu3DSCommandBuffer* cmd, unsigned bg,
                            const PpuGpu3DSBand* band, unsigned scrollX, unsigned scrollY,
                            int left, int right, int shift, size_t* vertexCursor, size_t* indexCursor) {
-    if (quad_room(cmd, vertexCursor, indexCursor)) {
+    if (((frame->zoomMask >> bg) & 1u) && quad_room(cmd, vertexCursor, indexCursor)) {
+        /* A zoomed layer (frame->zoomMask): each corner samples the ring where the matrix puts it;
+         * the mapping is affine, so the quad's two triangles draw it exactly. */
+        const float invWidth = 2.0f / (float)frame->width;
+        const float invHeight = 2.0f / (float)frame->height;
+        const int xs[4] = { left, right, right, left };
+        const int top = band->firstLine, bottom = band->firstLine + band->lineCount;
+        const int ys[4] = { top, top, bottom, bottom };
+        PpuGpu3DSVertex* const vertices = cmd->vertices + *vertexCursor;
+        for (unsigned k = 0; k < 4u; ++k) {
+            const float sx = (float)(frame->zoomX0 + frame->zoomPA * xs[k] + frame->zoomPB * ys[k]) * (1.0f / 256.0f);
+            const float sy = (float)(frame->zoomY0 + frame->zoomPC * xs[k] + frame->zoomPD * ys[k]) * (1.0f / 256.0f);
+            vertices[k] = (PpuGpu3DSVertex){
+                (float)xs[k] * invWidth - 1.0f, 1.0f - (float)ys[k] * invHeight, 0.0f,
+                PpuGpu3DS_PackUV((sy + (float)scrollY) * (1.0f / PPU_GPU3DS_RING_TEX_WIDTH)),
+                PpuGpu3DS_PackUV(1.0f - (sx + (float)scrollX - (float)shift) * (1.0f / PPU_GPU3DS_RING_TEX_HEIGHT)) };
+        }
+    } else if (quad_room(cmd, vertexCursor, indexCursor)) {
         const float invWidth = 2.0f / (float)frame->width;
         const float invHeight = 2.0f / (float)frame->height;
         const float x0 = (float)left * invWidth - 1.0f;
@@ -3288,8 +3317,7 @@ static bool build_text_bg(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
     const size_t firstIndex = *indexCursor;
     const uint16_t mosaic = read16(io, MODE1_IO_MOSAIC);
     const bool mosaicEnabled =
-            (bgcnt & (1u << 6u)) != 0 &&
-            ((mosaic & 0x0fu) != 0 || (mosaic & 0xf0u) != 0);
+            bg_mosaic_on(frame, bgcnt, mosaic);
     const bool widescreenRules =
             frame->width > MODE1_GBA_BG_CLIP_X &&
             (mapWidthTiles == 32u ||
@@ -3364,7 +3392,7 @@ static bool build_text_bg(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
                     const typeof(map->ringPiece[0])* pc =
                             segMsg[seg] ? (const void*)&map->ringMsgPiece[piece] : &map->ringPiece[piece];
                     if (pc->variant != variant) continue;
-                    emit_ring_quad(frame, cmd, &part, scrollX, scrollY, pc->left, pc->right, pc->shift,
+                    emit_ring_quad(frame, cmd, bg, &part, scrollX, scrollY, pc->left, pc->right, pc->shift,
                                    vertexCursor, indexCursor);
                 }
                 if (*indexCursor == groupFirst) continue;
@@ -4330,8 +4358,7 @@ static bool bg_map_uses_screen_space(const PpuGpu3DSFrameView* frame,
              (bg == 0 &&
               (frame->wsHudRightAnchor || frame->wsMsgShift != 0)));
     const bool mosaicEnabled =
-            (bgcnt & (1u << 6u)) != 0 &&
-            ((mosaic & 0x0fu) != 0 || (mosaic & 0xf0u) != 0);
+            bg_mosaic_on(frame, bgcnt, mosaic);
     return widescreenRules || mosaicEnabled;
 }
 
@@ -5206,7 +5233,7 @@ static bool build_text_bg_ring_group(const PpuGpu3DSFrameView* frame, PpuGpu3DSC
             for (unsigned piece = 0; piece < map->ringPieces; ++piece) {
                 const typeof(map->ringPiece[0])* pc = &map->ringPiece[piece];
                 if (pc->variant != variant) continue;
-                emit_ring_quad(frame, cmd, band, scrollX, scrollY, pc->left, pc->right, pc->shift, vertexCursor,
+                emit_ring_quad(frame, cmd, bg, band, scrollX, scrollY, pc->left, pc->right, pc->shift, vertexCursor,
                                indexCursor);
             }
         }

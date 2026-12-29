@@ -5,10 +5,12 @@
 
 #include "main.h"
 #include "background_registers.h"
+#include "camera.h"
 #include "global_data.h"
 #include "oam.h"
 #include "port/save_state.h"
 #include "port/frame.h"
+#include "wario.h"
 
 // See port/include/port/view.h. Built with the game's headers (wl4_game_native), as it reads
 // the game's mode to know which scenes Full View applies to.
@@ -173,9 +175,21 @@ static int ClampAxis(int position, int low, int high, int view)
 
 // The part of the room the camera may show, as above. Left and top margins are minimum
 // positions; right and bottom ones are distances from the room's far edge (src/camera.c,
-// UpdateStandardCamera).
+// UpdateStandardCamera). A boss's room (gUnk_300001B 2 or 3, UpdateBossRoomState) is an arena
+// of one GBA screen in a larger map with nothing around it; the game's camera control area
+// keeps the camera on the arena, so that area is the part shown.
 static void ShownRoom(int *left, int *right, int *top, int *bottom)
 {
+    const struct CameraControlArea *area = &gCameraControlAreas[0];
+
+    if (gUnk_300001B >= 2 && gCurrentRoomHeader.cameraControl == 3 && area->mode != 0 &&
+        area->maxX > area->minX && area->maxY > area->minY) {
+        *left = area->minX;
+        *right = area->maxX;
+        *top = area->minY;
+        *bottom = area->maxY;
+        return;
+    }
     *left = gRoomCameraBounds[1];
     *right = gBackgroundInfo.bg1Width * 64 - gRoomCameraBounds[0];
     *top = gRoomCameraBounds[2];
@@ -211,6 +225,40 @@ void PortClampWideCamera(void)
     gBg1XPosition = (u16)ClampAxis((int16_t)gBg1XPosition, left, right, viewWidth);
     gBg1YPosition = (u16)ClampAxis((int16_t)gBg1YPosition, top, bottom, viewHeight);
     sFilling = gPortViewFillEdges && (sContentX > 0 || sContentY > 0);
+}
+
+void PortViewGbaScreenOffset(int *x, int *y)
+{
+    int left, right, top, bottom, dx, dy;
+
+    *x = *y = 0;
+    if (!SceneIsWide())
+        return;
+    ShownRoom(&left, &right, &top, &bottom);
+    PortViewFillOffset(&dx, &dy);
+    // The GBA's camera (src/camera.c, UpdateStandardCamera): Wario 120 pixels from its left
+    // and 112 from its top, kept inside the part shown.
+    *x = (ClampAxis((int)gWarioData.xPosition - 480, left, right, PORT_VIEW_GBA_WIDTH) -
+          (int)gBg1XPosition) / 4 + dx;
+    *y = (ClampAxis((int)gWarioData.yPosition - 448, top, bottom, PORT_VIEW_GBA_HEIGHT) -
+          (int)gBg1YPosition) / 4 + dy;
+}
+
+static struct PortViewZoom sZoom;
+static unsigned int sZoomFrame;  // PortFrameCount() + 1 when set; 0 never
+
+void PortViewSetLayerZoom(const struct PortViewZoom *zoom)
+{
+    sZoom = *zoom;
+    sZoomFrame = PortFrameCount() + 1u;
+}
+
+int PortViewLayerZoom(struct PortViewZoom *zoom)
+{
+    if (sZoomFrame == 0 || PortFrameCount() + 1u - sZoomFrame > 2u || !SceneIsWide())
+        return 0;
+    *zoom = sZoom;
+    return 1;
 }
 
 void PortViewFillOffset(int *dx, int *dy)
