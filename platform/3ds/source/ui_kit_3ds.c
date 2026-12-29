@@ -7,6 +7,7 @@
 #include <3ds.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -16,7 +17,7 @@
 
 static uint32_t sUiFrame;
 static bool sBatteryKnown;
-static uint8_t sBattLevel = 5;
+static uint8_t sBattPercent = 100;
 static bool sBattCharging;
 
 void UiFrameTick(void)
@@ -29,18 +30,23 @@ uint32_t UiFrame(void)
     return sUiFrame;
 }
 
-// ptm:u for the battery (Metroid's port_ui_platform_3ds.c), retried until the service is up.
+// The battery: mcu::HWC has the percentage; without it there are only ptm:u's five steps. Both are
+// retried until the service is up.
 static void PollBattery(void)
 {
-    static bool sPtmuReady;
-    u8 level = 5, charge = 0;
+    static bool sPtmuReady, sMcuReady;
+    u8 level = 5, charge = 0, percent = 0;
 
     if (!sPtmuReady && R_SUCCEEDED(ptmuInit()))
         sPtmuReady = true;
+    if (!sMcuReady && R_SUCCEEDED(mcuHwcInit()))
+        sMcuReady = true;
     if (!sPtmuReady)
         return;
-    if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level)))
-        sBattLevel = level > 5 ? 5 : level;
+    if (sMcuReady && R_SUCCEEDED(MCUHWC_GetBatteryLevel(&percent)))
+        sBattPercent = percent > 100 ? 100 : percent;
+    else if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level)))
+        sBattPercent = level > 5 ? 100 : level * 20;
     if (R_SUCCEEDED(PTMU_GetBatteryChargeState(&charge)))
         sBattCharging = charge != 0;
     sBatteryKnown = true;
@@ -523,7 +529,153 @@ void UiTabIcon(int icon, float cx, float cy, uint32_t col, uint32_t bg) {
     #undef R
 }
 
-/* Clock (HH:MM), wifi bars and a battery gauge, right-aligned in the bar. */
+// --- The battery ---------------------------------------------------------------------------------
+// A 23x13 shell with the percentage inside. While it charges, the stones of the passages shine in it
+// one after another, with a glint that comes in by the tip.
+
+#define BATT_X 291
+#define BATT_Y 7
+#define BATT_W 23
+#define BATT_H 13
+#define BATT_STEP_FRAMES 5   // 12 pictures a second
+#define BATT_GEM_STEPS 20    // how long each stone stays
+#define BATT_GLINT_STEPS 30
+#define BATT_LOW 15
+
+typedef struct { int r, g, b; } BattColor;
+
+// `amount` from 0 (a) to 256 (b).
+static BattColor BattMix(BattColor a, BattColor b, int amount)
+{
+    BattColor c = { a.r + (b.r - a.r) * amount / 256, a.g + (b.g - a.g) * amount / 256,
+                    a.b + (b.b - a.b) * amount / 256 };
+    return c;
+}
+
+static void BattRect(int x, int y, int w, int h, BattColor c)
+{
+    Draw2D_Rect((float)x, (float)y, 0.6f, (float)w, (float)h, Draw2D_Color32(c.r, c.g, c.b, 255));
+}
+
+// The number with 4x7 digits, 5 pixels apart; `edge` outlines it so it reads over any fill.
+static void BattNumber(int percent, BattColor edge)
+{
+    static const uint8_t kDigits[10][7] = {
+        { 0x6, 0x9, 0x9, 0x9, 0x9, 0x9, 0x6 }, { 0x2, 0x6, 0x2, 0x2, 0x2, 0x2, 0x7 },
+        { 0x6, 0x9, 0x1, 0x2, 0x4, 0x8, 0xF }, { 0xE, 0x1, 0x1, 0x6, 0x1, 0x1, 0xE },
+        { 0x9, 0x9, 0x9, 0xF, 0x1, 0x1, 0x1 }, { 0xF, 0x8, 0xE, 0x1, 0x1, 0x9, 0x6 },
+        { 0x6, 0x8, 0x8, 0xE, 0x9, 0x9, 0x6 }, { 0xF, 0x1, 0x1, 0x2, 0x4, 0x4, 0x4 },
+        { 0x6, 0x9, 0x9, 0x6, 0x9, 0x9, 0x6 }, { 0x6, 0x9, 0x9, 0x7, 0x1, 0x1, 0x6 },
+    };
+    const BattColor white = { 255, 255, 255 };
+    char text[4];
+    int length = snprintf(text, sizeof(text), "%d", percent);
+    int left = BATT_X + 11 - (length * 5 - 1) / 2;
+    int pass, i, row, x, end;
+
+    for (pass = 0; pass < 2; pass++) {
+        int grow = pass == 0;  // all the outlines first, so none covers the next digit
+        for (i = 0; i < length; i++) {
+            for (row = 0; row < 7; row++) {
+                uint8_t bits = kDigits[text[i] - '0'][row];
+                for (x = 0; x < 4; x = end + 1) {
+                    end = x;
+                    if (!(bits & (8 >> x)))
+                        continue;
+                    while (end < 4 && (bits & (8 >> end)))
+                        end++;
+                    BattRect(left + i * 5 + x - grow, BATT_Y + 3 + row, end - x + 2 * grow, 1, pass ? white : edge);
+                    if (grow)
+                        BattRect(left + i * 5 + x, BATT_Y + 2 + row, end - x, 3, edge);
+                }
+            }
+        }
+    }
+}
+
+// The stones: facets around a lit centre, ten pixels each, and the glint over them.
+static void BattGems(int width, BattColor gem, unsigned step)
+{
+    const BattColor black = { 0, 0, 0 }, white = { 255, 255, 255 };
+    int glint = (BATT_W + 6) * 10 - (int)(step % BATT_GLINT_STEPS) * 13;  // tenths of a pixel
+    int row, x;
+
+    for (row = 0; row < BATT_H - 2; row++) {
+        int runX = 0, runKey = -1;
+        BattColor runColor = black;
+        for (x = 0; x <= width; x++) {
+            int facet = x % 10, key = -1, shine = 0;
+            if (x < width) {
+                int away = abs(facet * 10 - 45) + abs(row - 5) * 8;
+                int far = abs(x * 10 + row * 5 - glint);
+                int shade = away < 28 ? 31 : ((facet < 5) == (row < 5)) ? 108 : 148;
+                shine = far < 25 ? 141 - far * 56 / 10 : 0;
+                key = shade * 256 + (shine > 0 ? shine : 0);
+                if (key != runKey && runKey >= 0)
+                    BattRect(BATT_X + 1 + runX, BATT_Y + 1 + row, x - runX, 1, runColor);
+                if (key != runKey) {
+                    runX = x;
+                    runKey = key;
+                    runColor = BattMix(BattMix(gem, black, shade), white, shine > 0 ? shine : 0);
+                }
+            } else if (runKey >= 0) {
+                BattRect(BATT_X + 1 + runX, BATT_Y + 1 + row, x - runX, 1, runColor);
+            }
+        }
+    }
+}
+
+static unsigned BattStep(void)
+{
+    return sUiFrame / BATT_STEP_FRAMES;
+}
+
+bool UiBatteryMoves(void)
+{
+    static unsigned sStep;
+    unsigned step = BattStep();
+
+    if (!sBatteryKnown || !sBattCharging || step == sStep)
+        return false;
+    sStep = step;
+    return true;
+}
+
+void UiBattery(void)
+{
+    // Emerald, topaz and sapphire. The ruby stays out: red means a low battery.
+    static const BattColor kGems[3] = { { 40, 190, 90 }, { 232, 190, 40 }, { 60, 110, 235 } };
+    const BattColor black = { 0, 0, 0 }, white = { 255, 255, 255 }, inside = { 14, 18, 28 };
+    const BattColor low = { 127, 44, 33 }, good = { 61, 113, 72 };
+    BattColor line = { 120, 132, 158 }, edge = inside, gem = black;
+    unsigned step = BattStep();
+    int width = (sBattPercent * (BATT_W - 2) + 50) / 100;
+
+    if (sBatteryKnown && sBattCharging) {
+        // Each stone turns into the next one in the last part of its turn.
+        unsigned turn = step / BATT_GEM_STEPS, at = step % BATT_GEM_STEPS;
+        int change = ((int)at * 10 - BATT_GEM_STEPS * 6) * 256 / (BATT_GEM_STEPS * 4);
+        gem = BattMix(kGems[turn % 3], kGems[(turn + 1) % 3], change > 0 ? change : 0);
+        line = BattMix(gem, white, 90);
+        edge = BattMix(gem, black, 218);
+    }
+
+    BattRect(BATT_X, BATT_Y, BATT_W + 2, BATT_H, inside);
+    BattRect(BATT_X + 1, BATT_Y, BATT_W - 2, 1, line);
+    BattRect(BATT_X + 1, BATT_Y + BATT_H - 1, BATT_W - 2, 1, line);
+    BattRect(BATT_X, BATT_Y + 1, 1, BATT_H - 2, line);
+    BattRect(BATT_X + BATT_W - 1, BATT_Y + 1, 1, BATT_H - 2, line);
+    BattRect(BATT_X + BATT_W, BATT_Y + 4, 2, 5, line);
+    if (!sBatteryKnown)
+        return;
+    if (sBattCharging)
+        BattGems(width, gem, step);
+    else
+        BattRect(BATT_X + 1, BATT_Y + 1, width, BATT_H - 2, sBattPercent <= BATT_LOW ? low : good);
+    BattNumber(sBattPercent, edge);
+}
+
+/* Clock (HH:MM), wifi bars and the battery, right-aligned in the bar. */
 void UiSystemStatus(void) {
     static uint32_t sPolled;
     static bool sPolledOnce;
@@ -538,42 +690,14 @@ void UiSystemStatus(void) {
     const uint32_t textCol  = Draw2D_Color32(210, 220, 235, 255);
     const float cy = 13.0f;
 
-    /* Battery, at the far right. 15x8 shell + a 2x4 nub. */
-    float bx = 299.0f, by = cy - 4.0f;
-    Draw2D_Rect(bx, by, 0.6f, 15.0f, 1.0f, frameCol);
-    Draw2D_Rect(bx, by + 7.0f, 0.6f, 15.0f, 1.0f, frameCol);
-    Draw2D_Rect(bx, by, 0.6f, 1.0f, 8.0f, frameCol);
-    Draw2D_Rect(bx + 14.0f, by, 0.6f, 1.0f, 8.0f, frameCol);
-    Draw2D_Rect(bx + 15.0f, by + 2.0f, 0.6f, 2.0f, 4.0f, frameCol);
-    if (sBatteryKnown) {
-        int lvl = sBattLevel; if (lvl > 5) lvl = 5;
-        /* Interior is cols bx+1..bx+13 / rows by+1..by+6; inset the fill 1px on
-         * every side (max width 11, so a full gauge still shows a right margin). */
-        float fillW = (float)lvl * (11.0f / 5.0f);
-        uint32_t fc = sBattCharging      ? Draw2D_Color32(90, 210, 120, 255)
-                    : lvl <= 1           ? Draw2D_Color32(230, 80, 60, 255)
-                    : lvl == 2           ? Draw2D_Color32(235, 190, 70, 255)
-                                         : Draw2D_Color32(110, 205, 130, 255);
-        if (fillW > 0.0f) Draw2D_Rect(bx + 2.0f, by + 2.0f, 0.61f, fillW, 4.0f, fc);
-        if (sBattCharging) {
-            /* small bolt, dark so it reads on the light-green charging fill */
-            const uint32_t boltCol = Draw2D_Color32(15, 60, 30, 255);
-            Draw2D_Triangle(bx + 8.0f, by + 1.0f, boltCol, bx + 5.0f, by + 5.0f, boltCol,
-                             bx + 8.0f, by + 5.0f, boltCol, 0.63f);
-            Draw2D_Triangle(bx + 7.0f, by + 3.0f, boltCol, bx + 10.0f, by + 3.0f, boltCol,
-                             bx + 7.0f, by + 6.0f, boltCol, 0.63f);
-        }
-    } else {
-        Draw2D_Rect(bx + 5.0f, by + 3.0f, 0.61f, 4.0f, 2.0f, dimCol);
-    }
+    UiBattery();
 
     /* Wifi: three rising bars, lit up to the current strength (0..3). */
     int wifi = PortUi_WifiStrength();          /* 0..3 */
-    float wx = bx - 16.0f;
+    float wx = (float)BATT_X - 16.0f;
     for (int i = 0; i < 3; ++i) {
         float h = 3.0f + (float)i * 2.0f;
-        /* Bottom-aligned to the battery shell's lower edge (by + 8 == cy + 4)
-         * so the whole cluster shares one baseline. */
+        /* On the clock's baseline, inside the battery's height. */
         Draw2D_Rect(wx + (float)i * 4.0f, cy + 4.0f - h, 0.6f, 2.0f, h,
                           (i < wifi) ? frameCol : dimCol);
     }

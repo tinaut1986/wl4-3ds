@@ -995,23 +995,12 @@ static void DrawDebug(const struct Shown *s)
         UiTextMaxWClipped(8, y, 1.0f, s->log[i], COL_DIM, 0, SCREEN_H, 304);
 }
 
-void Bottom3dsDraw(void)
+// Starts drawing on the bottom screen; without `clear`, over its last picture.
+static void BeginDraw(bool clear)
 {
-    uint32_t frame;
-
-    if (!sActive)
-        return;
-    Gather(&sShown);
-    frame = UiFrame();
-    if (sDrawnValid && memcmp(&sShown, &sDrawn, sizeof(sShown)) == 0 && !UiTapFlash(0, 0, SCREEN_W, SCREEN_H)
-        && frame - sDrawnFrame < 60)
-        return;
-    sDrawn = sShown;
-    sDrawnValid = true;
-    sDrawnFrame = frame;
-
     C2D_Prepare();
-    C2D_TargetClear(sTarget, COL_BG);
+    if (clear)
+        C2D_TargetClear(sTarget, COL_BG);
     C2D_SceneBegin(sTarget);
     // Painter's order: C2D_Prepare turns the depth test on, and the kit draws a button's frame
     // deeper than the text on it, which then hid every button's label.
@@ -1021,6 +1010,31 @@ void Bottom3dsDraw(void)
     C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA,
                    GPU_ONE_MINUS_SRC_ALPHA);
     C3D_AlphaTest(true, GPU_GREATER, 0);
+}
+
+void Bottom3dsDraw(void)
+{
+    uint32_t frame;
+
+    if (!sActive)
+        return;
+    Gather(&sShown);
+    frame = UiFrame();
+    if (sDrawnValid && memcmp(&sShown, &sDrawn, sizeof(sShown)) == 0 && !UiTapFlash(0, 0, SCREEN_W, SCREEN_H)
+        && frame - sDrawnFrame < 60) {
+        // Only the charging battery moves: draw it alone over the last picture.
+        if (UiBatteryMoves()) {
+            BeginDraw(false);
+            UiBattery();
+            C2D_Flush();
+        }
+        return;
+    }
+    sDrawn = sShown;
+    sDrawnValid = true;
+    sDrawnFrame = frame;
+
+    BeginDraw(true);
     UiKitBeginDraw();
     DrawBar(&sShown);
     switch (sShown.tab) {

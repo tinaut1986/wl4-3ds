@@ -41,6 +41,10 @@ void UiButton(float x, float y, float w, float h, const char *label, uint32_t te
 void UiTabIcon(int icon, float cx, float cy, uint32_t col, uint32_t bg);
 // Clock, Wi-Fi and battery, right-aligned in the tab bar.
 void UiSystemStatus(void);
+// The battery alone, over what is drawn; UiBatteryMoves tells when its charging animation has a new
+// picture (once per picture).
+void UiBattery(void);
+bool UiBatteryMoves(void);
 
 #define UI_BLUE_BODY C2D_Color32(20, 70, 130, 255)
 #define UI_BLUE_BORDER C2D_Color32(70, 130, 210, 255)

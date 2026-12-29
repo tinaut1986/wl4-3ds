@@ -117,6 +117,7 @@ AccessControlInfo:
     - gsp::Gpu
     - hid:USER
     - http:C
+    - mcu::HWC
     - ptm:u
     - soc:U
     - ssl:C
