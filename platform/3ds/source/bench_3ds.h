@@ -15,9 +15,10 @@ struct Bench3dsOptions {
     bool fullView;  // the levels at 400x240
     bool stereo;    // both eyes, as with the 3D slider up
     bool escape;    // with the frog switch pressed
+    bool shots;     // a picture of each room, in the middle of its sweep
 };
 
-// "<stage id|ALL> [FV] [3D] [ESCAPE]", as SITE BENCH and bench.txt take it.
+// "<stage id|ALL> [FV] [3D] [ESCAPE] [SHOTS]", as SITE BENCH and bench.txt take it.
 void Bench3dsParse(const char *text, struct Bench3dsOptions *options);
 // Main thread, between two frames. The reply line of the SITE command goes to `reply`.
 void Bench3dsStart(const struct Bench3dsOptions *options, char *reply, unsigned cap);

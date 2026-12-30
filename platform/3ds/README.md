@@ -151,13 +151,16 @@ Makefile builds without it.
   much busy work on a core-1 thread, run by run, in microseconds (the work is sized on core 0
   first). For judging whether work could move to the Old 3DS's second core (PLAN D17). The CIA
   allows at most 30 (`MaxCpu` in `cia/wl43ds.rsf`); the limit stays set until the game exits.
-- `SITE BENCH <stage id|ALL> [FV] [3D] [ESCAPE]`: the frame rate bench (`source/bench_3ds.c`, the walk
+- `SITE BENCH <stage id|ALL> [FV] [3D] [ESCAPE] [SHOTS]`: the frame rate bench (`source/bench_3ds.c`, the walk
   itself in `port/src/bench.c`). Goes through every room of the levels (242 with `ALL`, about 25
   minutes) without a player: 1.5 s standing at the door, 3.5 s with Wario and the camera swept
   over the room, every frame drawn whatever the frame skip option says. `FV`: Full View; `3D`: both
-  eyes; `ESCAPE`: with the frog switch pressed (no bosses). One line a room and phase in
+  eyes; `ESCAPE`: with the frog switch pressed (no bosses); `SHOTS`: a picture of each room too,
+  `debug/bench-<passage>-<level>-<room>.bmp` (writing it makes that room's sweep look late). In a
+  boss's arena the fight goes on instead of the sweep. One line a room and phase in
   `debug/bench.csv`: fps, refreshes missed, frames the renderer could not build, the average ms of
-  game, video, GPU wait and sound, the slowest frame and the GPU's time. `SITE BENCH` alone says
+  game, video, GPU wait and sound, the slowest frame and the GPU's time; a `PROFILE=1` build adds the renderer's phases (`SITE PHASES`' order)
+  and why each BG is not drawn from its ring (0: it is). `SITE BENCH` alone says
   how far it is, `SITE BENCH STOP` ends it. The save file is written and closed before it starts
   and stays closed: `SITE RESTART` afterwards. A `bench.txt` in the data folder with the same
   arguments starts it ten seconds after the game does, once (the file is removed), for a console

@@ -15,6 +15,7 @@
 #include "port/gba_io.h"
 #include "port/save.h"
 #include "port/view.h"
+#include "screenshot_3ds.h"
 #include "settings_3ds.h"
 #include "stereo_3ds.h"
 #include "video_3ds.h"
@@ -26,6 +27,7 @@
 #define BENCH_PATH WL4_3DS_DATA_DIR "debug/bench.csv"
 #define START_PATH WL4_3DS_DATA_DIR "bench.txt"
 #define START_FRAME 600
+#define SHOT_FRAME 100  // of the sweep
 #define REFRESH_TICKS 4481136ull  // the top screen's, 59.83 Hz
 
 struct Sums {
@@ -115,6 +117,7 @@ void Bench3dsParse(const char *text, struct Bench3dsOptions *options)
     options->fullView = strstr(text, " FV") != NULL;
     options->stereo = strstr(text, " 3D") != NULL;
     options->escape = strstr(text, " ESCAPE") != NULL;
+    options->shots = strstr(text, " SHOTS") != NULL;
 }
 
 static void StartFromFile(void)
@@ -240,6 +243,13 @@ void Bench3dsAfter(const struct Drops3dsFrame *frame)
     } else {
         sSums.elapsed = 1;
         return;
+    }
+    if (sOptions.shots && sTimed == PORT_BENCH_SWEEP && sSums.frames == SHOT_FRAME) {
+        char path[96];
+
+        snprintf(path, sizeof(path), WL4_3DS_DATA_DIR "debug/bench-%d-%d-%d.bmp", sRoom.passage, sRoom.stage,
+                 sRoom.room);
+        Screenshot3dsSave(path, NULL);
     }
     sSums.game += frame->game;
     sSums.video += frame->video;
