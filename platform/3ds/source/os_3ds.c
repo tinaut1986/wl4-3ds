@@ -381,6 +381,14 @@ struct PatchSite {
     uint32_t state;
 };
 
+// The accesses to the registers that can be told from the code, written into the program after it
+// is linked (tools/io_sites.py): how many, then their addresses. They are patched at start, before
+// the game runs, so they never reach the kernel. Not constant for the compiler: it would read
+// the zeros it sees here.
+#define IO_SITES_MAX 6143
+__attribute__((used, section(".data.Os3dsIoSites"))) volatile uint32_t Os3dsIoSites[IO_SITES_MAX + 1] = { 0 };
+static unsigned int sStartSites;  // sSites up to here are those, in the order of their addresses
+
 extern uint32_t Os3dsPatchPool[OS3DS_PATCH_MAX * 4];
 void Os3dsPatchCommon(void);
 
@@ -393,6 +401,7 @@ static unsigned long sPatched, sUnpatched;
 
 static uint32_t Branch(uint32_t cond, uint32_t from, uint32_t to);
 static bool InBranchRange(uint32_t from, uint32_t to);
+static bool PatchNew(uint32_t site);
 
 static void PatchInit(void)
 {
@@ -422,6 +431,10 @@ static void PatchInit(void)
     }
     svcFlushProcessDataCache(sProcess, (u32)Os3dsPatchPool, sizeof(Os3dsPatchPool));
     sPatching = InBranchRange((uint32_t)&Os3dsPatchPool[(OS3DS_PATCH_MAX - 1) * 4 + 2], (uint32_t)Os3dsPatchCommon);
+    for (unsigned int i = 0; i < Os3dsIoSites[0] && i < IO_SITES_MAX; i++)
+        PatchNew(Os3dsIoSites[i + 1]);
+    sStartSites = sSiteCount;
+    svcFlushProcessDataCache(sProcess, sTextBase, sTextEnd - sTextBase);
 }
 
 static uint32_t Branch(uint32_t cond, uint32_t from, uint32_t to)
@@ -437,9 +450,18 @@ static bool InBranchRange(uint32_t from, uint32_t to)
 
 static struct PatchSite *FindSite(uint32_t site)
 {
-    unsigned int i;
+    unsigned int i, low = 0, high = sStartSites;
 
-    for (i = 0; i < sSiteCount; i++)
+    while (low < high) {
+        unsigned int middle = (low + high) / 2;
+        if (sSites[middle].site == site)
+            return &sSites[middle];
+        if (sSites[middle].site < site)
+            low = middle + 1;
+        else
+            high = middle;
+    }
+    for (i = sStartSites; i < sSiteCount; i++)
         if (sSites[i].site == site)
             return &sSites[i];
     return NULL;
@@ -454,16 +476,23 @@ static uint32_t Instruction(uint32_t pc)
 
 static void Patch(uint32_t site)
 {
+    // Not again: patched already (the old instruction still in the cache) or refused.
+    if (sPatching && FindSite(site) == NULL && PatchNew(site))
+        svcFlushProcessDataCache(sProcess, site, 4);
+}
+
+// A site not in sSites yet. True when it was changed; the caller writes the cache back.
+static bool PatchNew(uint32_t site)
+{
     const uint32_t pool = (uint32_t)Os3dsPatchPool;
     struct PatchSite *s;
     uint32_t insn, *stub;
     struct ArmAccessRegs r = { { 0 } };
     struct ArmAccess a;
 
-    if (!sPatching || site < sTextBase || site + 4 > sTextEnd || (site - pool) < sizeof(Os3dsPatchPool))
-        return;
-    if (FindSite(site) || sSiteCount >= OS3DS_PATCH_MAX)
-        return;  // patched already (the old instruction still in the cache) or refused
+    if (!sPatching || site < sTextBase || site + 4 > sTextEnd || (site - pool) < sizeof(Os3dsPatchPool)
+        || sSiteCount >= OS3DS_PATCH_MAX)
+        return false;
     insn = *(const uint32_t *)site;
     s = &sSites[sSiteCount];
     stub = &Os3dsPatchPool[sSiteCount * 4];
@@ -477,11 +506,11 @@ static void Patch(uint32_t site)
     r.r[15] = site;
     if ((insn >> 28) == 0xF || ArmAccessDecode(insn, &r, &a) || (a.writeback && a.baseReg == 13)
         || !InBranchRange(site, (uint32_t)&stub[0]))
-        return;
+        return false;
     *(volatile uint32_t *)site = Branch(insn >> 28, site, (uint32_t)&stub[0]);
-    svcFlushProcessDataCache(sProcess, site, 4);
     s->state = PATCH_ACTIVE;
     sPatched++;
+    return true;
 }
 
 static void Unpatch(struct PatchSite *s)

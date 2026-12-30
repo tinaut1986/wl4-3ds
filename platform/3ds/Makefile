@@ -24,6 +24,7 @@ PORTLIBS  := $(DEVKITPRO)/portlibs/3ds
 CC        := $(DEVKITARM)/bin/arm-none-eabi-gcc
 LD        := $(DEVKITARM)/bin/arm-none-eabi-gcc
 READELF   := $(DEVKITARM)/bin/arm-none-eabi-readelf
+OBJDUMP   := $(DEVKITARM)/bin/arm-none-eabi-objdump
 PICASSO   := $(DEVKITPRO)/tools/bin/picasso
 BIN2S     := $(DEVKITPRO)/tools/bin/bin2s
 PYTHON    ?= python3
@@ -213,6 +214,8 @@ $(TARGET).elf: $(OBJS)
 	@# The image must end below 0x02000000: GBA addresses start there, and the translation
 	@# tells them from host ones by range (include/gba/gba_hw.h).
 	@$(READELF) -lW $@ | $(PYTHON) -c "import sys; e = max(int(f[2], 16) + int(f[5], 16) for f in (l.split() for l in sys.stdin) if f and f[0] == 'LOAD'); print('    image ends at 0x%08X' % e); sys.exit(e > 0x02000000)"
+	@# The game's accesses to the I/O registers, for the program to patch at start.
+	@$(PYTHON) $(CURDIR)/tools/io_sites.py $(OBJDUMP) $@
 
 $(BUILD)/wl4-3ds.smdh: $(CURDIR)/assets/icon-48.png
 	@$(BANNERTOOL) makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i $< -o $@
