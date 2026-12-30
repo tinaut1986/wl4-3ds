@@ -61,7 +61,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `feat/fps-bench` | D23: `SITE BENCH`, `--bench`, the I/O accesses patched at start (`tools/io_sites.py`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
-| `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at) | not merged; every level with 3D running on the 2DS |
+| `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -115,7 +115,14 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   Old 2DS with `3D` (both eyes forced), levels 4-2 and 5-0: 16 of 45 phases under 59.5 -> 4, the worst
   51.7 -> 57.2 (4-2 room 3, the camera swept at a fast run's speed). What is left there is the CPU's.
   Pictures: 88 equal pixel by pixel in Azahar; on the New 3DS 28 of 34 equal, the rest differ in
-  animated sprites.
+  animated sprites. Every level on the Old 2DS with both eyes forced, 242 rooms: 4 under 59.5 fps (4-2
+  rooms 1, 3 and 5, 5-0 room 4), the worst 56.8; on the New 3DS at 268 MHz they had been 38.
+  - The GBA's view (240 wide) was kept out of the rings by Minish Cap's renderer and drew its
+    backgrounds tile by tile: 4-2 room 12 ran at 58 fps with the camera moving, only there. It takes the
+    rings now: GPU -0.3 to -0.8 ms, CPU +0.3 to +1.1 ms where there was time to spare, that room at 60.
+    Every level on the Old 2DS, 242 rooms and 230 in the escape: none under 59.7. Same pictures (73).
+  - bench.csv, the save states and the menu carried the version of their own last compile; the
+    Makefile compiles them again when it changes. The files of the D24 and D25 runs may name an older one.
 
 - **D22 (2026-12-09) A boss's room and its door in Full View.** Owner: entering the boss door
   filled the screen with garbage, the boss's room too. Four causes:
