@@ -15,6 +15,7 @@
 #include "port/os.h"
 #include "port/ppu.h"
 #include "port/rom.h"
+#include "port/bench.h"
 #include "port/save.h"
 #include "port/save_state.h"
 #include "port/sdl_frontend.h"
@@ -256,6 +257,57 @@ static int ReadState(const char *path)
     return failed;
 }
 
+// --bench: the 3DS bench's walk through the rooms (port/bench.h), to see that every one runs.
+// PATH gets a line per room and, with --shots, FILE a picture of each in the middle of its sweep.
+static int RunBench(const char *path, int stageId, int escape, const char *shotsPath)
+{
+    FILE *out = fopen(path, "w"), *shots = shotsPath ? fopen(shotsPath, "wb") : NULL;
+    unsigned int index = 0, count, now, frames[PORT_BENCH_SWEEP + 1] = { 0 };
+    struct PortBenchRoom room = { 0 };
+    int failed = 0;
+
+    if (out == NULL || (shotsPath != NULL && shots == NULL) || PortFrameStart(GameEntry)) {
+        perror(path);
+        return 1;
+    }
+    while (PortFrameCount() < 600)  // the game's own start
+        if (!PortFrameRun())
+            return 1;
+    while (!PortStateCanSave())
+        if (!PortFrameRun())
+            return 1;
+    count = PortBenchStart(stageId, escape);
+    fprintf(out, "passage,stage,room,door,width,height,enter,stand,sweep,cut\n");
+    room = *PortBenchCurrent(NULL, NULL);
+    for (;;) {
+        enum PortBenchPhase phase = PortBenchStep();
+        const struct PortBenchRoom *current = PortBenchCurrent(&now, NULL);
+
+        if (now != index) {
+            fprintf(out, "%d,%d,%d,%d,%d,%d,%u,%u,%u,%d\n", room.passage, room.stage, room.room, room.door, room.width,
+                    room.height, frames[PORT_BENCH_ENTER], frames[PORT_BENCH_STAND], frames[PORT_BENCH_SWEEP],
+                    PortBenchCutShort());
+            fflush(out);
+            failed += PortBenchCutShort();
+            memset(frames, 0, sizeof(frames));
+            index = now;
+        }
+        if (phase == PORT_BENCH_IDLE)
+            break;
+        room = *current;
+        frames[phase]++;
+        if (!PortFrameRun())
+            return 1;
+        if (shots != NULL && phase == PORT_BENCH_SWEEP && frames[phase] == 100 && PortFrameShot(shots))
+            return 1;
+    }
+    fclose(out);
+    if (shots != NULL)
+        fclose(shots);
+    printf("Bench: %u rooms, %d cut short\n", count, failed);
+    return 0;
+}
+
 static int RunGame(unsigned int frames, const char *dumpPath, const char *shotsPath, const char *wavPath,
                    unsigned int fromStep, const char *inputPath, const char *savePath, int creditsTest,
                    unsigned int stateFrame, const char *stateSavePath, const char *stateLoadPath)
@@ -359,7 +411,8 @@ int main(int argc, char **argv)
     unsigned int stateFrame = 0;
     enum PortPpuColors colors = PORT_PPU_COLORS_GBA;
     unsigned int frames = 0, scale = 0, fromStep = 0;
-    const char *saveTest = NULL;
+    const char *saveTest = NULL, *benchPath = NULL;
+    int benchStage = -1, benchEscape = 0;
     int selfTest = 0, biosTest = 0, ioTest = 0, asanProbe = 0, tileWrapTest = 0, creditsTest = 0;
     int i;
 
@@ -402,6 +455,12 @@ int main(int argc, char **argv)
             stateSavePath = argv[++i];
         } else if (strcmp(argv[i], "--state-load") == 0 && i + 1 < argc)
             stateLoadPath = argv[++i];
+        else if (strcmp(argv[i], "--bench") == 0 && i + 1 < argc)
+            benchPath = argv[++i];
+        else if (strcmp(argv[i], "--bench-stage") == 0 && i + 1 < argc)
+            benchStage = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--bench-escape") == 0)
+            benchEscape = 1;
         else if (strcmp(argv[i], "--full-view") == 0)
             PortViewSetFullView(1);
         else if (strcmp(argv[i], "--mgba-colors") == 0)
@@ -443,6 +502,10 @@ int main(int argc, char **argv)
             ;
         printf("no fault happened\n");
         return 1;
+    }
+    if (benchPath) {
+        PortPpuReset(colors);
+        return RunBench(benchPath, benchStage, benchEscape, shotsPath);
     }
     if (frames) {
         PortPpuReset(colors);

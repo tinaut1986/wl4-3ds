@@ -19,6 +19,10 @@ const char *PortSavePath(void);
 // pending; the caller must offer retry/continue or explicitly confirm discarding on exit.
 int PortSaveClose(void);
 
+// Writes what is pending and ends the session: SRAM may change from here on (the bench,
+// port/bench.h) and the file is not written again, not even by PortSaveClose().
+int PortSaveSuspend(void);
+
 // Developer test: creates its own disposable child directory; never uses the default save.
 int PortSaveTest(const char *directory);
 

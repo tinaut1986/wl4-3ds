@@ -99,7 +99,9 @@ the faulting address, the instruction as `exe+OFFSET`) and shows it.
 - **I/O registers** (`source/os_3ds.c`, `source/arm_access.c`): the register page is left
   unmapped. Each access faults; the handler decodes the ARM load/store, runs it against the PC
   port's register model (`port/src/gba_io.c`: DMA, interrupts, timers, sound registers) and
-  resumes the game after it.
+  resumes the game after it. An instruction that trapped is then patched into a call that does the
+  same without the kernel, and most are patched before the game starts: `tools/io_sites.py`, run
+  after linking, finds them in the code (PLAN D23).
 - **The frame** (`port/src/frame.c`): the game runs on a coroutine until it waits for VBlank;
   the display moves on line by line, running HBlank DMA and interrupts; `source/ppu_lines_3ds.c`
   records the display registers of every line.
@@ -149,6 +151,18 @@ Makefile builds without it.
   much busy work on a core-1 thread, run by run, in microseconds (the work is sized on core 0
   first). For judging whether work could move to the Old 3DS's second core (PLAN D17). The CIA
   allows at most 30 (`MaxCpu` in `cia/wl43ds.rsf`); the limit stays set until the game exits.
+- `SITE BENCH <stage id|ALL> [FV] [3D] [ESCAPE]`: the frame rate bench (`source/bench_3ds.c`, the walk
+  itself in `port/src/bench.c`). Goes through every room of the levels (242 with `ALL`, about 25
+  minutes) without a player: 1.5 s standing at the door, 3.5 s with Wario and the camera swept
+  over the room, every frame drawn whatever the frame skip option says. `FV`: Full View; `3D`: both
+  eyes; `ESCAPE`: with the frog switch pressed (no bosses). One line a room and phase in
+  `debug/bench.csv`: fps, refreshes missed, frames the renderer could not build, the average ms of
+  game, video, GPU wait and sound, the slowest frame and the GPU's time. `SITE BENCH` alone says
+  how far it is, `SITE BENCH STOP` ends it. The save file is written and closed before it starts
+  and stays closed: `SITE RESTART` afterwards. A `bench.txt` in the data folder with the same
+  arguments starts it ten seconds after the game does, once (the file is removed), for a console
+  or an emulator without the network. On the PC, `wl4 --bench FILE [--bench-stage ID]
+  [--bench-escape] [--full-view] [--shots FILE]` runs the same walk and lists the rooms.
 - `SITE STATESAVE`: takes a save state now and replies its id; `SITE STATELOAD <id>` loads one;
   `SITE STATELIST` lists them as `id=frame/mode/submode`. The files can be copied to the PC and
   loaded there with `wl4 --state-load` (`port/README.md`).
