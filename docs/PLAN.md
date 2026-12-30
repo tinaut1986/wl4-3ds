@@ -59,6 +59,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `fix/boss-full-view` | D22: the boss's arena centred, the boss door's zoom under Wario, 3DS affine fixes (256 colours, per view line), fine mosaics left out of a Full View, SITE GPU, the zoom on the room's own layers | merged into `staging` 2026-12-29 at the owner's request; still to be checked on the Old 2DS (dev.1.69 was installed) |
 | `feat/door-full-view` | D20, D21: the door opening across 400x240 from its own tiles, Full View OFF/ON/ON + AI (Wario's body from the owner's generated picture, ON + AI only), level windows scaled to the view (the door curtain on Wario) | merged into `staging` 2026-12-09; entering and leaving the Item Shop checked on the Old 2DS (owner) |
 | `feat/fps-bench` | D23: `SITE BENCH`, `--bench`, the I/O accesses patched at start (`tools/io_sites.py`) | not merged; to be run on both consoles |
+| `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | not merged; the six arenas seen on the PC, to be seen on a console |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -81,7 +82,9 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - A boss's room is an arena of one GBA screen in a larger, empty map, held by its camera
     control area; the wide camera showed the empty part. With `gUnk_300001B` 2 or 3
     (`UpdateBossRoomState`) the control area is the part shown (`ShownRoom` in `port/src/view.c`),
-    so the arena is centred and filled as a small room.
+    so the arena is centred, as a small room. It is not filled at the sides (2026-12-30): around
+    three of the six arenas the edge fill showed the map's marker grid, and repeating their statues
+    and curtains looked worse than the black surround.
   - The door's zoom (`UpdateStageEndSequence`) is an affine picture of the GBA's screen, aligned
     with the GBA's camera; it now goes where that screen is in the view
     (`PortViewGbaScreenOffset`, the camera the GBA's would take around Wario), so the door stays
