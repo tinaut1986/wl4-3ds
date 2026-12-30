@@ -27,6 +27,9 @@ REGISTERS.update({"sl": 10, "fp": 11, "ip": 12, "sp": 13, "lr": 14, "pc": 15})
 MEMORY = re.compile(r"^(ldr|str)(ex)?(b|h|sb|sh|d)?(%s)?$" % CONDITIONS)
 ALU = re.compile(r"^(mov|add|sub|orr|bic)(s)?(%s)?$" % CONDITIONS)
 BRANCH = re.compile(r"^b(%s)?$" % CONDITIONS)
+# Functions that take the registers' addresses from tables: there every byte access through a pointer
+# counts. The ones to ordinary memory go back to the original instruction soon.
+POINTER_TABLES = {"CgbSound"}
 CALL = re.compile(r"^blx?(%s)?$" % CONDITIONS)
 
 
@@ -34,9 +37,14 @@ def registers(text):
     return [REGISTERS[t] for t in re.findall(r"[a-z]+\d*", text) if t in REGISTERS]
 
 
+def through_pointer(word, op):
+    m = MEMORY.match(op)
+    return m and m[3] == "b" and not m[2] and word >> 16 & 15 not in (13, 15) and word & 0xFFF == 0 and not word >> 25 & 1
+
+
 def functions(objdump, elf):
     text = subprocess.run([objdump, "-d", "--section=.text", elf], check=True, capture_output=True, text=True).stdout
-    code, words = [], {}
+    code, words, name = [], {}, None
     for line in text.splitlines():
         m = LINE.match(line)
         if m:
@@ -45,10 +53,10 @@ def functions(objdump, elf):
             code.append((address, word, m[3], m[4].split("@")[0].strip()))
         elif FUNCTION.match(line):
             if code:
-                yield code, words
-            code = []
+                yield name, code, words
+            name, code = FUNCTION.match(line)[2], []
     if code:
-        yield code, words
+        yield name, code, words
 
 
 def step(state, address, word, op, args, words):
@@ -74,11 +82,21 @@ def step(state, address, word, op, args, words):
                 state[rn] = (base + offset) & 0xFFFFFFFF
             else:
                 state.pop(rn, None)
+        # A constant kept on the stack for a while (CgbSound's register pointers): by its offset, as
+        # the stack pointer moves only where a function starts and ends.
+        slot = ("stack", offset) if rn == 13 and immediate and before and not word >> 21 & 1 and not m[2] else None
+        if slot and m[1] == "str" and not m[4]:
+            if not m[3] and rd in state:
+                state[slot] = state[rd]
+            else:
+                state.pop(slot, None)
         if m[1] == "ldr":
             state.pop(rd, None)
+            if slot in state and not m[3] and not m[4]:
+                state[rd] = state[slot]
             if m[3] == "d":
                 state.pop(rd + 1, None)
-            if rn == 15 and not m[3] and target in words and not m[4]:
+            if rn == 15 and not m[3] and target in words:
                 state[rd] = words[target]
         elif m[2]:
             state.pop(rd, None)
@@ -137,7 +155,7 @@ def merge(old, new):
     return {**new, **old}
 
 
-def io_sites(code, words):
+def io_sites(code, words, tables):
     index = {c[0]: i for i, c in enumerate(code)}
     states = {0: {}}
     work, found = [0], set()
@@ -151,6 +169,8 @@ def io_sites(code, words):
             address, word, op, args = code[i]
             state, target = step(states[i], address, word, op, args, words)
             if target is not None and any(low <= target < high for low, high in IO_RANGES):
+                found.add(address)
+            elif tables and through_pointer(word, op):
                 found.add(address)
             following = []
             branch = BRANCH.match(op)
@@ -182,12 +202,12 @@ def main():
     objdump, elf = sys.argv[1], sys.argv[2]
     names, sites = {}, []
     all_words = None
-    for code, words in functions(objdump, elf):
+    for name, code, words in functions(objdump, elf):
         all_words = words
         # Literals can sit after the function they belong to, so all are read first.
-        names[code[0][0]] = code
-    for start, code in names.items():
-        sites += io_sites(code, all_words)
+        names[code[0][0]] = name, code
+    for name, code in names.values():
+        sites += io_sites(code, all_words, name in POINTER_TABLES)
     sites.sort()
     if "--list" in sys.argv:
         for site in sites:

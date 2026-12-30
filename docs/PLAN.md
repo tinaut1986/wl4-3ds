@@ -60,6 +60,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `feat/door-full-view` | D20, D21: the door opening across 400x240 from its own tiles, Full View OFF/ON/ON + AI (Wario's body from the owner's generated picture, ON + AI only), level windows scaled to the view (the door curtain on Wario) | merged into `staging` 2026-12-09; entering and leaving the Item Shop checked on the Old 2DS (owner) |
 | `feat/fps-bench` | D23: `SITE BENCH`, `--bench`, the I/O accesses patched at start (`tools/io_sites.py`) | not merged; to be run on both consoles |
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | not merged; the six arenas seen on the PC, to be seen on a console |
+| `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | not merged; checked in Azahar, to be run on both consoles |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -68,14 +69,26 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 - **D23 (2026-12-30) The rate of every room, and fewer traps.** Owner: go on with the port and have
   a set of tests for the fps. `SITE BENCH` (`platform/3ds/README.md`) enters each of the 242 rooms and
   times it. Its first run froze the Old 2DS as it started (nothing answered, not even Luma's
-  server; power button). Not proven, but the likely cause is the one known since D5: the kernel
-  now and then freezes while it delivers a data abort, and a walk through every level raises one
+  server; power button). Its dump (`crash_dump_00000025`) is the one known since 2026-12-06: a
+  prefetch abort in kernel mode (pc 0x10000), last fault on a register (0x088480D4, DMA3). The kernel
+  now and then dies while it delivers a data abort, and a walk through every level raises one
   for each new instruction that touches a register. Now `tools/io_sites.py` finds those instructions
   in the linked program (it follows the constants through each function) and the program patches
-  them before the game runs: ~3790 of them, which leaves about ten to trap (the PSG
-  code of `m4a.c`, whose register pointers are kept on the stack). The bench also no longer calls the
+  them before the game runs: 3814 of them, `CgbSound`'s pointers from tables included; Azahar's log
+  (it names each access not patched) has none left. The bench also no longer calls the
   sound engine from outside the game's coroutine. A gain besides: the game runs in Azahar, which
   delivers no such aborts, so a build can be looked at there before it goes to a console.
+
+- **D24 (2026-12-30) What the bench found.** In Azahar with Full View (its timing, not a console's),
+  3 of the rooms were at 46-56 fps and 13 more spent 9-13 ms preparing the picture (normal: 2-4):
+  - The water's background is on a 256x512 map, which the view ring did not take; with the water's
+    per-line scroll the layer was built again for each of ~80 bands. The ring holds only the rows in
+    view, so `ring_update` now reads such a map's lower half where it is.
+  - WIN1 is always on in a level, and a band's window regions were worked out column by column (400 of
+    them, 78 us each time). They change only at the windows' edges (`build_window_regions`; the same
+    result as before in 300,000 random cases).
+  All of them are now at 3-5 ms and 59.83 fps, and the pictures of the 18 rooms compared are the same
+  pixel by pixel (`SITE BENCH ... SHOTS`).
 
 - **D22 (2026-12-09) A boss's room and its door in Full View.** Owner: entering the boss door
   filled the screen with garbage, the boss's room too. Four causes:
