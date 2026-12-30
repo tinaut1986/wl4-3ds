@@ -768,6 +768,46 @@ static bool in_horizontal_window(const PpuGpu3DSFrameView* frame, unsigned x, un
     return left > right ? x >= left || x < right : x >= left && x < right;
 }
 
+/* The regions of a band with no object window: they change only at the windows' edges, so only those
+ * columns are looked at (WL4 keeps WIN1 on in its levels, and a layer with a per-line effect asked for
+ * every column of 400 on each of its lines: 6.5 ms of a frame in Azahar's timing). */
+static size_t build_window_regions(const PpuGpu3DSFrameView* frame, bool win0Active, unsigned win0Left,
+                                   unsigned win0Right, bool win1Active, unsigned win1Left, unsigned win1Right,
+                                   const uint8_t controls[4], PpuGpu3DSRegion* out) {
+    unsigned cuts[5] = { 0 };
+    unsigned cutCount = 1;
+    size_t count = 0;
+    const unsigned edges[4] = { win0Left, win0Right, win1Left, win1Right };
+    for (unsigned i = win0Active ? 0u : 2u; i < (win1Active ? 4u : 2u); ++i) {
+        unsigned x = frame->windowsToViewEdges ? edges[i] * frame->width / MODE1_GBA_BG_CLIP_X : edges[i];
+        unsigned at = cutCount;
+        if (x >= frame->width) continue;
+        for (; at > 0 && cuts[at - 1] > x; --at) cuts[at] = cuts[at - 1];
+        cuts[at] = x;
+        ++cutCount;
+    }
+    for (unsigned i = 0; i < cutCount; ++i) {
+        const unsigned left = cuts[i], right = i + 1u < cutCount ? cuts[i + 1u] : frame->width;
+        unsigned kind = PPU_GPU3DS_REGION_OUTSIDE;
+        if (left == right) continue;
+        if (win0Active && in_horizontal_window(frame, left, win0Left, win0Right, frame->width))
+            kind = PPU_GPU3DS_REGION_WIN0;
+        else if (win1Active && in_horizontal_window(frame, left, win1Left, win1Right, frame->width))
+            kind = PPU_GPU3DS_REGION_WIN1;
+        if (count != 0 && out[count - 1].kind == kind) {
+            out[count - 1].right = (uint16_t)right;
+            continue;
+        }
+        out[count++] = (PpuGpu3DSRegion){
+            .left = (uint16_t)left,
+            .right = (uint16_t)right,
+            .control = controls[kind],
+            .kind = (uint8_t)kind,
+        };
+    }
+    return count;
+}
+
 static size_t build_regions(const PpuGpu3DSFrameView* frame,
                             const PpuGpu3DSOamSet* oam,
                             const PpuGpu3DSBand* band,
@@ -798,13 +838,24 @@ static size_t build_regions(const PpuGpu3DSFrameView* frame,
         return 1;
     }
 
-    memset(fixed, 0, frame->width);
-    memset(objCandidate, 0, frame->width * sizeof(*objCandidate));
     const uint16_t win0h = read16(io, MODE1_IO_WIN0H);
     const uint16_t win1h = read16(io, MODE1_IO_WIN1H);
     /* A band's lines share their win0Lines span (line_states_equal). */
     const unsigned win0Left = frame->win0Lines != NULL ? frame->win0Lines[band->firstLine * 2u] : win0h >> 8u;
     const unsigned win0Right = frame->win0Lines != NULL ? frame->win0Lines[band->firstLine * 2u + 1u] : win0h & 0xffu;
+    const uint16_t winin = read16(io, MODE1_IO_WININ);
+    const uint16_t winout = read16(io, MODE1_IO_WINOUT);
+    const uint8_t controls[4] = {
+        (uint8_t)(winout & 0x3fu),
+        (uint8_t)((winout >> 8u) & 0x3fu),
+        (uint8_t)((winin >> 8u) & 0x3fu),
+        (uint8_t)(winin & 0x3fu),
+    };
+    if (!objwinActive)
+        return build_window_regions(frame, win0Active, win0Left, win0Right, win1Active, win1h >> 8u,
+                                    win1h & 0xffu, controls, out);
+    memset(fixed, 0, frame->width);
+    memset(objCandidate, 0, frame->width * sizeof(*objCandidate));
     for (unsigned x = 0; x < frame->width; ++x) {
         if (win1Active &&
             in_horizontal_window(frame, x, win1h >> 8u, win1h & 0xffu, frame->width))
@@ -830,14 +881,6 @@ static size_t build_regions(const PpuGpu3DSFrameView* frame,
         }
     }
 
-    const uint16_t winin = read16(io, MODE1_IO_WININ);
-    const uint16_t winout = read16(io, MODE1_IO_WINOUT);
-    const uint8_t controls[4] = {
-        (uint8_t)(winout & 0x3fu),
-        (uint8_t)((winout >> 8u) & 0x3fu),
-        (uint8_t)((winin >> 8u) & 0x3fu),
-        (uint8_t)(winin & 0x3fu),
-    };
     size_t count = 0;
     unsigned left = 0;
     while (left < frame->width) {
@@ -2613,7 +2656,12 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
     const uint32_t charBase = ((bgcnt >> 2u) & 3u) * 0x4000u;
     const uint32_t screenBase = ((bgcnt >> 8u) & 0x1fu) * 0x800u;
     const bool wideMap = ((bgcnt >> 14u) & 1u) != 0; /* 512x256: columns 32-63 in the next block */
-    if (screenBase > MODE1_VRAM_SIZE - (wideMap ? 0x1000u : 0x800u)) return false;
+    /* 256x512, 512x512: rows 32-63 in the block after the columns'. The ring holds the rows in view,
+     * never more than its 32, so a row's place in it is the same as with a map 32 rows tall. An
+     * affine map's size bits mean another thing. */
+    const bool tallMap = affineTiles == 0u && ((bgcnt >> 15u) & 1u) != 0;
+    const uint32_t lowerRows = tallMap ? (wideMap ? 0x1000u : 0x800u) : 0u;
+    if (screenBase > MODE1_VRAM_SIZE - (wideMap ? 0x1000u : 0x800u) - lowerRows) return false;
     const uint32_t tileBytes = bpp8 ? 64u : 32u;
     const unsigned chunkFirst = charBase / PPU_GPU3DS_RING_CHUNK;
     const bool picture = affineTiles == 32u && bg == 2u && bpp8 && frame->affinePicture != NULL &&
@@ -2676,7 +2724,8 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
                 available = left < shadowCols ? (unsigned)left : shadowCols;
             }
         }
-        const uint8_t* const vramRow = frame->memory.vram + screenBase + ringRow * 64u;
+        const uint8_t* const vramRow = frame->memory.vram + screenBase + ringRow * 64u +
+                                       ((R >> 5u) & 1u) * lowerRows;
         /* Each entry's zone, beside the shadow (rooms that swap building graphics by zone). */
         const uint8_t* const zoneRow =
                 shadowRow && frame->wsShadowZone && frame->zones && !bpp8
@@ -2960,8 +3009,9 @@ static bool build_bg_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
         if ((frame->dispcntPerLine[band->firstLine] & (MODE1_DISP_BG0_ON << bg)) == 0) continue;
         const uint8_t* io = frame->ioPerLine + (size_t)band->ioRow * MODE1_IO_MEM_SIZE;
         const uint16_t bgcnt = read16(io, MODE1_IO_BG0CNT + bg * 2u);
-        /* 256x256 and 512x256 maps: the ring's 64 columns are a 512-wide map's. */
-        if ((any && (bgcnt & ~3u) != (sharedBgcnt & ~3u)) || ((bgcnt >> 14u) & 3u) > 1u ||
+        /* The ring's 64 columns are a 512-wide map's; a map 512 tall (WL4's water, BG3) is read by
+         * ring_update from the rows in view. A shadow tilemap has 32 rows. */
+        if ((any && (bgcnt & ~3u) != (sharedBgcnt & ~3u)) || (shadow && ((bgcnt >> 15u) & 1u) != 0) ||
             bg_mosaic_on(frame, bgcnt, read16(io, MODE1_IO_MOSAIC))) {
             gPpuGpu3DSRingWhy[bg] = 3;
             return false;
