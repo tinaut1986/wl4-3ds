@@ -3,6 +3,7 @@
 
 #include "debug_link_3ds.h"
 
+#include "bench_3ds.h"
 #include "bottom_3ds.h"
 #include "drops_3ds.h"
 
@@ -46,6 +47,8 @@ typedef enum LinkOp {
     LINK_OP_STATE_SAVE,
     LINK_OP_STATE_LOAD,
     LINK_OP_STATE_LIST,
+    LINK_OP_BENCH,
+    LINK_OP_BENCH_STOP,
 } LinkOp;
 
 /* One request at a time: the FTP server serves one client and one command. */
@@ -58,6 +61,7 @@ static uint8_t sPokeBytes[LINK_PEEK_MAX];
 static unsigned sPokeLength;
 static int sTouchX, sTouchY;
 static uint32_t sStateId;
+static struct Bench3dsOptions sBench;
 static char sResult[LINK_RESULT_MAX];
 static volatile unsigned sFps, sShown, sGameMs, sVideoMs, sWaitMs, sAudioMs;
 // port/profile.h: the parts' ticks, summed over a second and then shown (in ms) by SITE STATE.
@@ -477,6 +481,18 @@ bool DebugLink_Command(const char *verb, const char *args, char *reply, unsigned
             snprintf(reply, cap, "200 %d seconds in /3ds/Wario Land 4 3DS/debug/drops.txt", n);
         return true;
     }
+    if (!strcmp(verb, "BENCH")) {
+        // SITE BENCH: how far it is. SITE BENCH <stage id|ALL> [FV] [3D] [ESCAPE]: starts it.
+        if (args[0] == 0) {
+            Bench3dsStatus(reply, cap);
+        } else if (!strncasecmp(args, "STOP", 4)) {
+            RunOnMainThread(LINK_OP_BENCH_STOP, reply, cap);
+        } else {
+            Bench3dsParse(args, &sBench);
+            RunOnMainThread(LINK_OP_BENCH, reply, cap);
+        }
+        return true;
+    }
     if (!strcmp(verb, "CORE1")) {
         Core1Probe(args, reply, cap);
         return true;
@@ -522,6 +538,13 @@ static void RunRequest(LinkOp op)
         break;
     case LINK_OP_STATE_LOAD:
         States3dsLoadNow(sStateId, sResult, sizeof(sResult));
+        break;
+    case LINK_OP_BENCH:
+        Bench3dsStart(&sBench, sResult, sizeof(sResult));
+        break;
+    case LINK_OP_BENCH_STOP:
+        Bench3dsStop();
+        snprintf(sResult, sizeof(sResult), "200 Stopped; SITE RESTART gives the game back.");
         break;
     case LINK_OP_STATE_LIST:
         States3dsList(sResult, sizeof(sResult));

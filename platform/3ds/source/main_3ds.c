@@ -31,6 +31,7 @@
 #include "ppu_lines_3ds.h"
 #include "video_3ds.h"
 #include "audio_3ds.h"
+#include "bench_3ds.h"
 #include "bottom_3ds.h"
 #include "bottom_game_3ds.h"
 #include "settings_3ds.h"
@@ -654,6 +655,7 @@ int main(void)
             LogPath(keys);
             PortIoWrite16(REG_KEYINPUT, (uint16_t)(~keys & KEYS_ALL));
         }
+        Bench3dsBefore();
         t0 = svcGetSystemTick();
         gMain3dsPhase = MAIN3DS_GAME;
         if (!PortFrameRun()) {
@@ -674,7 +676,8 @@ int main(void)
         }
         t1 = svcGetSystemTick();
         {
-            unsigned skipMode = Settings3dsGet()->frameSkip;
+            // The bench draws every frame: what it times is the real rate.
+            unsigned skipMode = Bench3dsActive() ? SETTINGS3DS_SKIP_OFF : Settings3dsGet()->frameSkip;
             u64 slept;
 
             if (skipMode != SETTINGS3DS_SKIP_OFF)
@@ -722,6 +725,7 @@ int main(void)
                 frame.save = t3 - tSave;
                 frame.gap = lastT0 != 0 ? t0 - lastT0 : 0;
                 Drops3dsFrame(&frame);
+                Bench3dsAfter(&frame);
             }
             lastT0 = t0;
         }
@@ -739,7 +743,10 @@ int main(void)
                 DebugLink_SetTimes((unsigned)(gameTicks / CPU_TICKS_PER_MSEC),
                                    (unsigned)((videoTicks - wait) / CPU_TICKS_PER_MSEC),
                                    (unsigned)(wait / CPU_TICKS_PER_MSEC), (unsigned)(audioTicks / CPU_TICKS_PER_MSEC));
-                Video3dsTakeGpuTimes(&gpuAverage, &gpuWorst);
+                if (Bench3dsActive())
+                    gpuAverage = gpuWorst = 0;  // the bench takes them, by room
+                else
+                    Video3dsTakeGpuTimes(&gpuAverage, &gpuWorst);
                 DebugLink_SetFrameStats((unsigned)(worstWork * 10 / CPU_TICKS_PER_MSEC),
                                         (unsigned)(worstGame * 10 / CPU_TICKS_PER_MSEC), lateFrames, gpuAverage, gpuWorst);
                 worstWork = 0;
@@ -786,6 +793,7 @@ int main(void)
         threadJoin(watchdog, U64_MAX);
         threadFree(watchdog);
     }
+    Bench3dsStop();
     if (PortSaveClose())
         Os3dsLog("The last save could not be written");
     mkdir(WL4_3DS_DATA_DIR "debug", 0777);

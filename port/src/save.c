@@ -169,3 +169,8 @@ int PortSaveClose(void)
     sOpen = 0;
     return 0;
 }
+
+int PortSaveSuspend(void)
+{
+    return PortSaveClose();
+}
