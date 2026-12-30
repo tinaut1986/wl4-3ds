@@ -2947,7 +2947,7 @@ static bool build_bg_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
      * BG1 are text layers and take their rings as in mode 0 (the title, issue: 37 fps). */
     if (!native->pixels || !extension->pixels || (gPpuGpu3DSRingDisable & (1u << bg)) != 0 ||
         (frame->affine && bg >= 2u) ||
-        frame->width <= MODE1_GBA_BG_CLIP_X || frame->width > (PPU_GPU3DS_RING_COLS - 1u) * 8u) {
+        frame->width < MODE1_GBA_BG_CLIP_X || frame->width > (PPU_GPU3DS_RING_COLS - 1u) * 8u) {
         gPpuGpu3DSRingWhy[bg] = 1;
         return false;
     }
@@ -2986,7 +2986,7 @@ static bool build_bg_ring(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache
         extensionFrom = 0;
     } else if (shadow) {
         RING_PIECE(0, MODE1_GBA_BG_CLIP_X, 0, 0);
-        RING_PIECE(MODE1_GBA_BG_CLIP_X, width, 0, 1);
+        if (width > MODE1_GBA_BG_CLIP_X) RING_PIECE(MODE1_GBA_BG_CLIP_X, width, 0, 1);
         nativeEnd = MODE1_GBA_BG_CLIP_X;
         extensionFrom = MODE1_GBA_BG_CLIP_X;
     } else if ((bg == 3u && frame->bg3Repeat) || ((frame->bgRepeatMask >> bg) & 1u)) {
