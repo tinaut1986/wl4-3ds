@@ -118,6 +118,7 @@ void Bench3dsParse(const char *text, struct Bench3dsOptions *options)
     options->stereo = strstr(text, " 3D") != NULL;
     options->escape = strstr(text, " ESCAPE") != NULL;
     options->shots = strstr(text, " SHOTS") != NULL;
+    options->fast = strstr(text, " FAST") != NULL;
 }
 
 static void StartFromFile(void)
@@ -157,8 +158,10 @@ void Bench3dsStart(const struct Bench3dsOptions *options, char *reply, unsigned 
     sOptions = *options;
     PortViewSetFullView(options->fullView);
     Stereo3DS_SetForce(options->stereo);
-    fprintf(sFile, "# %s fullview=%d stereo=%d escape=%d\n", WL4_3DS_VERSION, options->fullView, options->stereo,
-            options->escape);
+    if (options->fast)
+        osSetSpeedupEnable(true);
+    fprintf(sFile, "# %s fullview=%d stereo=%d escape=%d fast=%d\n", WL4_3DS_VERSION, options->fullView, options->stereo,
+            options->escape, options->fast);
     fprintf(sFile, "passage,stage,room,door,width,height,phase,frames,fps,missed,failed,game,video,wait,audio,"
                    "worst,worst_game,worst_video,worst_wait,gpu,gpu_worst\n");
     count = PortBenchStart(options->stageId, options->escape);
