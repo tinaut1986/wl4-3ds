@@ -2643,6 +2643,35 @@ static bool ring_row_matches(const uint16_t* held, const uint8_t* vramRow, bool 
 }
 _Static_assert(offsetof(PpuGpu3DSRing, rowEntries) % 4u == 0, "ring rows are compared by words");
 
+/* The view moved along a row whose entries are what they were: the columns [*heldLo, *heldHi] of the new
+ * range were in the old one too, and the ring still holds their cells (its row was last written for that
+ * range, never wider than the ring). Only the columns that came in are left to look at: a view scrolling a
+ * tile sideways looked at all ~50 of each row of each layer again, 3-4 ms on an Old 3DS (PLAN D25). The rest
+ * of what a row depends on is compared by the caller. `shadowRow` is NULL when the row is read from the map
+ * itself; a view-relative one is indexed from the view's left, so its entries moved with it. */
+static bool ring_row_held(const struct PpuGpu3DSRingRowSeen* seen, const uint16_t* held, const uint16_t* shadowRow,
+                          unsigned count, bool viewRelative, const uint8_t* vramRow, bool wideMap,
+                          unsigned firstTileX, unsigned cLo, unsigned cHi, unsigned* heldLo, unsigned* heldHi) {
+    if (cHi - cLo >= PPU_GPU3DS_RING_COLS || seen->cHi - seen->cLo >= PPU_GPU3DS_RING_COLS) return false;
+    const int moved = (int)firstTileX - (int)seen->firstTileX;
+    const int oldLo = (int)seen->cLo - moved, oldHi = (int)seen->cHi - moved;
+    const int lo = oldLo > (int)cLo ? oldLo : (int)cLo;
+    const int hi = oldHi < (int)cHi ? oldHi : (int)cHi;
+    if (lo > hi) return false;
+    if (!shadowRow) {
+        if (!ring_row_matches(held, vramRow, wideMap)) return false;
+    } else if (viewRelative) {
+        if (cHi >= count || seen->cHi >= count ||
+            memcmp(shadowRow + lo, held + (lo + moved), (size_t)(hi - lo + 1) * sizeof(uint16_t)) != 0)
+            return false;
+    } else if (memcmp(shadowRow, held, count * sizeof(uint16_t)) != 0) {
+        return false;
+    }
+    *heldLo = (unsigned)lo;
+    *heldHi = (unsigned)hi;
+    return true;
+}
+
 /* Brings one ring up to date for the columns [cLo, cHi] (counted from the
  * view's left tile) of the rows [rowLo, rowHi]. `shadowSource` takes the
  * entries from the shadow tilemap, `viewRelative` indexing it from the view's
@@ -2758,9 +2787,20 @@ static bool ring_update(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache, 
             ++gPpuGpu3DSRingRowSkips;
             continue;
         }
+        unsigned heldLo = 0, heldHi = 0;
+        const bool someHeld = remember && !zoneRow && seen->valid && seen->row == R && seen->available == available &&
+                              seen->screenBase == screenBase && seen->generations == generations &&
+                              seen->epoch == ring->epoch && seen->shadowBase == shadowBase &&
+                              seen->sources == sources &&
+                              ring_row_held(seen, ring->rowEntries[ringRow], shadowSource ? rowNow : NULL, rowCount,
+                                            viewRelative, vramRow, wideMap, firstTileX, cLo, cHi, &heldLo, &heldHi);
         seen->valid = false;
-        gPpuGpu3DSRingVisits += cHi - cLo + 1u;
+        gPpuGpu3DSRingVisits += cHi - cLo + 1u - (someHeld ? heldHi - heldLo + 1u : 0u);
         for (unsigned c = cLo; c <= cHi; ++c) {
+            if (someHeld && c == heldLo) {
+                c = heldHi;
+                continue;
+            }
             const unsigned A = firstTileX + c;
             uint16_t entry = 0;
             bool blank = false;
