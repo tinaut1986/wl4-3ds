@@ -203,6 +203,13 @@ $(OBJS_3DS): $(BUILD)/obj/%.o: $(ROOT)/%.c | $(SHADER_HDR)
 	@echo "CC  $*.c"
 	@$(CC) -MMD -MP $(CFLAGS) -c $< -o $@
 
+# The files that carry the version are compiled again when it changes: a commit alone changes it, and
+# bench.csv, the save states and the menu kept the version of their own last change.
+VERSION_STAMP := $(BUILD)/version.txt
+$(shell mkdir -p $(BUILD); [ "$$(cat $(VERSION_STAMP) 2>/dev/null)" = "$(VERSION) $(CHANNEL)" ] || \
+	echo "$(VERSION) $(CHANNEL)" > $(VERSION_STAMP))
+$(addprefix $(BUILD)/obj/platform/3ds/source/,bench_3ds.o bottom_3ds.o main_3ds.o states_3ds.o): $(VERSION_STAMP)
+
 $(BUILD)/obj/platform/3ds/source/%.o: $(CURDIR)/source/%.s
 	@mkdir -p $(dir $@)
 	@echo "AS  $*.s"
