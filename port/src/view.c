@@ -178,12 +178,19 @@ static int ClampAxis(int position, int low, int high, int view)
 // UpdateStandardCamera). A boss's room (gUnk_300001B 2 or 3, UpdateBossRoomState) is an arena
 // of one GBA screen in a larger map with nothing around it; the game's camera control area
 // keeps the camera on the arena, so that area is the part shown.
+static int InBossArena(void)
+{
+    const struct CameraControlArea *area = &gCameraControlAreas[0];
+
+    return gUnk_300001B >= 2 && gCurrentRoomHeader.cameraControl == 3 && area->mode != 0 &&
+           area->maxX > area->minX && area->maxY > area->minY;
+}
+
 static void ShownRoom(int *left, int *right, int *top, int *bottom)
 {
     const struct CameraControlArea *area = &gCameraControlAreas[0];
 
-    if (gUnk_300001B >= 2 && gCurrentRoomHeader.cameraControl == 3 && area->mode != 0 &&
-        area->maxX > area->minX && area->maxY > area->minY) {
+    if (InBossArena()) {
         *left = area->minX;
         *right = area->maxX;
         *top = area->minY;
@@ -224,7 +231,9 @@ void PortClampWideCamera(void)
     }
     gBg1XPosition = (u16)ClampAxis((int16_t)gBg1XPosition, left, right, viewWidth);
     gBg1YPosition = (u16)ClampAxis((int16_t)gBg1YPosition, top, bottom, viewHeight);
-    sFilling = gPortViewFillEdges && (sContentX > 0 || sContentY > 0);
+    // An arena is left with black around it: the map there holds marker tiles, and its walls are
+    // statues and curtains, which do not repeat.
+    sFilling = gPortViewFillEdges && !InBossArena() && (sContentX > 0 || sContentY > 0);
 }
 
 void PortViewGbaScreenOffset(int *x, int *y)
