@@ -61,6 +61,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `feat/fps-bench` | D23: `SITE BENCH`, `--bench`, the I/O accesses patched at start (`tools/io_sites.py`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
+| `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -97,6 +98,31 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - New 3DS at 804 MHz (`SITE BENCH ... FAST`) with 3D: 60 in the two heaviest levels (4-2, 2-1).
   Azahar logs three reads at 0x2AC and 0x4C4 in 2-1 (`TransparencyProcessTiles` with no BG0 data);
   the consoles do not trap there (`ktraps` stays 0 after the same level).
+
+- **D25 (2026-12-30) 3D at an Old 3DS's speed, second round.** With both eyes the 38 rooms of D24 lost
+  frames because the frame lasted the GPU's time (14-15.7 ms) plus the time the CPU took to write its
+  commands: `C3D_FrameEnd` starts the GPU only when all are written.
+  - The base picture under the two eyes usually holds the backdrop alone (every layer is off the
+    screen plane, or drawn over one that is): the right eye's clear is that picture already, so it is
+    not copied, nor the depth cleared again (`NoteBaseContents`): 0.6-0.9 ms of GPU.
+  - With 3D the queue starts after each part (`PlatformGpu3DS_StartEarly`: the base, the right eye, the
+    left one) and the GPU draws while the CPU writes the next. Then `EndFrame` must write the linear heap
+    back *before* `C3D_FrameEnd`, which hands over the last commands first: a running queue would read
+    citro2d's vertices from memory not yet written. Azahar does not show that mistake. The picture also
+    reaches the screen a frame earlier.
+  - A view that moved a tile sideways looked at every visible cell of every row of every layer again;
+    now only at the columns that came in, when the rest of the row is what it was (`ring_row_held`).
+  Old 2DS with `3D` (both eyes forced), levels 4-2 and 5-0: 16 of 45 phases under 59.5 -> 4, the worst
+  51.7 -> 57.2 (4-2 room 3, the camera swept at a fast run's speed). What is left there is the CPU's.
+  Pictures: 88 equal pixel by pixel in Azahar; on the New 3DS 28 of 34 equal, the rest differ in
+  animated sprites. Every level on the Old 2DS with both eyes forced, 242 rooms: 4 under 59.5 fps (4-2
+  rooms 1, 3 and 5, 5-0 room 4), the worst 56.8; on the New 3DS at 268 MHz they had been 38.
+  - The GBA's view (240 wide) was kept out of the rings by Minish Cap's renderer and drew its
+    backgrounds tile by tile: 4-2 room 12 ran at 58 fps with the camera moving, only there. It takes the
+    rings now: GPU -0.3 to -0.8 ms, CPU +0.3 to +1.1 ms where there was time to spare, that room at 60.
+    Every level on the Old 2DS, 242 rooms and 230 in the escape: none under 59.7. Same pictures (73).
+  - bench.csv, the save states and the menu carried the version of their own last compile; the
+    Makefile compiles them again when it changes. The files of the D24 and D25 runs may name an older one.
 
 - **D22 (2026-12-09) A boss's room and its door in Full View.** Owner: entering the boss door
   filled the screen with garbage, the boss's room too. Four causes:

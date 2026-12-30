@@ -1367,6 +1367,9 @@ typedef enum OutputPass { PASS_ALL, PASS_BASE, PASS_FRONT_LEFT, PASS_FRONT_RIGHT
 static bool sFrontLayer[PPU_GPU3DS_OBJ + 1][4];
 /* Whether a sprite is among them: only then does each eye reset the depth (ClearDepthPlane). */
 static bool sFrontHasObj;
+/* What the base picture holds besides the backdrop (NoteBaseContents): whether any batch draws colour, and whether a
+ * sprite writes the depth. The backdrop's own batches only mark the stencil. */
+static bool sBaseHasColor, sBaseHasObj;
 
 /* Sprites that stay put but are drawn with the layers in front, because the game draws them over a sprite or layer in
  * front (EyesOverBaseRefusal): a front pass draws in the batches' order, so they land over it as on the GBA. */
@@ -1643,8 +1646,10 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
      * read the marks the base left (DrawEyesOverBase), so they keep them. */
     if (!front) ClearStencilPlane();
     else {
-        if (pass == PASS_FRONT_RIGHT) CopyLeftOutput();
-        if (sFrontHasObj) ClearDepthPlane();
+        /* With nothing but the backdrop in the base, the clear above is already the base's picture. */
+        if (pass == PASS_FRONT_RIGHT && sBaseHasColor) CopyLeftOutput();
+        /* The right eye goes right after the base, which left the depth clear unless it drew sprites. */
+        if (sFrontHasObj && (pass == PASS_FRONT_LEFT || sBaseHasObj)) ClearDepthPlane();
     }
 
     for (size_t i = 1; i < sCommands.batchCount; ++i) {
@@ -1964,15 +1969,31 @@ static int EyesOverBaseRefusal(void) {
  * and only the layers in front are drawn for each eye with its shift. Drawing the whole frame twice doubled the
  * GPU's work: in the Deepwood Shrine's dark room (area 0x48 room 0x10, New 3DS) 9.0 ms a frame in 2D, 17.1 with
  * both eyes whole (40 fps), 12.6 this way (54 fps; docs/PLAN.md, decisions log 2026-10-18). */
+static void NoteBaseContents(void) {
+    sBaseHasColor = sBaseHasObj = false;
+    for (size_t i = 1; i < sCommands.batchCount; ++i) {
+        const PpuGpu3DSBatch* batch = &sCommands.batches[i];
+        if (batch->objWindow || batch->layer == PPU_GPU3DS_BACKDROP || IsFrontBatch(batch)) continue;
+        sBaseHasColor = true;
+        if (batch->layer == PPU_GPU3DS_OBJ) sBaseHasObj = true;
+    }
+}
+
 static bool DrawEyesOverBase(void) {
+    NoteBaseContents();
     SetEyeShifts(false, STEREO3DS_LEFT);
     if (!DrawOutput(sOutputTarget, PASS_BASE)) return false;
+    /* The GPU draws each part while the CPU writes the next one's commands. */
+    PlatformGpu3DS_StartEarly();
     if (EnsureRightOutput()) {
         SetEyeShifts(true, STEREO3DS_RIGHT);
         sRightReady = DrawOutput(sOutputRightTarget, PASS_FRONT_RIGHT);
+        PlatformGpu3DS_StartEarly();
     }
     SetEyeShifts(true, STEREO3DS_LEFT);
-    return DrawOutput(sOutputTarget, PASS_FRONT_LEFT);
+    if (!DrawOutput(sOutputTarget, PASS_FRONT_LEFT)) return false;
+    PlatformGpu3DS_StartEarly();
+    return true;
 }
 
 static void NoteEyesPath(int refusal) {
