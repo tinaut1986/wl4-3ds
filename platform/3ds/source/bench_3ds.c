@@ -12,11 +12,16 @@
 #include "os_3ds.h"
 #include "port/bench.h"
 #include "port/frame.h"
+#include "port/gba_io.h"
 #include "port/save.h"
 #include "port/view.h"
 #include "settings_3ds.h"
 #include "stereo_3ds.h"
 #include "video_3ds.h"
+
+#ifdef PPU_GPU3DS_PROFILE
+#include "gpu/port_ppu_gpu_3ds_model.h"
+#endif
 
 #define BENCH_PATH WL4_3DS_DATA_DIR "debug/bench.csv"
 #define START_PATH WL4_3DS_DATA_DIR "bench.txt"
@@ -38,6 +43,9 @@ static unsigned sRoomIndex, sFailedBefore;
 static struct PortBenchRoom sRoom;
 static struct Sums sSums;
 static volatile unsigned sAt, sOf;
+#ifdef PPU_GPU3DS_PROFILE
+static double sPhasesBefore[PPU_GPU3DS_PHASE_COUNT];
+#endif
 
 static unsigned Hundredths(uint64_t ticks)
 {
@@ -65,7 +73,22 @@ static void EndPhase(void)
             for (unsigned i = 0; i < sizeof(v) / sizeof(v[0]); i++)
                 fprintf(sFile, ",%u.%02u", Hundredths(v[i]) / 100, Hundredths(v[i]) % 100);
         }
-        fprintf(sFile, ",%u.%u,%u.%u\n", gpuAverage / 10, gpuAverage % 10, gpuWorst / 10, gpuWorst % 10);
+        fprintf(sFile, ",%u.%u,%u.%u", gpuAverage / 10, gpuAverage % 10, gpuWorst / 10, gpuWorst % 10);
+#ifdef PPU_GPU3DS_PROFILE
+        // The renderer's phases, the average ms (SITE PHASES' names and order).
+        for (unsigned i = 0; i < PPU_GPU3DS_PHASE_COUNT; i++)
+            fprintf(sFile, ",%.2f", (gPpuGpu3DSPhase[i] - sPhasesBefore[i]) / CPU_TICKS_PER_MSEC / n);
+        // Then why each BG is not drawn from its ring (0: it is), and the last frame's registers.
+        {
+            const uint16_t *io = (const uint16_t *)PortIoHost();
+            fprintf(sFile, ",ring %lu %lu %lu %lu,bands %lu,batches %lu,dispcnt %04x,cnt %04x %04x %04x %04x",
+                    (unsigned long)gPpuGpu3DSRingWhy[0], (unsigned long)gPpuGpu3DSRingWhy[1],
+                    (unsigned long)gPpuGpu3DSRingWhy[2], (unsigned long)gPpuGpu3DSRingWhy[3],
+                    (unsigned long)gPpuGpu3DSLastBands, (unsigned long)gPpuGpu3DSLastBatches, io[0], io[4], io[5], io[6],
+                    io[7]);
+        }
+#endif
+        fputc('\n', sFile);
         fflush(sFile);
     }
     sTimed = PORT_BENCH_IDLE;
@@ -79,6 +102,9 @@ static void BeginPhase(void)
     Video3dsTakeGpuTimes(&average, &worst);
     Video3dsGetStats(&video);
     sFailedBefore = (unsigned)video.failed;
+#ifdef PPU_GPU3DS_PROFILE
+    memcpy(sPhasesBefore, gPpuGpu3DSPhase, sizeof(sPhasesBefore));
+#endif
     memset(&sSums, 0, sizeof(sSums));
     sTimed = sPhase;
 }
