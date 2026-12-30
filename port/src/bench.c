@@ -231,6 +231,9 @@ enum PortBenchPhase PortBenchStep(void)
                 Next(0);
                 break;
             }
+            // A boss's arena is one screen of a larger, empty map: there the fight goes on instead.
+            if (sCurrent.stage == STAGE_BOSS && sCurrent.room != 0)
+                break;
             // His own controls and collisions wait, or the walls would push him back.
             gWarioPauseTimer = 2;
             gWarioData.xPosition = (u16)Bounce(&sX, &sDx, gBackgroundInfo.bg1Width);
