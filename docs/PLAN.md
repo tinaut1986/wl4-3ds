@@ -58,10 +58,23 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `feat/edge-fill` | D19: small rooms drawn across a Full View (owner's test, walls by depth layers), the vortex's black screen fixed, the vortex across 400x240 with its spiral continued, 3D in the vortex | merged into `staging` 2026-12-09 and pushed (owner); first version of the edge fill for the first level, a couple of things to correct (owner) |
 | `fix/boss-full-view` | D22: the boss's arena centred, the boss door's zoom under Wario, 3DS affine fixes (256 colours, per view line), fine mosaics left out of a Full View, SITE GPU, the zoom on the room's own layers | merged into `staging` 2026-12-29 at the owner's request; still to be checked on the Old 2DS (dev.1.69 was installed) |
 | `feat/door-full-view` | D20, D21: the door opening across 400x240 from its own tiles, Full View OFF/ON/ON + AI (Wario's body from the owner's generated picture, ON + AI only), level windows scaled to the view (the door curtain on Wario) | merged into `staging` 2026-12-09; entering and leaving the Item Shop checked on the Old 2DS (owner) |
+| `feat/fps-bench` | D23: `SITE BENCH`, `--bench`, the I/O accesses patched at start (`tools/io_sites.py`) | not merged; to be run on both consoles |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
 ## Decisions log
+
+- **D23 (2026-12-30) The rate of every room, and fewer traps.** Owner: go on with the port and have
+  a set of tests for the fps. `SITE BENCH` (`platform/3ds/README.md`) enters each of the 242 rooms and
+  times it. Its first run froze the Old 2DS as it started (nothing answered, not even Luma's
+  server; power button). Not proven, but the likely cause is the one known since D5: the kernel
+  now and then freezes while it delivers a data abort, and a walk through every level raises one
+  for each new instruction that touches a register. Now `tools/io_sites.py` finds those instructions
+  in the linked program (it follows the constants through each function) and the program patches
+  them before the game runs: ~3790 of them, which leaves about ten to trap (the PSG
+  code of `m4a.c`, whose register pointers are kept on the stack). The bench also no longer calls the
+  sound engine from outside the game's coroutine. A gain besides: the game runs in Azahar, which
+  delivers no such aborts, so a build can be looked at there before it goes to a console.
 
 - **D22 (2026-12-09) A boss's room and its door in Full View.** Owner: entering the boss door
   filled the screen with garbage, the boss's room too. Four causes:
