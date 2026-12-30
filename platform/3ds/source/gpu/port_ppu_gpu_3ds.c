@@ -1983,12 +1983,17 @@ static bool DrawEyesOverBase(void) {
     NoteBaseContents();
     SetEyeShifts(false, STEREO3DS_LEFT);
     if (!DrawOutput(sOutputTarget, PASS_BASE)) return false;
+    /* The GPU draws each part while the CPU writes the next one's commands. */
+    PlatformGpu3DS_StartEarly();
     if (EnsureRightOutput()) {
         SetEyeShifts(true, STEREO3DS_RIGHT);
         sRightReady = DrawOutput(sOutputRightTarget, PASS_FRONT_RIGHT);
+        PlatformGpu3DS_StartEarly();
     }
     SetEyeShifts(true, STEREO3DS_LEFT);
-    return DrawOutput(sOutputTarget, PASS_FRONT_LEFT);
+    if (!DrawOutput(sOutputTarget, PASS_FRONT_LEFT)) return false;
+    PlatformGpu3DS_StartEarly();
+    return true;
 }
 
 static void NoteEyesPath(int refusal) {

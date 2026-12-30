@@ -65,6 +65,46 @@ bool PlatformGpu3DS_BeginCustomTop(void)
     return true;
 }
 
+// citro3d's context: its first member is the queue the frame's work goes to (gxCmdQueue_s, renderqueue.c),
+// which it only starts in C3D_FrameEnd.
+extern u8 __C3D_Context[];
+// When the frame's queue was started early (0: it was not).
+static u64 sEarlyStart;
+static float sEarlyMs;
+
+// Hands the GPU the commands written so far instead of keeping them all until C3D_FrameEnd: with 3D the GPU
+// needs ~15 ms a frame on an Old 3DS's heaviest rooms, and writing the commands of both eyes, which it used
+// to wait for, takes ~3 (PLAN D25). What the commands read (vertices, atlas, rings) has been written back by
+// then (PortPpuGpu3DS_Commit). libctru runs what is added later to a running queue as it comes.
+void PlatformGpu3DS_StartEarly(void)
+{
+    if (!sFrameActive)
+        return;
+    C3D_FrameSplit(GX_CMDLIST_FLUSH);
+    if (sEarlyStart == 0)
+        sEarlyStart = svcGetSystemTick();
+    gxCmdQueueRun((gxCmdQueue_s *)__C3D_Context);
+}
+
+extern u32 __ctru_linear_heap, __ctru_linear_heap_size;
+
+// C3D_FrameEnd hands over the last commands first and writes the linear heap back after, which is right for a
+// queue it has not started: a running one would draw at once, from citro2d vertices still in the CPU's cache.
+// So then the heap is written back first, and the flag makes C3D_FrameEnd write back the commands alone.
+static void EndFrame(void)
+{
+    if (sEarlyStart == 0) {
+        sEarlyMs = 0.0f;
+        C3D_FrameEnd(0);
+        return;
+    }
+    C2D_Flush();
+    GSPGPU_FlushDataCache((const void *)__ctru_linear_heap, __ctru_linear_heap_size);
+    sEarlyMs = (float)(svcGetSystemTick() - sEarlyStart) / (float)CPU_TICKS_PER_MSEC;
+    sEarlyStart = 0;
+    C3D_FrameEnd(GX_CMDLIST_FLUSH);
+}
+
 bool PlatformGpu3DS_QueueRgba5551Readback(void *texture, uint16_t *pixels)
 {
     (void)texture;
@@ -961,7 +1001,8 @@ void Video3dsRenderFrame(void)
         return;
     {
         // The drawing of the frame before the one whose start BeginTop waits for.
-        float gpu = C3D_GetDrawingTime();
+        // citro3d counts from C3D_FrameEnd: what ran before it (PlatformGpu3DS_StartEarly) is added.
+        float gpu = C3D_GetDrawingTime() + sEarlyMs;
         sGpuSum += gpu;
         sGpuFrames++;
         if (gpu > sGpuMax)
@@ -1034,7 +1075,7 @@ void Video3dsRenderFrame(void)
         PORT_PROFILE_BEGIN(start);
         gMain3dsPhase = MAIN3DS_VIDEO_END;
         Bottom3dsDraw();
-        C3D_FrameEnd(0);
+        EndFrame();
         PORT_PROFILE_END(PORT_PROFILE_VIDEO_BOTTOM, start);
     }
     sFrameActive = false;
