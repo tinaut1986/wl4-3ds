@@ -15,6 +15,7 @@
 
 #include "bottom_3ds.h"
 #include "door_art.h"
+#include "dark_art.h"
 #include "intro_art.h"
 #include "gba/gba_hw.h"
 #include "gpu/port_ppu_gpu_3ds.h"
@@ -653,14 +654,17 @@ static bool CrackScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *
 // empty above and below the GBA's screen, where the white would show: black goes on there. The car's
 // maps end at its column 240, 16 pixels past the GBA's screen: its last column goes on to the right.
 // The view and the slide are wider than the map together, and the columns after that one are the
-// road's at the left of the screen while the car is still far to the right.
+// road's at the left of the screen while the car is still far to the right. The floor's light and the tail
+// light, cut by the bars, go on in tiles of our own (dark_art.h), in tile numbers the scene does not use.
 static bool DarkScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
 {
     enum { LEFT = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2, TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2 };
-    enum { ROAD_ROW = 17, BLACK_ROW = 18, BODY_ROW = 8, LAST = 29, ROAD_COLUMN = 40 };
+    enum { ROAD_ROW = 17, BLACK_ROW = 18, BODY_ROW = 8, LAST = 29, ROAD_COLUMN = 40, FLOOR = 0x180, TAIL = FLOOR + DARK_FLOOR_TILES };
+    static const uint16_t kSteps[DARK_FLOOR_STEPS] = { 0x109, 0x0C7, 0x0DE, 0x0F2 };
     const uint8_t *mid = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
     const int hofs = ((mid[0x10] | mid[0x11] << 8) & 0x1FF) - 512;
     uint16_t *road = (uint16_t *)(void *)(sDoorVram + 0x9000), *sheet = (uint16_t *)(void *)(sDoorVram + 0xA000);
+    uint16_t *body = (uint16_t *)(void *)(sDoorVram + 0x8000);
     uint16_t black;
     int line, c, r, n;
 
@@ -678,6 +682,22 @@ static bool DarkScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *l
         else
             to[ROAD_ROW * 32] = road[0x400 + ROAD_ROW * 32 + (ROAD_COLUMN & 31)];
     }
+    // The first tile of the road tells the step.
+    for (r = 0; r < DARK_FLOOR_STEPS - 1 && (road[ROAD_ROW * 32] & 0x3FF) != kSteps[r]; r++) {}
+    memcpy(sDoorVram + FLOOR * 32, gDarkFloorTiles[r * DARK_FLOOR_TILES], DARK_FLOOR_TILES * 32);
+    memcpy(sDoorVram + TAIL * 32, gDarkTailTiles, sizeof(gDarkTailTiles));
+    for (c = 0; c < 64; c++) {
+        // The columns past the road's first ones, and those past the car that show at the left.
+        const bool left = c >= ROAD_COLUMN || (c > LAST && c * 8 - hofs + LEFT >= PORT_VIEW_FULL_WIDTH);
+
+        if (left || c + 1 < DARK_FLOOR_COLS)
+            for (r = 0; r < DARK_FLOOR_ROWS; r++)
+                road[(c >> 5) * 0x400 + (DARK_FLOOR_TOP + r) * 32 + (c & 31)] =
+                    (uint16_t)(2u << 12 | (unsigned int)(FLOOR + r * DARK_FLOOR_COLS + (left ? 0 : c + 1)));
+    }
+    for (r = 0; r < DARK_TAIL_ROWS; r++)
+        for (c = 0; c < DARK_TAIL_COLS; c++)
+            body[(DARK_TAIL_TOP + r) * 32 + DARK_TAIL_LEFT + c] = (uint16_t)(TAIL + r * DARK_TAIL_COLS + c);
     for (c = 0; c < 32; c++) {
         for (r = PORT_SCREEN_HEIGHT / 8; r < (PORT_SCREEN_HEIGHT + TOP) / 8; r++)
             road[r * 32 + c] = road[0x400 + r * 32 + c] = black;
