@@ -115,7 +115,10 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   cat's shadow starts below the wider view and goes on down to its edge; the bars above and below the typed
   text are left out. If the game's tiles are not the expected ones it stays 240x160, as with plain **ON**.
   The renderer only watched the first 64 KB of VRAM for changed BG tiles; it watches all of it now. Seen in
-  Azahar, with the treasure scene after a boss (Full View on and off); not on a console yet.
+  Azahar, with the treasure scene after a boss (Full View on and off); measured on the New 3DS at 268 MHz (`no-speedup.flag`): the
+  first version drew 19-34 frames a second, as the shadow had a scroll of its own on every line (240
+  bands), and every scene copied 240 KB of line registers a frame. With one scroll and the registers alone
+  the whole intro steps at 60 and draws 59-61 (55 in its first second).
 - **D28 (2027-01-02) The intro's other sliding scenes in Full View, and a DMA bug.** Owner: every
   scene of the intro that slides should fill the screen. The cat in the crack (`CrackScene`) is a
   256x256 picture with black sides: the view shows 240 of its lines, so it slides the 16 left

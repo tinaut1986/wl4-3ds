@@ -498,6 +498,16 @@ static const uint16_t *DoorWindow(const struct PpuLines3dsFrame *lines)
 // is the same.
 static uint8_t sRideIo[PORT_VIEW_FULL_HEIGHT * PPU_LINES_3DS_ROW] __attribute__((aligned(4)));
 
+// The lines' registers into sRideIo, for a scene to change: only what a row holds (PPU_LINES_3DS_IO_BYTES).
+// The whole rows, 240 KB, took an Old 3DS several ms a frame.
+static void CopyLineIo(const uint8_t *from)
+{
+    unsigned int line;
+
+    for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++)
+        memcpy(sRideIo + line * PPU_LINES_3DS_ROW, from + line * PPU_LINES_3DS_ROW, PPU_LINES_3DS_IO_BYTES);
+}
+
 static void RideScroll(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
 {
     enum { LEFT = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2, TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2 };
@@ -505,7 +515,7 @@ static void RideScroll(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *
     int line;
     unsigned int bg;
 
-    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    CopyLineIo(lines->io);
     view->ioPerLine = sRideIo;
     for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
         uint8_t *row = sRideIo + (size_t)line * PPU_LINES_3DS_ROW + 0x10;
@@ -553,7 +563,7 @@ static int CarScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lin
     const int shift = CarShift((mid[0x10] | mid[0x11] << 8) & 0x1FF);
     int line, c, r, n;
 
-    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    CopyLineIo(lines->io);
     view->ioPerLine = sRideIo;
     for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
         uint8_t *io = sRideIo + (size_t)line * PPU_LINES_3DS_ROW;
@@ -615,7 +625,7 @@ static bool CrackScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *
 
     if ((lines->dispcnt[PORT_VIEW_FULL_HEIGHT / 2] & 0xFF07u) != 0x0300u || (mid[0x0B] & 0xC0u) != 0 || vofs > GAME_SLIDE)
         return false;
-    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    CopyLineIo(lines->io);
     for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
         uint8_t *io = sRideIo + (size_t)line * PPU_LINES_3DS_ROW;
 
@@ -674,7 +684,7 @@ static bool DarkScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *l
         for (r = 32 - TOP / 8; r < 32; r++)
             sheet[r * 32 + c] = black;
     }
-    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    CopyLineIo(lines->io);
     for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++)
         for (n = 0; n < 3; n++) {
             uint8_t *row = sRideIo + (size_t)line * PPU_LINES_3DS_ROW + 0x10 + n * 4;
@@ -797,7 +807,7 @@ static bool ArtScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *li
     memcpy(sArtPalette, view->memory.bg_palette, sizeof(sArtPalette));
     for (i = 1; i < 16; i++)
         sArtPalette[i] = view->memory.bg_palette[art->entries[i]];
-    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    CopyLineIo(lines->io);
     for (i = 0; i < PORT_VIEW_FULL_HEIGHT; i++) {
         uint8_t *io = sRideIo + (size_t)i * PPU_LINES_3DS_ROW;
         const uint16_t cnt = (uint16_t)((io[0x0C] & 3u) | 0x4000u);
@@ -827,12 +837,14 @@ static bool ArtScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *li
 // The newspaper (PORT_CENTRED_NEWS) with the generated art around it (intro_art.h). BG2 stays the game's
 // paper, moved to the middle of a 512 wide map, and BG3, unused by the game, holds the paper around it, sliding
 // with it. BG0 is the line being typed, without the bars it drew above and below. BG1 is the cat's shadow
-// that rises: it starts lower, as the wider view would already show its ears, and its last line goes on
-// down to the view's edge. Returns false when the game's picture is not the one expected.
+// that rises: it starts lower, as the wider view would already show its ears, and its last row goes on
+// down to the view's edge. Its map is written where its scroll looks, so that every line has the same registers:
+// with a scroll of its own a line, the GPU drew the scene in 240 bands. Returns false when the game's
+// picture is not the one expected.
 static bool NewsScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
 {
     enum { TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2, BLANK = 0x3FF, AROUND = 0xC000, MAPS = 0x8000 };
-    enum { BAR_ROWS = 2, TEXT_COLS = PORT_SCREEN_WIDTH / 8, SHADOW_START = 144, SHADOW_LINES = PORT_SCREEN_HEIGHT };
+    enum { BAR_ROWS = 2, TEXT_COLS = PORT_SCREEN_WIDTH / 8, SHADOW_START = 144, SHADOW_LAST = PORT_SCREEN_HEIGHT / 8 - 1 };
     const uint8_t *vram = (const uint8_t *)WL4_3DS_VRAM_HOST;
     const uint8_t *mid = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
     const uint16_t *text = (const uint16_t *)(const void *)(vram + 0x8000);
@@ -863,35 +875,32 @@ static bool NewsScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *l
             if (col < TEXT_COLS && row >= BAR_ROWS && row < INTRO_NEWS_INNER_ROWS - BAR_ROWS)
                 map[cell] = text[row * 32 + col];
         }
-    for (r = 0; r < INTRO_NEWS_INNER_ROWS; r++)
-        for (c = 0; c < INTRO_NEWS_INNER_COLS; c++) {
-            const int to = c + INTRO_NEWS_LEFT;
-
-            map[0x800 + (to >> 5) * 0x400 + r * 32 + (to & 31)] = shadow[r * 32 + c];
-        }
     if (rise >= 256)
         rise -= 512;
-    rise = rise * (PORT_VIEW_FULL_HEIGHT - TOP) / SHADOW_START;  // starts below the view
-    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    rise = rise * (PORT_VIEW_FULL_HEIGHT - TOP) / SHADOW_START - TOP;  // the view's first line; starts below the view
+    for (r = rise >> 3; r <= (rise + PORT_VIEW_FULL_HEIGHT - 1) >> 3; r++)
+        for (c = 0; r >= 0 && c < INTRO_NEWS_INNER_COLS; c++) {
+            const int to = c + INTRO_NEWS_LEFT;
+
+            map[0x800 + (to >> 5) * 0x400 + (r & 31) * 32 + (to & 31)] = shadow[(r < SHADOW_LAST ? r : SHADOW_LAST) * 32 + c];
+        }
+    CopyLineIo(lines->io);
     for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
         uint8_t *io = sRideIo + (size_t)line * PPU_LINES_3DS_ROW;
-        int from = line - TOP + rise;
 
-        from = (from < 0 ? 0 : from >= SHADOW_LINES ? SHADOW_LINES - 1 : from) - line;
         sArtDispcnt[line] = (uint16_t)(lines->dispcnt[line] | 0x0800u);
         io[0x01] = (uint8_t)(sArtDispcnt[line] >> 8);
         io[0x0E] = 3u | (AROUND / 0x4000) << 2;  // BG3CNT: behind the rest
         for (n = 0; n < 4; n++)
             io[0x09 + n * 2] = (uint8_t)(0x40 | (MAPS / 0x800 + n * 2));
         memset(io + 0x10, 0, 16);
-        io[0x16] = (uint8_t)from;
-        io[0x17] = (uint8_t)((from >> 8) & 1);
+        io[0x16] = (uint8_t)rise;
+        io[0x17] = (uint8_t)((rise >> 8) & 1);
         io[0x1A] = io[0x1E] = (uint8_t)slide;
         // BG3 takes part in the fades and the shadow's blending as BG2 does.
         io[0x50] |= (uint8_t)((io[0x50] & 0x04u) << 1);
         io[0x51] |= (uint8_t)((io[0x51] & 0x04u) << 1);
     }
-    view->ioUniform = false;
     view->ioPerLine = sRideIo;
     view->dispcntPerLine = sArtDispcnt;
     view->frameDispcnt = sArtDispcnt[0];
@@ -1376,7 +1385,7 @@ static void BitmapScene(PpuGpu3DSFrameView *view)
         for (c = 0; c < 32; c++)
             map[r * 32 + c] = (uint16_t)(c < COLS && r < ROWS ? r * COLS + c : COLS * ROWS);
     memcpy(sDoorVram + 0x10000, (const uint8_t *)WL4_3DS_VRAM_HOST + 0x10000, 0x8000);
-    memcpy(sRideIo, view->ioPerLine, sizeof(sRideIo));
+    CopyLineIo(view->ioPerLine);
     for (y = 0; y < PORT_VIEW_FULL_HEIGHT; y++) {
         uint8_t *io = sRideIo + (size_t)y * PPU_LINES_3DS_ROW;
 
