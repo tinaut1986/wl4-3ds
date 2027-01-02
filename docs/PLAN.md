@@ -62,7 +62,8 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
-| `feat/intro-full-view` | D26-D30: the intro across 400x240 (crack, both cars, ride, title; beams, station and newspaper with ON + AI), mode 4 drawn right, a DMA fill that GCC broke, registers a frame late | merged into `staging` 2027-01-02 (local, not pushed); measured and seen on the New 3DS, for the owner to see |
+| `feat/intro-full-view` | D26-D30: the intro across 400x240 (crack, both cars, ride, title; beams, station and newspaper with ON + AI), mode 4 drawn right, a DMA fill that GCC broke, registers a frame late | merged into `staging` 2027-01-02 and pushed; the owner has seen it on the New 3DS |
+| `feat/dark-car-fill` | D31: the car in the dark goes on past its bars (floor light, both tail lights, rear wheel) | merged into `staging` 2027-01-02 and pushed; seen and accepted by the owner on the New 3DS |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -107,6 +108,13 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   (found between the intro's station and newspaper). Closed at line 159 now (`PortPpuHBlank`,
   `ppu_lines_3ds.c`); the PC draws line by line and never had it. In the levels the backgrounds were a
   frame behind the sprites. Seen in Azahar.
+- **D31 (2027-01-02) The car in the dark goes on past the bars.** The bars above and below it cut the picture:
+  the light on the floor stopped after 8 pixels and the tail light had a flat top. The ROM holds nothing more, so
+  both go on in tiles made by rule (`tools/dark_art.py`, no generated art, so they show with plain Full View)
+  in the game's own palette entries, and the floor's light follows the four steps in which the game lights
+  it. Past the map's
+  column 240 the car's back has its other tail light (the game's, turned round) and its other rear wheel (by
+  rule, black in the strip of light under the car); the rest of it is black, as the game draws it.
 - **D29 (2027-01-02) The intro's newspaper in Full View.** With **ON + AI** only, as its picture is 256x160:
   the page around it was made by the owner with Gemini and corrected by hand (the left columns as wide as
   the right ones and up to the lines, the lines up to the headline's). `NewsScene` (`video_3ds.c`) keeps the
