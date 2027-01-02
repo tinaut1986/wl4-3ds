@@ -824,6 +824,81 @@ static bool ArtScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *li
     return true;
 }
 
+// The newspaper (PORT_CENTRED_NEWS) with the generated art around it (intro_art.h). BG2 stays the game's
+// paper, moved to the middle of a 512 wide map, and BG3, unused by the game, holds the paper around it, sliding
+// with it. BG0 is the line being typed, without the bars it drew above and below. BG1 is the cat's shadow
+// that rises: it starts lower, as the wider view would already show its ears, and its last line goes on
+// down to the view's edge. Returns false when the game's picture is not the one expected.
+static bool NewsScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
+{
+    enum { TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2, BLANK = 0x3FF, AROUND = 0xC000, MAPS = 0x8000 };
+    enum { BAR_ROWS = 2, TEXT_COLS = PORT_SCREEN_WIDTH / 8, SHADOW_START = 144, SHADOW_LINES = PORT_SCREEN_HEIGHT };
+    const uint8_t *vram = (const uint8_t *)WL4_3DS_VRAM_HOST;
+    const uint8_t *mid = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
+    const uint16_t *text = (const uint16_t *)(const void *)(vram + 0x8000);
+    const uint16_t *shadow = (const uint16_t *)(const void *)(vram + 0x8800);
+    uint16_t *map = (uint16_t *)(void *)(sDoorVram + MAPS);
+    int rise = ((mid[0x16] | mid[0x17] << 8) & 0x1FF), slide = (mid[0x1A] | mid[0x1B] << 8) & 0x1FF;
+    unsigned int i, next = 0;
+    int line, n, r, c;
+
+    if ((lines->dispcnt[PORT_VIEW_FULL_HEIGHT / 2] & 0xFF07u) != 0x0700u || mid[0x09] != 0xD0 || mid[0x0B] != 0x91 ||
+        mid[0x0D] != 0x13 || slide > 16 || ArtDigest(2166136261u, vram, 0x5000) != gIntroNewsDigest)
+        return false;
+    memcpy(sDoorVram, vram, 0x8000);
+    memcpy(sDoorVram + AROUND, gIntroNewsTiles, sizeof(gIntroNewsTiles));
+    for (i = 0; i < 4 * 0x800; i++)
+        map[i] = BLANK;
+    for (r = 0; r < INTRO_NEWS_ROWS; r++)
+        for (c = 0; c < INTRO_NEWS_COLS; c++) {
+            const unsigned int cell = (unsigned int)((c >> 5) * 0x400 + r * 32 + (c & 31));
+            const int col = c - INTRO_NEWS_LEFT, row = r - INTRO_NEWS_TOP;
+
+            if (row < 0 || row >= INTRO_NEWS_INNER_ROWS || col < 0 || col >= INTRO_NEWS_INNER_COLS) {
+                map[3 * 0x800 + cell] = (uint16_t)(gIntroNewsBanks[next] << 12 | next);
+                next++;
+                continue;
+            }
+            map[2 * 0x800 + cell] = ((const uint16_t *)(const void *)(vram + 0x9800))[row * 32 + col];
+            if (col < TEXT_COLS && row >= BAR_ROWS && row < INTRO_NEWS_INNER_ROWS - BAR_ROWS)
+                map[cell] = text[row * 32 + col];
+        }
+    for (r = 0; r < INTRO_NEWS_INNER_ROWS; r++)
+        for (c = 0; c < INTRO_NEWS_INNER_COLS; c++) {
+            const int to = c + INTRO_NEWS_LEFT;
+
+            map[0x800 + (to >> 5) * 0x400 + r * 32 + (to & 31)] = shadow[r * 32 + c];
+        }
+    if (rise >= 256)
+        rise -= 512;
+    rise = rise * (PORT_VIEW_FULL_HEIGHT - TOP) / SHADOW_START;  // starts below the view
+    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
+        uint8_t *io = sRideIo + (size_t)line * PPU_LINES_3DS_ROW;
+        int from = line - TOP + rise;
+
+        from = (from < 0 ? 0 : from >= SHADOW_LINES ? SHADOW_LINES - 1 : from) - line;
+        sArtDispcnt[line] = (uint16_t)(lines->dispcnt[line] | 0x0800u);
+        io[0x01] = (uint8_t)(sArtDispcnt[line] >> 8);
+        io[0x0E] = 3u | (AROUND / 0x4000) << 2;  // BG3CNT: behind the rest
+        for (n = 0; n < 4; n++)
+            io[0x09 + n * 2] = (uint8_t)(0x40 | (MAPS / 0x800 + n * 2));
+        memset(io + 0x10, 0, 16);
+        io[0x16] = (uint8_t)from;
+        io[0x17] = (uint8_t)((from >> 8) & 1);
+        io[0x1A] = io[0x1E] = (uint8_t)slide;
+        // BG3 takes part in the fades and the shadow's blending as BG2 does.
+        io[0x50] |= (uint8_t)((io[0x50] & 0x04u) << 1);
+        io[0x51] |= (uint8_t)((io[0x51] & 0x04u) << 1);
+    }
+    view->ioUniform = false;
+    view->ioPerLine = sRideIo;
+    view->dispcntPerLine = sArtDispcnt;
+    view->frameDispcnt = sArtDispcnt[0];
+    view->memory.vram = sDoorVram;
+    return true;
+}
+
 static void CentreOam(const uint16_t *oam, int scene, int shift)
 {
     const bool ride = scene == PORT_CENTRED_RIDE, intro = scene >= PORT_CENTRED_RIDE;
@@ -1378,6 +1453,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
             view->bgNativeMask = 0x0F;
             if (lines.centred == PORT_CENTRED_CRACK  ? CrackScene(view, &lines)
                 : lines.centred == PORT_CENTRED_DARK ? DarkScene(view, &lines)
+                : lines.centred == PORT_CENTRED_NEWS ? NewsScene(view, &lines)
                                                      : ArtScene(view, &lines)) {
                 view->bgNativeMask = 0;
                 view->bgRepeatMask = 0x0F;

@@ -1556,6 +1556,9 @@ void func_8005500(s32 frame)
     u32 timer;
     s16 verticalOffset;
 
+#ifdef PORTABLE
+    PortViewMarkCentredScene(PORT_CENTRED_NEWS);
+#endif
     switch (gUnk_3002C60) {
         case 0:
             LZ77UnCompVram(sUnk_828E880, (void*)GBA_HW(0x06000000));

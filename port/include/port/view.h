@@ -117,6 +117,8 @@ enum {
     // are centred scenes only with generated art (PortViewSetAiArt).
     PORT_CENTRED_BEAMS = 7,
     PORT_CENTRED_STATION = 8,
+    // The intro's newspaper: 8 pixels a side past the GBA's screen, so with generated art only, as those.
+    PORT_CENTRED_NEWS = 9,
 };
 void PortViewMarkCentredScene(int scene);
 // The scene marked this frame or the last (0: none), Full View or not; and whether it is drawn so

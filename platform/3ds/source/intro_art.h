@@ -18,4 +18,13 @@ struct IntroArt {
 
 extern const struct IntroArt gIntroArtBeams, gIntroArtStation;
 
+// The newspaper (PLAN D29): 400x256, the game's 256x160 (its tiles 0-0x27F, in order) in the middle. The 8x8
+// 4-bit tiles around it in reading order, and the game's BG palette each one uses.
+enum { INTRO_NEWS_COLS = 50, INTRO_NEWS_ROWS = 32, INTRO_NEWS_LEFT = 10, INTRO_NEWS_TOP = 5,
+       INTRO_NEWS_INNER_COLS = 32, INTRO_NEWS_INNER_ROWS = 20,
+       INTRO_NEWS_TILES = INTRO_NEWS_COLS * INTRO_NEWS_ROWS - INTRO_NEWS_INNER_COLS * INTRO_NEWS_INNER_ROWS };
+extern const uint32_t gIntroNewsDigest;
+extern const uint8_t gIntroNewsBanks[INTRO_NEWS_TILES];
+extern const uint32_t gIntroNewsTiles[INTRO_NEWS_TILES * 8];
+
 #endif

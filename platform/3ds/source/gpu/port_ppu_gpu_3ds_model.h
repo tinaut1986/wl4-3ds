@@ -130,7 +130,7 @@ enum {
     PPU_GPU3DS_RING_TEX_WIDTH = PPU_GPU3DS_RING_ROWS * 8,
     PPU_GPU3DS_RING_TEX_HEIGHT = PPU_GPU3DS_RING_COLS * 8,
     PPU_GPU3DS_RING_CHUNK = 256,
-    PPU_GPU3DS_RING_CHUNKS = 256,
+    PPU_GPU3DS_RING_CHUNKS = 384, /* all of VRAM: a BG of the frontend's own may use the OBJ tiles' part */
 };
 
 typedef struct PpuGpu3DSRing {
