@@ -62,6 +62,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
+| `feat/intro-full-view` | D26-D30: the intro across 400x240 (crack, both cars, ride, title; beams, station and newspaper with ON + AI), mode 4 drawn right, a DMA fill that GCC broke, registers a frame late | merged into `staging` 2027-01-02 (local, not pushed); measured and seen on the New 3DS, for the owner to see |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -98,6 +99,64 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - New 3DS at 804 MHz (`SITE BENCH ... FAST`) with 3D: 60 in the two heaviest levels (4-2, 2-1).
   Azahar logs three reads at 0x2AC and 0x4C4 in 2-1 (`TransparencyProcessTiles` with no BG0 data);
   the consoles do not trap there (`ktraps` stays 0 after the same level).
+
+- **D30 (2027-01-02) The registers of the frame drawn, not of the one before.** The 3DS records the
+  display registers of every line and draws at the start of VBlank, but the recording was closed at line
+  160's HBlank, just after the drawing: every frame was drawn with the scroll, windows and mode of the one
+  before and with its own VRAM, palette and sprites. On a change of scene that showed a frame of garbage
+  (found between the intro's station and newspaper). Closed at line 159 now (`PortPpuHBlank`,
+  `ppu_lines_3ds.c`); the PC draws line by line and never had it. In the levels the backgrounds were a
+  frame behind the sprites. Seen in Azahar.
+- **D29 (2027-01-02) The intro's newspaper in Full View.** With **ON + AI** only, as its picture is 256x160:
+  the page around it was made by the owner with Gemini and corrected by hand (the left columns as wide as
+  the right ones and up to the lines, the lines up to the headline's). `NewsScene` (`video_3ds.c`) keeps the
+  game's paper live in the middle and puts the 960 tiles around it on BG3, which the scene does not use, each
+  tile in one of the game's own five palettes (`source/intro_art.c`, 30 KB, `tools/intro_art.py`). The
+  cat's shadow starts below the wider view and goes on down to its edge; the bars above and below the typed
+  text are left out. If the game's tiles are not the expected ones it stays 240x160, as with plain **ON**.
+  The renderer only watched the first 64 KB of VRAM for changed BG tiles; it watches all of it now. Seen in
+  Azahar, with the treasure scene after a boss (Full View on and off); measured on the New 3DS at 268 MHz (`no-speedup.flag`): the
+  first version drew 19-34 frames a second, as the shadow had a scroll of its own on every line (240
+  bands), and every scene copied 240 KB of line registers a frame. With one scroll and the registers alone
+  the whole intro steps at 60 and draws 59-61 (55 in its first second).
+- **D28 (2027-01-02) The intro's other sliding scenes in Full View, and a DMA bug.** Owner: every
+  scene of the intro that slides should fill the screen. The cat in the crack (`CrackScene`) is a
+  256x256 picture with black sides: the view shows 240 of its lines, so it slides the 16 left
+  instead of the game's 96, in the same time. The car in the dark (`DarkScene`) has its maps
+  512 wide: only black above and below and the last column of the car to the right are added. Both with
+  plain **ON**. The newspaper is 256x160 and needs art: a template for Gemini is made, and until it comes
+  back the scene stays 240x160. The logo is a still picture with black sides.
+  Found on the way: the white light that grows behind that car never showed on the 3DS. The
+  game fills VRAM by DMA from a local variable, and GCC dropped the last store to it as unread, so
+  the sheet over the light was filled whole. The game's code is now built without dead store
+  elimination (`-fno-tree-dse -fno-dse`, 0.1% more instructions; stores came back in 132 functions, most
+  of them harmless). The renderer also fades the backdrop's colour as BLDCNT asks (`backdrop_color`).
+
+- **D27 (2027-01-02) Three more scenes of the intro in Full View, and mode 4.** The car with its headlights
+  (`PORT_CENTRED_CAR`) needs no art: the car is whole in BG0, and the light behind it is a gradient at
+  45 degrees whose map is continued from its own tiles (`CarScene`); its way in is longer, as it
+  started in sight of the wider view. The beams of light and the station are continued with pictures
+  the owner made with Gemini, so only with **ON + AI** (as D20): `tools/intro_art.py` fits them to the
+  scene's colours and keeps only the generated pixels; the middle comes from VRAM, if its digest is
+  the expected one (`ArtScene`). The first 4 frames of the beams (one, then two of them) stay 240x160.
+  Found on the way: the GPU renderer drew mode 4 as tiles, so the station (and, by the code, the
+  treasure scene after a boss, not seen yet) was garbage in every view mode: a bitmap frame is now
+  given to it as 8-bit tiles (`BitmapScene`). Still 240x160: the logo, the cat in the crack, the car
+  in the dark and the newspaper.
+
+- **D26 (2027-01-02) The intro's ride and the title in Full View.** Owner: can the intro show more of
+  the picture, at 1:1? The car through the city and the desert, and the title, are a centred scene
+  now (`PORT_CENTRED_RIDE`). No art was made: the mountains and the sky are 512 wide and the ground
+  repeats; the sky's first row is plain and goes on up, the ground's rows 18-19 repeat below, both
+  written in VRAM map rows the GBA's screen never reaches (`PortIntroRideMaps`); the city's map
+  lacks the lines above its first and below the road, which are plain colours found elsewhere in it
+  (`RideScroll`, `video_3ds.c`). The rocks ended in a straight line at the GBA's bottom edge
+  (owner): each gets a base made at run time from its own last rows, mirrored and rounded
+  (`RideRocks`). The car and the rocks come in and go out at the view's edges (`src/cutscenes.c`, only
+  while it is drawn wide). With Full View off the game's memory is the same but for those map rows.
+  The other scenes, still 240x160: the logo and the cat in the crack have black sides already; the
+  car in the dark has more picture on the right; the beams of light, the car with its headlights
+  and the station (a 240x160 bitmap) have none, and the newspaper 8 pixels a side: they need art.
 
 - **D25 (2026-12-30) 3D at an Old 3DS's speed, second round.** With both eyes the 38 rooms of D24 lost
   frames because the frame lasted the GPU's time (14-15.7 ms) plus the time the CPU took to write its

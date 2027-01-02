@@ -5686,6 +5686,27 @@ static void merge_band_runs(PpuGpu3DSCommandBuffer* cmd) {
     }
 }
 
+/* The backdrop is the frame's clear colour, so the fade of BLDCNT's modes 2 and 3 over it is done here,
+ * when it is the same for the whole frame: no window chooses where, and the first and last lines agree. */
+static uint16_t backdrop_color(const PpuGpu3DSFrameView* frame) {
+    const uint16_t color = (uint16_t)(frame->memory.bg_palette[0] & 0x7fffu);
+    const uint8_t* last = frame->ioPerLine + (frame->height - 1u) * MODE1_IO_MEM_SIZE;
+    const uint16_t bldcnt = read16(frame->ioPerLine, MODE1_IO_BLDCNT), evy = read16(frame->ioPerLine, MODE1_IO_BLDY) & 31u;
+    const unsigned mode = (bldcnt >> 6u) & 3u, weight = evy > 16u ? 16u : evy;
+    unsigned shift, out = 0;
+
+    if (mode < 2u || (bldcnt & (1u << PPU_GPU3DS_BACKDROP)) == 0 || weight == 0 ||
+        (frame->frameDispcnt & (MODE1_DISP_WIN0_ON | MODE1_DISP_WIN1_ON | MODE1_DISP_OBJWIN_ON)) != 0 ||
+        read16(last, MODE1_IO_BLDCNT) != bldcnt || (read16(last, MODE1_IO_BLDY) & 31u) != evy)
+        return color;
+    for (shift = 0; shift < 15u; shift += 5u) {
+        const unsigned c = (color >> shift) & 31u;
+
+        out |= (mode == 2u ? c + (((31u - c) * weight) >> 4u) : c - ((c * weight) >> 4u)) << shift;
+    }
+    return (uint16_t)out;
+}
+
 bool PpuGpu3DS_BuildCommands(const PpuGpu3DSFrameView* frame,
                              PpuGpu3DSCache* cache, uint16_t* atlas,
                              PpuGpu3DSCommandBuffer* cmd) {
@@ -5762,7 +5783,7 @@ bool PpuGpu3DS_BuildCommands(const PpuGpu3DSFrameView* frame,
         .effect = PPU_GPU3DS_EFFECT_NONE,
         .objectIndex = UINT8_MAX,
         .color = forcedBlank ? 0x7fffu
-                             : (uint16_t)(frame->memory.bg_palette[0] & 0x7fffu),
+                             : backdrop_color(frame),
         .scissorRight = (uint16_t)frame->width,
         .lineCount = (uint16_t)frame->height,
     };
