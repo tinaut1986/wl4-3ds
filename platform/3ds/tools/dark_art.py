@@ -21,7 +21,7 @@ BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 FLOOR_TOP, FLOOR_ROWS, FLOOR_COLS = 144, 2, 32
 TAIL_LEFT, TAIL_TOP, TAIL_ROWS, TAIL_COLS, TAIL_HEIGHT = 200, 0, 2, 2, 12
 RED, EDGE = 13, 15
-WHEEL_LEFT, WHEEL_TOP, WHEEL_ROWS, WHEEL_COLS = 248, 120, 2, 4
+WHEEL_LEFT, WHEEL_TOP, WHEEL_ROWS, WHEEL_COLS = 256, 120, 2, 8
 BLACK, DIM = 14, 2
 
 
@@ -42,8 +42,8 @@ def tail(x, y):
 
 
 def wheel(x, y):
-    off, down = abs(x - 263.5), y - 124              # a tyre 26 wide with round corners, down to the ground
-    half = 13 if down <= 0 else 13 - 6 * (1 - math.sqrt(max(0, 1 - (down / 12) ** 2)))
+    off, down = abs(x - 286.5), y - 123              # a tyre 42 wide with round corners, down to the ground
+    half = 21 if down <= 0 else 21 - 9 * (1 - math.sqrt(max(0, 1 - (down / 13) ** 2)))
     if off <= half:
         return DIM if y >= 127 and off > half - 1 else BLACK
     return 0 if 127 <= y <= 133 else BLACK
