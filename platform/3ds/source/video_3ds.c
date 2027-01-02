@@ -293,6 +293,7 @@ enum { DOOR_COLS = 30, DOOR_ROWS = 20, DOOR_STRIP_COLS = 12, DOOR_STRIP_ROWS = 8
 
 static uint8_t sDoorVram[0x18000] __attribute__((aligned(4)));
 static uint16_t sDoorWin0[PORT_VIEW_FULL_HEIGHT * 2];
+static uint16_t sArtDispcnt[PORT_VIEW_FULL_HEIGHT];
 
 struct DoorBg {
     const uint8_t *vram;
@@ -601,13 +602,101 @@ static int CarScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lin
     return shift;
 }
 
+// The cat seen through the crack in the wall (PORT_CENTRED_CRACK): BG1 is the picture, 256x256, and BG0 the
+// bars above and below. The game slides 96 lines down it; the view holds 240 of the 256, so it
+// slides the 16 that are left in the same time. The window keeps the map from repeating at the sides, where
+// the picture is black up to its edges. False when the frame is not as expected.
+static bool CrackScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
+{
+    enum { LEFT = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2, MAP = 256, GAME_SLIDE = 96 };
+    const uint8_t *mid = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
+    const int vofs = (mid[0x16] | mid[0x17] << 8) & 0x1FF;
+    int line;
+
+    if ((lines->dispcnt[PORT_VIEW_FULL_HEIGHT / 2] & 0xFF07u) != 0x0300u || (mid[0x0B] & 0xC0u) != 0 || vofs > GAME_SLIDE)
+        return false;
+    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
+        uint8_t *io = sRideIo + (size_t)line * PPU_LINES_3DS_ROW;
+
+        sArtDispcnt[line] = (uint16_t)((lines->dispcnt[line] & ~0x0100u) | 0x2000u);
+        io[0x00] = (uint8_t)sArtDispcnt[line];
+        io[0x01] = (uint8_t)(sArtDispcnt[line] >> 8);
+        io[0x14] = (uint8_t)-LEFT;
+        io[0x15] = 1;
+        io[0x16] = (uint8_t)(vofs * (MAP - PORT_VIEW_FULL_HEIGHT) / GAME_SLIDE);
+        io[0x17] = 0;
+        io[0x48] = 0x3F;  // WININ: everything
+        io[0x4A] = 0x20;  // WINOUT: the backdrop, blending
+        sDoorWin0[line * 2] = LEFT;
+        sDoorWin0[line * 2 + 1] = LEFT + MAP;
+    }
+    view->ioPerLine = sRideIo;
+    view->dispcntPerLine = sArtDispcnt;
+    view->frameDispcnt = sArtDispcnt[0];
+    view->win0Lines = sDoorWin0;
+    return true;
+}
+
+// The car in the dark (PORT_CENTRED_DARK): BG0 the car's side and BG1 its wheels, its shadow and the road, 512x256
+// maps that slide together; BG2 a black sheet that rises and uncovers the backdrop, white. The maps are
+// empty above and below the GBA's screen, where the white would show: black goes on there. The car's
+// maps end at its column 240, 16 pixels past the GBA's screen: its last column goes on to the right.
+// The view and the slide are wider than the map together, and the columns after that one are the
+// road's at the left of the screen while the car is still far to the right.
+static bool DarkScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
+{
+    enum { LEFT = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2, TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2 };
+    enum { ROAD_ROW = 17, BLACK_ROW = 18, BODY_ROW = 8, LAST = 29, ROAD_COLUMN = 40 };
+    const uint8_t *mid = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
+    const int hofs = ((mid[0x10] | mid[0x11] << 8) & 0x1FF) - 512;
+    uint16_t *road = (uint16_t *)(void *)(sDoorVram + 0x9000), *sheet = (uint16_t *)(void *)(sDoorVram + 0xA000);
+    uint16_t black;
+    int line, c, r, n;
+
+    if ((lines->dispcnt[PORT_VIEW_FULL_HEIGHT / 2] & 0xFF07u) != 0x0700u || mid[0x09] != 0x50 || mid[0x0B] != 0x52 ||
+        mid[0x0D] != 0x14)
+        return false;
+    memcpy(sDoorVram, (const uint8_t *)WL4_3DS_VRAM_HOST, sizeof(sDoorVram));
+    black = road[BLACK_ROW * 32];
+    for (c = LAST + 1; c < ROAD_COLUMN; c++) {
+        uint16_t *to = road + (c >> 5) * 0x400 + (c & 31);
+
+        if (c * 8 - hofs + LEFT < PORT_VIEW_FULL_WIDTH)
+            for (r = BODY_ROW; r < ROAD_ROW; r++)
+                to[r * 32] = road[r * 32 + LAST];
+        else
+            to[ROAD_ROW * 32] = road[0x400 + ROAD_ROW * 32 + (ROAD_COLUMN & 31)];
+    }
+    for (c = 0; c < 32; c++) {
+        for (r = PORT_SCREEN_HEIGHT / 8; r < (PORT_SCREEN_HEIGHT + TOP) / 8; r++)
+            road[r * 32 + c] = road[0x400 + r * 32 + c] = black;
+        for (r = 32 - TOP / 8; r < 32; r++)
+            sheet[r * 32 + c] = black;
+    }
+    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++)
+        for (n = 0; n < 3; n++) {
+            uint8_t *row = sRideIo + (size_t)line * PPU_LINES_3DS_ROW + 0x10 + n * 4;
+            const int h = (row[0] | row[1] << 8) - LEFT, v = (row[2] | row[3] << 8) - TOP;
+
+            row[0] = (uint8_t)h;
+            row[1] = (uint8_t)((h >> 8) & 1);
+            row[2] = (uint8_t)v;
+            row[3] = (uint8_t)((v >> 8) & 1);
+        }
+    view->ioPerLine = sRideIo;
+    view->memory.vram = sDoorVram;
+    return true;
+}
+
 // The intro's beams of light and station with the generated art around them (intro_art.h): a 400x240
 // picture of 4-bit tiles in the VRAM copy, the left half in BG0 and the right half in BG1 (a character
 // base reaches 1024 tiles, and it has 1500), in the place of the game's BG2. Its colours are a palette
 // of their own, filled from the live entries. False when the game's picture is not the one expected.
 enum { ART_HALF_COLS = PORT_VIEW_FULL_WIDTH / 16, ART_ROWS = PORT_VIEW_FULL_HEIGHT / 8, ART_BLANK = ART_HALF_COLS * ART_ROWS };
 
-static uint16_t sArtPalette[256], sArtDispcnt[PORT_VIEW_FULL_HEIGHT];
+static uint16_t sArtPalette[256];
 static uint8_t sArtTiles[0x10000];
 static const struct IntroArt *sArtBuilt;
 
@@ -1285,9 +1374,11 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
             view->bgNativeMask = 0;
             view->bgRepeatMask = 0x0F;
             shift = CarScene(view, &lines);
-        } else if (lines.centred >= PORT_CENTRED_BEAMS) {
+        } else if (lines.centred >= PORT_CENTRED_CRACK) {
             view->bgNativeMask = 0x0F;
-            if (ArtScene(view, &lines)) {
+            if (lines.centred == PORT_CENTRED_CRACK  ? CrackScene(view, &lines)
+                : lines.centred == PORT_CENTRED_DARK ? DarkScene(view, &lines)
+                                                     : ArtScene(view, &lines)) {
                 view->bgNativeMask = 0;
                 view->bgRepeatMask = 0x0F;
             }

@@ -473,6 +473,9 @@ void UpdateCutsceneSequence150(s32 frame)
     animationFinished = 0;
 
     if (gUnk_3002C7C == 0) {
+#ifdef PORTABLE
+        PortViewMarkCentredScene(PORT_CENTRED_CRACK);
+#endif
         switch (gUnk_3002C60) {
             case 0:
                 DecreaseCutsceneBlendCoefficient(3);
@@ -731,6 +734,9 @@ void UpdateCutsceneBackgroundVariantTransition(s32 frame)
     short horizontal;
     s32 signedHorizontal;
     u32 timer;
+#ifdef PORTABLE
+    PortViewMarkCentredScene(PORT_CENTRED_DARK);
+#endif
     switch (gUnk_3002C60) {
         case 0:
             LZ77UnCompVram(sUnk_82877B8, (void*)GBA_HW(0x06000000));

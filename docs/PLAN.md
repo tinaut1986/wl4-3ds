@@ -62,7 +62,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
-| `feat/intro-full-view` | D26, D27: the intro across 400x240 (ride, title, headlights; beams and station with ON + AI), mode 4 drawn right | on top of `staging`, not merged: seen in Azahar only, waits for the console |
+| `feat/intro-full-view` | D26-D28: the intro across 400x240 (crack, both cars, ride, title; beams and station with ON + AI; the newspaper waits for its art), mode 4 drawn right, a DMA fill that GCC broke | on top of `staging`, not merged: seen in Azahar only, waits for the console |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -99,6 +99,19 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - New 3DS at 804 MHz (`SITE BENCH ... FAST`) with 3D: 60 in the two heaviest levels (4-2, 2-1).
   Azahar logs three reads at 0x2AC and 0x4C4 in 2-1 (`TransparencyProcessTiles` with no BG0 data);
   the consoles do not trap there (`ktraps` stays 0 after the same level).
+
+- **D28 (2027-01-02) The intro's other sliding scenes in Full View, and a DMA bug.** Owner: every
+  scene of the intro that slides should fill the screen. The cat in the crack (`CrackScene`) is a
+  256x256 picture with black sides: the view shows 240 of its lines, so it slides the 16 left
+  instead of the game's 96, in the same time. The car in the dark (`DarkScene`) has its maps
+  512 wide: only black above and below and the last column of the car to the right are added. Both with
+  plain **ON**. The newspaper is 256x160 and needs art: a template for Gemini is made, and until it comes
+  back the scene stays 240x160. The logo is a still picture with black sides.
+  Found on the way: the white light that grows behind that car never showed on the 3DS. The
+  game fills VRAM by DMA from a local variable, and GCC dropped the last store to it as unread, so
+  the sheet over the light was filled whole. The game's code is now built without dead store
+  elimination (`-fno-tree-dse -fno-dse`, 0.1% more instructions; stores came back in 132 functions, most
+  of them harmless). The renderer also fades the backdrop's colour as BLDCNT asks (`backdrop_color`).
 
 - **D27 (2027-01-02) Three more scenes of the intro in Full View, and mode 4.** The car with its headlights
   (`PORT_CENTRED_CAR`) needs no art: the car is whole in BG0, and the light behind it is a gradient at

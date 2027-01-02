@@ -108,10 +108,15 @@ enum {
     // The intro's car with its headlights: whole in a layer of its own that slides in, over a
     // background that is a diagonal gradient.
     PORT_CENTRED_CAR = 4,
+    // The intro's cat seen through the crack in the wall: a 256x256 picture, whose height is the
+    // view's and 16 lines more.
+    PORT_CENTRED_CRACK = 5,
+    // The intro's car in the dark: 512 wide maps, black above and below.
+    PORT_CENTRED_DARK = 6,
     // The intro's beams of light and station: nothing of them lies past the GBA's screen, so they
     // are centred scenes only with generated art (PortViewSetAiArt).
-    PORT_CENTRED_BEAMS = 5,
-    PORT_CENTRED_STATION = 6,
+    PORT_CENTRED_BEAMS = 7,
+    PORT_CENTRED_STATION = 8,
 };
 void PortViewMarkCentredScene(int scene);
 // The scene marked this frame or the last (0: none), Full View or not; and whether it is drawn so
