@@ -133,8 +133,11 @@ CFLAGS_RUNTIME := $(CFLAGS_COMMON) -std=gnu11 -Wall -Wno-unused-parameter -Wno-s
 # no type-based aliasing, wrapping signed overflow, dereferenceable null pointers. GCC 14 made
 # some old-C diagnostics errors; the decompilation is old C, and the PC port's clang build only
 # warns about them, so they are warnings here too.
+# No dead store elimination: the game fills memory by DMA from a local variable, and the store that gives
+# it its value looks unread to GCC (the DMA's registers only get its address as a number). It dropped
+# the last one of a function, and that DMA filled with the value before (the car in the dark, in the intro).
 CFLAGS_GAME := $(CFLAGS_COMMON) -std=gnu89 -funsigned-char -fno-strict-aliasing -fwrapv \
-            -fno-delete-null-pointer-checks -fpermissive -w \
+            -fno-delete-null-pointer-checks -fno-tree-dse -fno-dse -fpermissive -w \
             -Werror=return-type -Werror=implicit-function-declaration
 
 LDFLAGS  := -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(BUILD)/wl4-3ds.map -Wl,--gc-sections
