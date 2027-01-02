@@ -62,6 +62,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
+| `feat/intro-full-view` | D26: the intro's ride and the title across 400x240 | on top of `staging`, not merged: seen in Azahar only, waits for the console |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -98,6 +99,19 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - New 3DS at 804 MHz (`SITE BENCH ... FAST`) with 3D: 60 in the two heaviest levels (4-2, 2-1).
   Azahar logs three reads at 0x2AC and 0x4C4 in 2-1 (`TransparencyProcessTiles` with no BG0 data);
   the consoles do not trap there (`ktraps` stays 0 after the same level).
+
+- **D26 (2027-01-02) The intro's ride and the title in Full View.** Owner: can the intro show more of
+  the picture, at 1:1? The car through the city and the desert, and the title, are a centred scene
+  now (`PORT_CENTRED_RIDE`). No art was made: the mountains and the sky are 512 wide and the ground
+  repeats; the sky's first row is plain and goes on up, the ground's rows 18-19 repeat below, both
+  written in VRAM map rows the GBA's screen never reaches (`PortIntroRideMaps`); the city's map
+  lacks the lines above its first and below the road, which are plain colours found elsewhere in it
+  (`RideScroll`, `video_3ds.c`). The rocks are whole at their base, so they just stand on the new
+  ground. The car and the rocks come in and go out at the view's edges (`src/cutscenes.c`, only
+  while it is drawn wide). With Full View off the game's memory is the same but for those map rows.
+  The other scenes, still 240x160: the logo and the cat in the crack have black sides already; the
+  car in the dark has more picture on the right; the beams of light, the car with its headlights
+  and the station (a 240x160 bitmap) have none, and the newspaper 8 pixels a side: they need art.
 
 - **D25 (2026-12-30) 3D at an Old 3DS's speed, second round.** With both eyes the 38 rooms of D24 lost
   frames because the frame lasted the GPU's time (14-15.7 ms) plus the time the CPU took to write its

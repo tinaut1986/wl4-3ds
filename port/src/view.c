@@ -66,6 +66,36 @@ int PortViewCentredWide(void)
     return sFullView ? PortViewCentredScene() : 0;
 }
 
+#define RIDE_MAP(screen) ((u16 *)GBA_HW(0x06000000 + (screen) * 0x800))
+
+void PortIntroRideMaps(void)
+{
+    // BG3, the sky: its first row is plain, and goes on up (rows 27-31, above row 0).
+    // BG1, the ground: its rows 18 and 19 repeat below the 20 the GBA shows, moved sideways so
+    // the marks do not line up.
+    u16 *sky = RIDE_MAP(0x16), *ground = RIDE_MAP(0x12);
+    unsigned int row, column;
+
+    for (row = 27; row < 32; row++)
+        for (column = 0; column < 32; column++) {
+            sky[row * 32 + column] = sky[column];
+            sky[0x400 + row * 32 + column] = sky[0x400 + column];
+        }
+    for (row = 20; row < 26; row++)
+        for (column = 0; column < 32; column++)
+            ground[row * 32 + column] = ground[(row & 1 ? 19 : 18) * 32 + ((column + row * 11) & 31)];
+}
+
+int PortIntroRideWide(void)
+{
+    return PortViewCentredWide() == PORT_CENTRED_RIDE;
+}
+
+int PortIntroRideOamHidden(int x)
+{
+    return PortIntroRideWide() && (x >= 320 || x <= -144);
+}
+
 void PortViewSetFullView(int on)
 {
     sFullView = on != 0;

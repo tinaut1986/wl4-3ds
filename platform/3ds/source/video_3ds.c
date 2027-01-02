@@ -488,7 +488,46 @@ static const uint16_t *DoorWindow(const struct PpuLines3dsFrame *lines)
     return sDoorWin0;
 }
 
-static void CentreOam(const uint16_t *oam)
+// The ride and the title (PORT_CENTRED_RIDE): the frame's lines with its layers' scrolls moved
+// by the GBA screen's place in the view. The maps hold the rest of the picture (port/src/view.c,
+// PortIntroRideMaps), but for the city (BG0 until the title's letters take its map, at a scroll of
+// -2): its map is 256 lines tall, the road in the last 8. Above its first line the sky is that of the 32
+// lines over the road, and below the GBA's screen the road goes on in the haze's plain colour, which
+// is the same.
+static uint8_t sRideIo[PORT_VIEW_FULL_HEIGHT * PPU_LINES_3DS_ROW] __attribute__((aligned(4)));
+
+static void RideScroll(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
+{
+    enum { LEFT = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2, TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2 };
+    enum { CITY_MAX_VOFS = 95, ROAD_LINES = 8, HAZE_LINE = 112 };
+    int line;
+    unsigned int bg;
+
+    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    view->ioPerLine = sRideIo;
+    for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
+        uint8_t *row = sRideIo + (size_t)line * PPU_LINES_3DS_ROW + 0x10;
+
+        for (bg = 0; bg < 4; bg++, row += 4) {
+            const int vofs = (row[2] | row[3] << 8) & 0x1FF;
+            int h = (row[0] | row[1] << 8) - LEFT, v = vofs - TOP;
+
+            if (bg == 0 && vofs <= CITY_MAX_VOFS) {
+                view->ioUniform = false;
+                if (line + v < 0)
+                    v -= ROAD_LINES;
+                else if (line >= TOP + PORT_SCREEN_HEIGHT)
+                    v = HAZE_LINE - (TOP + PORT_SCREEN_HEIGHT);
+            }
+            row[0] = (uint8_t)h;
+            row[1] = (uint8_t)((h >> 8) & 1);
+            row[2] = (uint8_t)v;
+            row[3] = (uint8_t)((v >> 8) & 1);
+        }
+    }
+}
+
+static void CentreOam(const uint16_t *oam, bool ride)
 {
     static const uint8_t kWidth[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
     static const uint8_t kHeight[3][4] = { { 8, 16, 32, 64 }, { 8, 8, 16, 32 }, { 16, 32, 32, 64 } };
@@ -509,10 +548,17 @@ static void CentreOam(const uint16_t *oam)
             continue;
         width = kWidth[shape][size] * doubled;
         height = kHeight[shape][size] * doubled;
-        if (x + width > 512)
+        // The ride leaves out the sprites past either edge (PortIntroRideOamHidden), so a position
+        // is that of one that shows.
+        if (ride ? x >= 344 : x + width > 512)
             x -= 512;
         if (y + height > 256)
             y -= 256;
+        // The ride parks its unused sprites just below the GBA's screen.
+        if (ride && y >= PORT_SCREEN_HEIGHT) {
+            sObjParked[i] = 1;
+            continue;
+        }
         x += left;
         y += top;
         if (x >= PORT_VIEW_FULL_WIDTH || x + width <= 0 || y >= PORT_VIEW_FULL_HEIGHT || y + height <= 0) {
@@ -790,7 +836,11 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         const uint8_t *door = lines.centred == PORT_CENTRED_DOOR ? DoorVram(&lines) : NULL;
 
         view->bgNativeMask = (view->frameDispcnt & 7u) == 2u ? 0x03 : 0x0B;
-        if (door != NULL) {
+        if (lines.centred == PORT_CENTRED_RIDE) {
+            view->bgNativeMask = 0;
+            view->bgRepeatMask = 0x0F;
+            RideScroll(view, &lines);
+        } else if (door != NULL) {
             view->bgNativeMask = 0;
             view->bgRepeatMask = 0x0F;
             view->memory.vram = (uint8_t *)door;
@@ -799,7 +849,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         } else if ((view->frameDispcnt & 7u) == 1u)
             view->affinePicture = VortexPicture((uint16_t)(lines.io[0x0C] | lines.io[0x0D] << 8),
                                                 &view->affinePictureVersion);
-        CentreOam(view->memory.oam_mem);
+        CentreOam(view->memory.oam_mem, lines.centred == PORT_CENTRED_RIDE);
         if (door != NULL && Settings3dsGet()->aiArt)
             DoorWario(view->frameDispcnt);
         view->memory.oam_mem = sOamCentred;

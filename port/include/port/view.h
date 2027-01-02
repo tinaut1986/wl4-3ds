@@ -101,12 +101,26 @@ enum {
     // A level's door opening, after the passage screen: its brick wall, arch and floor continued
     // from their own tiles, its window opening and closing across the canvas.
     PORT_CENTRED_DOOR = 2,
+    // The end of the intro: Wario's car through the city and the desert, and the title. Its maps
+    // are 512 wide (the ground's repeats) and are continued above and below the GBA's screen when
+    // the scene loads them (PortIntroRideMaps).
+    PORT_CENTRED_RIDE = 3,
 };
 void PortViewMarkCentredScene(int scene);
 // The scene marked this frame or the last (0: none), Full View or not; and whether it is drawn so
 // (Full View on).
 int PortViewCentredScene(void);
 int PortViewCentredWide(void);
+
+// The ride and the title (src/cutscenes.c). PortIntroRideMaps: fills the rows of its VRAM maps the
+// GBA's screen never reaches, the sky's above and the ground's below. PortIntroRideWide: whether
+// it is drawn across the canvas, for the places where sprites come in and go out.
+void PortIntroRideMaps(void);
+int PortIntroRideWide(void);
+// The sprites of a scene drawn across the canvas lie at x -80 to 319 from the GBA's screen, more
+// than OAM's 9 bits tell apart with the widest sprite on both sides: one placed past either edge
+// is not drawn. Nonzero when a sprite at `x` is.
+int PortIntroRideOamHidden(int x);
 
 // Edge fill (port/src/view.c): a room smaller than the view drawn across all of it. The room's
 // place in the view (0, 0 when it does not apply), the scroll registers moved by it (after the

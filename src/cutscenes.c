@@ -12,6 +12,9 @@
 #include "sound.h"
 #include "voice_set.h"
 #include "wario.h"
+#ifdef PORTABLE
+#include "port/view.h"
+#endif
 
 typedef struct MusicPlayerInfo MusicPlayerInfo;
 
@@ -2091,6 +2094,10 @@ void InitializeSubGameTransitionGraphics(void)
     DecodeCutsceneTileRuns(sUnk_829571E, (u16*)GBA_HW(0x0600A800));
     DecodeCutsceneTileRuns(sUnk_8295864, (u16*)GBA_HW(0x0600B000));
     DecodeCutsceneTileRuns(sUnk_82958F2, (u16*)GBA_HW(0x0600B800));
+#ifdef PORTABLE
+    PortIntroRideMaps();
+    PortViewMarkCentredScene(PORT_CENTRED_RIDE);
+#endif
 
     {
         vu16* bgRegister;
@@ -2182,6 +2189,11 @@ void InitializeSubGameTransitionGraphics(void)
                 animationPointer = &gUnk_3002C9A;
                 positionValue = 174;
                 positionValue <<= 1;
+#ifdef PORTABLE
+                if (PortIntroRideWide()) {
+                    positionValue = 420;
+                }
+#endif
                 storeValue = positionValue;
             }
 
@@ -2213,6 +2225,9 @@ void UpdateLayeredSubGameCutscene(s32 frame)
     vu16* bg0Vofs;
     vu32* dma;
 
+#ifdef PORTABLE
+    PortViewMarkCentredScene(PORT_CENTRED_RIDE);
+#endif
     switch (gUnk_3002C60) {
         case 0:
             LZ77UnCompVram(sUnk_829443C, (void*)GBA_HW(0x06000000));
@@ -2376,7 +2391,11 @@ void UpdateLayeredSubGameCutscene(s32 frame)
         case 9:
         case 10:
             gUnk_3002C9A -= 4;
+#ifdef PORTABLE
+            if (gUnk_3002C9A < (PortIntroRideWide() ? -180 : -100)) {
+#else
             if (gUnk_3002C9A < -100) {
+#endif
                 InitCutsceneDarkenBlend(63);
                 gUnk_3002C60++;
             }
@@ -2428,6 +2447,13 @@ void UpdateLayeredSubGameCutscene(s32 frame)
     }
 }
 
+#ifdef PORTABLE
+// Across a Full View the rocks come in 72 pixels further left.
+#define RIDE_ROCK_X(x) (PortIntroRideWide() ? (((x) + 72) & 0x7FF) - 72 : ((x) & 0x7FF))
+#else
+#define RIDE_ROCK_X(x) ((x) & 0x7FF)
+#endif
+
 u16* AppendLayeredWarioCutsceneOam(u16* destination, s32 mode, s32 timer)
 {
     u16* oamData;
@@ -2456,29 +2482,34 @@ u16* AppendLayeredWarioCutsceneOam(u16* destination, s32 mode, s32 timer)
 
     if (mode > 2) {
         shifted = timer << 3;
-        x = (shifted + 500) & 0x7FF;
+        x = RIDE_ROCK_X(shifted + 500);
         xLimit = 400;
+#ifdef PORTABLE
+        if (PortIntroRideWide()) {
+            xLimit = 480;
+        }
+#endif
         if (x > xLimit) {
             x = xLimit;
         }
         SetCutsceneOamFrame09(&oamData);
         destination = AppendCutsceneOamTemplate(oamData, destination, x - 64, 160);
 
-        x = (shifted + 800) & 0x7FF;
+        x = RIDE_ROCK_X(shifted + 800);
         if (x > xLimit) {
             x = xLimit;
         }
         SetCutsceneOamFrame10(&oamData);
         destination = AppendCutsceneOamTemplate(oamData, destination, x - 64, 160);
 
-        x = (shifted + 1300) & 0x7FF;
+        x = RIDE_ROCK_X(shifted + 1300);
         if (x > xLimit) {
             x = xLimit;
         }
         SetCutsceneOamFrame11(&oamData);
         destination = AppendCutsceneOamTemplate(oamData, destination, x - 64, 160);
 
-        x = (shifted + 2000) & 0x7FF;
+        x = RIDE_ROCK_X(shifted + 2000);
         if (x > xLimit) {
             x = xLimit;
         }
@@ -6338,6 +6369,18 @@ u16* AppendCutsceneOamTemplate(const u16* source, u16* destination, s32 xOffset,
         source++;
         count--;
         while (count != 0xFFFF) {
+#ifdef PORTABLE
+            s32 portX = xOffset + ((s32)((u32)source[1] << 23) >> 23);
+
+            if (PortIntroRideOamHidden(portX)) {
+                destination[0] = 0x0200;
+                destination[1] = destination[2] = 0;
+                destination += 4;
+                source += 3;
+                count--;
+                continue;
+            }
+#endif
             *destination = (*source & 0xFF00) | ((*source + yOffset) & 0xFF);
             destination++;
             source++;
