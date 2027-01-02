@@ -154,7 +154,11 @@ void PortPpuHBlank(unsigned int line)
         }
         for (i = 0; i < 4; i++)
             sLatch[i] += step[i] * (int32_t)(end - first);
-    } else if (line == PORT_SCREEN_HEIGHT) {
+    }
+    // Complete with its last line: the frame is drawn at the start of line 160, before that line's
+    // HBlank, and with VRAM, OAM and the palette as they are then. Completed any later, it would be
+    // drawn with the registers of the frame before.
+    if (line == PORT_SCREEN_HEIGHT - 1) {
         sBuilding ^= 1;
         sFrames++;
     }

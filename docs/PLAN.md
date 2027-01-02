@@ -62,7 +62,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
-| `feat/intro-full-view` | D26-D29: the intro across 400x240 (crack, both cars, ride, title; beams, station and newspaper with ON + AI), mode 4 drawn right, a DMA fill that GCC broke | on top of `staging`, not merged: seen in Azahar only, waits for the console |
+| `feat/intro-full-view` | D26-D30: the intro across 400x240 (crack, both cars, ride, title; beams, station and newspaper with ON + AI), mode 4 drawn right, a DMA fill that GCC broke, registers a frame late | on top of `staging`, not merged: seen in Azahar only, waits for the console |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -100,6 +100,13 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   Azahar logs three reads at 0x2AC and 0x4C4 in 2-1 (`TransparencyProcessTiles` with no BG0 data);
   the consoles do not trap there (`ktraps` stays 0 after the same level).
 
+- **D30 (2027-01-02) The registers of the frame drawn, not of the one before.** The 3DS records the
+  display registers of every line and draws at the start of VBlank, but the recording was closed at line
+  160's HBlank, just after the drawing: every frame was drawn with the scroll, windows and mode of the one
+  before and with its own VRAM, palette and sprites. On a change of scene that showed a frame of garbage
+  (found between the intro's station and newspaper). Closed at line 159 now (`PortPpuHBlank`,
+  `ppu_lines_3ds.c`); the PC draws line by line and never had it. In the levels the backgrounds were a
+  frame behind the sprites. Seen in Azahar.
 - **D29 (2027-01-02) The intro's newspaper in Full View.** With **ON + AI** only, as its picture is 256x160:
   the page around it was made by the owner with Gemini and corrected by hand (the left columns as wide as
   the right ones and up to the lines, the lines up to the headline's). `NewsScene` (`video_3ds.c`) keeps the
