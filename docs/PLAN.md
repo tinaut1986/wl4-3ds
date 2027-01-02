@@ -112,7 +112,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   the light on the floor stopped after 8 pixels and the tail light had a flat top. The ROM holds nothing more, so
   both go on in tiles made by rule (`tools/dark_art.py`, no generated art, so they show with plain Full View)
   in the game's own palette entries, and the floor's light follows the four steps in which the game lights
-  it.Past the map's
+  it. Past the map's
   column 240 the car's back has its other tail light (the game's, turned round) and its other rear wheel (by
   rule, black in the strip of light under the car); the rest of it is black, as the game draws it.
 - **D29 (2027-01-02) The intro's newspaper in Full View.** With **ON + AI** only, as its picture is 256x160:
