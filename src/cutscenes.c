@@ -621,6 +621,9 @@ void UpdateCutsceneDisplayTimeline(u16 frame)
     s32* timerCopy;
     s32 timer;
 
+#ifdef PORTABLE
+    PortViewMarkCentredScene(PORT_CENTRED_BEAMS);
+#endif
     timerAddress = &gUnk_3002C64;
     timer = *timerAddress;
     timerCopy = timerAddress;
@@ -944,6 +947,9 @@ void UpdateLayeredBackgroundTransition(s32 inputFrame)
     s16 wave;
     s32 waveIndex;
     s32 range;
+#ifdef PORTABLE
+    PortViewMarkCentredScene(PORT_CENTRED_CAR);
+#endif
     frame = inputFrame;
     switch (gUnk_3002C60) {
         case 0:
@@ -1172,6 +1178,9 @@ void UpdateLayeredSpriteCutsceneSequence(s32 inputFrame)
     oamB = 0;
     dst = gOamBuffer;
 
+#ifdef PORTABLE
+    PortViewMarkCentredScene(PORT_CENTRED_STATION);
+#endif
     switch (gUnk_3002C60) {
         case 0:
             LZ77UnCompVram(sUnk_828B234, (void*)GBA_HW(0x06000F00));

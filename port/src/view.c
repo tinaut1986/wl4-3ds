@@ -45,6 +45,7 @@ static unsigned int sHudSlots;
 // The frame PortViewMarkCentredScene was last called in (+1, 0 never), and the scene.
 static unsigned int sCentredFrame;
 static int sCentredScene;
+static int sAiArt;
 
 void PortViewMarkCentredScene(int scene)
 {
@@ -63,7 +64,14 @@ int PortViewCentredScene(void)
 
 int PortViewCentredWide(void)
 {
-    return sFullView ? PortViewCentredScene() : 0;
+    const int scene = sFullView ? PortViewCentredScene() : 0;
+
+    return scene >= PORT_CENTRED_BEAMS && !sAiArt ? 0 : scene;
+}
+
+void PortViewSetAiArt(int on)
+{
+    sAiArt = on != 0;
 }
 
 #define RIDE_MAP(screen) ((u16 *)GBA_HW(0x06000000 + (screen) * 0x800))

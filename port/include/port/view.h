@@ -105,6 +105,13 @@ enum {
     // are 512 wide (the ground's repeats) and are continued above and below the GBA's screen when
     // the scene loads them (PortIntroRideMaps).
     PORT_CENTRED_RIDE = 3,
+    // The intro's car with its headlights: whole in a layer of its own that slides in, over a
+    // background that is a diagonal gradient.
+    PORT_CENTRED_CAR = 4,
+    // The intro's beams of light and station: nothing of them lies past the GBA's screen, so they
+    // are centred scenes only with generated art (PortViewSetAiArt).
+    PORT_CENTRED_BEAMS = 5,
+    PORT_CENTRED_STATION = 6,
 };
 void PortViewMarkCentredScene(int scene);
 // The scene marked this frame or the last (0: none), Full View or not; and whether it is drawn so
@@ -116,6 +123,8 @@ int PortViewCentredWide(void);
 // GBA's screen never reaches, the sky's above and the ground's below. PortIntroRideWide: whether
 // it is drawn across the canvas, for the places where sprites come in and go out.
 void PortIntroRideMaps(void);
+// Whether the frontend has, and may show, pictures for the scenes that need generated art.
+void PortViewSetAiArt(int on);
 int PortIntroRideWide(void);
 // The sprites of a scene drawn across the canvas lie at x -80 to 319 from the GBA's screen, more
 // than OAM's 9 bits tell apart with the widest sprite on both sides: one placed past either edge

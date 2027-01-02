@@ -62,7 +62,7 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
 | `fix/boss-arena-fill` | D22: a boss's arena is left with black around it in Full View (on top of `feat/fps-bench`) | merged into `staging` 2026-12-30 (local, not pushed); the six arenas seen on the New 3DS, both eyes |
 | `perf/tall-map-ring` | D24: maps 512 tall in the view ring, window regions from their edges, `SITE BENCH SHOTS`, no register access left to trap (on top of `fix/boss-arena-fill`) | merged into `staging` 2026-12-30 (local, not pushed); run on both consoles |
 | `perf/stereo-fill` | D25: 3D cheaper at an Old 3DS's speed (no needless copy, the GPU starts early, only new columns looked at); the GBA's view drawn from the rings too | merged into `staging` 2026-12-30 |
-| `feat/intro-full-view` | D26: the intro's ride and the title across 400x240 | on top of `staging`, not merged: seen in Azahar only, waits for the console |
+| `feat/intro-full-view` | D26, D27: the intro across 400x240 (ride, title, headlights; beams and station with ON + AI), mode 4 drawn right | on top of `staging`, not merged: seen in Azahar only, waits for the console |
 | `feat/author-credit` | The owner's name in the installer's publisher (32 characters at most: `bannertool` cuts the rest) and at the foot of OPTIONS, with the repository | merged into `staging` 2026-12-28 (owner); the touch screen seen in Azahar without the game (it needs the CPU's exceptions), not on a console |
 | `feat/animated-battery` | The battery grows to 23x13 with the percentage inside (`mcu::HWC`, `ptm:u`'s steps without it) and, while charging, shines with the passages' stones; only the battery is redrawn for it | merged into `staging` 2026-12-29; seen in Azahar without the game, and at 100 % on the New 3DS; the animation still to be seen on a console |
 
@@ -99,6 +99,18 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   - New 3DS at 804 MHz (`SITE BENCH ... FAST`) with 3D: 60 in the two heaviest levels (4-2, 2-1).
   Azahar logs three reads at 0x2AC and 0x4C4 in 2-1 (`TransparencyProcessTiles` with no BG0 data);
   the consoles do not trap there (`ktraps` stays 0 after the same level).
+
+- **D27 (2027-01-02) Three more scenes of the intro in Full View, and mode 4.** The car with its headlights
+  (`PORT_CENTRED_CAR`) needs no art: the car is whole in BG0, and the light behind it is a gradient at
+  45 degrees whose map is continued from its own tiles (`CarScene`); its way in is longer, as it
+  started in sight of the wider view. The beams of light and the station are continued with pictures
+  the owner made with Gemini, so only with **ON + AI** (as D20): `tools/intro_art.py` fits them to the
+  scene's colours and keeps only the generated pixels; the middle comes from VRAM, if its digest is
+  the expected one (`ArtScene`). The first 4 frames of the beams (one, then two of them) stay 240x160.
+  Found on the way: the GPU renderer drew mode 4 as tiles, so the station (and, by the code, the
+  treasure scene after a boss, not seen yet) was garbage in every view mode: a bitmap frame is now
+  given to it as 8-bit tiles (`BitmapScene`). Still 240x160: the logo, the cat in the crack, the car
+  in the dark and the newspaper.
 
 - **D26 (2027-01-02) The intro's ride and the title in Full View.** Owner: can the intro show more of
   the picture, at 1:1? The car through the city and the desert, and the title, are a centred scene

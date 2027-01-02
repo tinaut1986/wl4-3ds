@@ -21,6 +21,7 @@ static struct Settings3ds sSettings = {
 static void Apply(void)
 {
     PortViewSetFullView(sSettings.fullView);
+    PortViewSetAiArt(sSettings.aiArt);
     Video3dsSetStyle(sSettings.pixelPerfect ? VIDEO3DS_PIXEL_PERFECT : VIDEO3DS_SCALED);
 }
 
@@ -83,6 +84,7 @@ void Settings3dsSetFullView(bool on)
 void Settings3dsSetAiArt(bool on)
 {
     sSettings.aiArt = on;
+    Apply();
     Save();
 }
 

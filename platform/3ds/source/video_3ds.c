@@ -15,6 +15,7 @@
 
 #include "bottom_3ds.h"
 #include "door_art.h"
+#include "intro_art.h"
 #include "gba/gba_hw.h"
 #include "gpu/port_ppu_gpu_3ds.h"
 #include "gpu/platform_gpu_3ds.h"
@@ -290,7 +291,7 @@ static const uint8_t *VortexPicture(uint16_t bgcnt, uint8_t *version)
 // view (win0Lines), so it opens and closes across all of it.
 enum { DOOR_COLS = 30, DOOR_ROWS = 20, DOOR_STRIP_COLS = 12, DOOR_STRIP_ROWS = 8 };
 
-static uint8_t sDoorVram[0x18000];
+static uint8_t sDoorVram[0x18000] __attribute__((aligned(4)));
 static uint16_t sDoorWin0[PORT_VIEW_FULL_HEIGHT * 2];
 
 struct DoorBg {
@@ -527,8 +528,218 @@ static void RideScroll(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *
     }
 }
 
-static void CentreOam(const uint16_t *oam, bool ride)
+// The intro's car with its headlights (PORT_CENTRED_CAR): BG0 the whole car, BG1 its shadow, BG2 the light
+// behind, 512x512 maps. The light is a gradient at 45 degrees, its tiles the same along each diagonal, so
+// its map goes on past the GBA's screen (and under the bars above and below) by taking, for each tile,
+// one of the same diagonal inside. The window that cut the bars is the whole view. The car starts 256
+// pixels to the left, which in the wider view is still in sight: its way in is made longer. At the
+// start of it the map's repeat would show at the right, and the window keeps the car to the left.
+enum { CAR_START = 256, CAR_REPEAT = 262, CAR_CLEAR = 200 };
+
+static int CarShift(int offset)
 {
+    return offset <= CAR_START ? offset * ((PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2) / CAR_START : 0;
+}
+
+// Returns how much further left than the game has it the car is drawn, for its sprites.
+static int CarScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
+{
+    enum { LEFT = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2, TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2 };
+    enum { FIRST_ROW = 2, LAST_ROW = 17, LAST_COLUMN = PORT_SCREEN_WIDTH / 8 - 1 };
+    const uint8_t *mid = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
+    const uint16_t cnt = (uint16_t)(mid[0x0C] | mid[0x0D] << 8);
+    const struct DoorBg bg = { (const uint8_t *)WL4_3DS_VRAM_HOST, ((cnt >> 8) & 0x1Fu) * 0x800u, ((cnt >> 2) & 3u) * 0x4000u, 64u, 64u };
+    const int shift = CarShift((mid[0x10] | mid[0x11] << 8) & 0x1FF);
+    int line, c, r, n;
+
+    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    view->ioPerLine = sRideIo;
+    for (line = 0; line < PORT_VIEW_FULL_HEIGHT; line++) {
+        uint8_t *io = sRideIo + (size_t)line * PPU_LINES_3DS_ROW;
+        int offset = 0;
+
+        for (n = 0; n < 3; n++) {
+            uint8_t *row = io + 0x10 + n * 4;
+            const int h = ((row[0] | row[1] << 8) & 0x1FF) + (n < 2 ? shift : 0), v = (row[2] | row[3] << 8) - TOP;
+
+            if (n == 0)
+                offset = h;
+            row[0] = (uint8_t)(h - LEFT);
+            row[1] = (uint8_t)(((h - LEFT) >> 8) & 1);
+            row[2] = (uint8_t)v;
+            row[3] = (uint8_t)((v >> 8) & 1);
+        }
+        io[0x4A] = 0x34;  // WINOUT: BG2, sprites, blending
+        sDoorWin0[line * 2] = 0;
+        sDoorWin0[line * 2 + 1] = offset > CAR_REPEAT && offset <= CAR_START + LEFT ? CAR_CLEAR : PORT_VIEW_FULL_WIDTH;
+    }
+    view->win0Lines = sDoorWin0;
+    if ((cnt & 0xC080u) != 0xC000u)
+        return shift;
+    memcpy(sDoorVram, bg.vram, sizeof(sDoorVram));
+    for (r = -TOP / 8; r < (PORT_SCREEN_HEIGHT + TOP) / 8; r++)
+        for (c = -LEFT / 8; c < (PORT_SCREEN_WIDTH + LEFT) / 8; c++) {
+            const unsigned int tx = (unsigned int)c & 63u, ty = (unsigned int)r & 63u;
+            uint8_t *p = sDoorVram + bg.screenBase + ((tx >> 5) + (ty >> 5) * 2u) * 0x800u + ((ty & 31u) * 32u + (tx & 31u)) * 2u;
+            int d = c - r, row;
+            uint16_t entry;
+
+            if (d < -LAST_ROW)
+                d = -LAST_ROW;
+            if (d > LAST_COLUMN - FIRST_ROW)
+                d = LAST_COLUMN - FIRST_ROW;
+            row = r < FIRST_ROW ? FIRST_ROW : r > LAST_ROW ? LAST_ROW : r;
+            if (row + d < 0)
+                row = -d;
+            if (row + d > LAST_COLUMN)
+                row = LAST_COLUMN - d;
+            entry = DoorEntry(&bg, row + d, row);
+            p[0] = (uint8_t)entry;
+            p[1] = (uint8_t)(entry >> 8);
+        }
+    view->memory.vram = sDoorVram;
+    return shift;
+}
+
+// The intro's beams of light and station with the generated art around them (intro_art.h): a 400x240
+// picture of 4-bit tiles in the VRAM copy, the left half in BG0 and the right half in BG1 (a character
+// base reaches 1024 tiles, and it has 1500), in the place of the game's BG2. Its colours are a palette
+// of their own, filled from the live entries. False when the game's picture is not the one expected.
+enum { ART_HALF_COLS = PORT_VIEW_FULL_WIDTH / 16, ART_ROWS = PORT_VIEW_FULL_HEIGHT / 8, ART_BLANK = ART_HALF_COLS * ART_ROWS };
+
+static uint16_t sArtPalette[256], sArtDispcnt[PORT_VIEW_FULL_HEIGHT];
+static uint8_t sArtTiles[0x10000];
+static const struct IntroArt *sArtBuilt;
+
+static uint32_t ArtDigest(uint32_t digest, const uint8_t *from, size_t size)
+{
+    const uint32_t *words = (const uint32_t *)from;
+    size_t i;
+
+    for (i = 0; i < size / 4; i++)
+        digest = (digest ^ words[i]) * 16777619u;
+    return digest;
+}
+
+static void ArtPut(int x, int y, unsigned int colour)
+{
+    const int column = x / 8, half = column >= ART_HALF_COLS;
+    const unsigned int tile = (unsigned int)(y / 8 * ART_HALF_COLS + column - (half ? ART_HALF_COLS : 0));
+
+    sArtTiles[(half ? 0x8000u : 0u) + tile * 32u + (unsigned int)(y & 7) * 4u + (unsigned int)(x & 7) / 2u] |=
+        (uint8_t)(colour << ((x & 1) * 4));
+}
+
+static void ArtBuild(const struct IntroArt *art, bool station)
+{
+    const uint8_t *vram = (const uint8_t *)WL4_3DS_VRAM_HOST;
+    const struct DoorBg bg = { vram, 0x9000u, 0u, 32u, 32u };
+    const uint8_t *run = art->runs, *end = art->runs + art->size;
+    unsigned int left = 0, colour = 0, i;
+    int x, y;
+
+    memset(sArtTiles, 0, sizeof(sArtTiles));
+    for (y = 0; y < PORT_VIEW_FULL_HEIGHT; y++)
+        for (x = 0; x < PORT_VIEW_FULL_WIDTH; x++) {
+            const int gx = x - INTRO_ART_LEFT, gy = y - INTRO_ART_TOP;
+
+            if (gx >= 0 && gx < INTRO_ART_INNER_WIDTH && gy >= 0 && gy < INTRO_ART_INNER_HEIGHT) {
+                const int sy = gy + 16;
+                unsigned int p;
+
+                if (station) {
+                    p = vram[sy * PORT_SCREEN_WIDTH + gx];
+                } else {
+                    const uint16_t e = DoorEntry(&bg, gx / 8, sy / 8);
+                    const int tx = (e & 0x400u) ? 7 - (gx & 7) : gx & 7, ty = (e & 0x800u) ? 7 - (sy & 7) : sy & 7;
+
+                    p = (vram[(e & 0x3FFu) * 32u + (unsigned int)(ty * 4 + tx / 2)] >> ((tx & 1) * 4)) & 0xFu;
+                    if (p != 0)
+                        p += (unsigned int)(e >> 12) * 16u;
+                }
+                ArtPut(x, y, art->colours[p]);
+                continue;
+            }
+            if (left == 0 && run < end) {
+                left = (*run >> 4) + 1u;
+                colour = *run++ & 0xFu;
+            }
+            if (left != 0)
+                left--;
+            ArtPut(x, y, colour);
+        }
+    // The maps, 64x32 each, after the tiles of their half.
+    for (i = 0; i < 2; i++)
+        for (y = 0; y < 32; y++)
+            for (x = 0; x < 64; x++) {
+                const int column = x - (i ? ART_HALF_COLS : 0);
+                const unsigned int entry = column >= 0 && column < ART_HALF_COLS && y < ART_ROWS
+                                               ? (unsigned int)(y * ART_HALF_COLS + column) : (unsigned int)ART_BLANK;
+                uint8_t *p = sArtTiles + (i ? 0xE000u : 0x6000u) + (unsigned int)((x >> 5) * 0x800 + (y * 32 + (x & 31)) * 2);
+
+                p[0] = (uint8_t)entry;
+                p[1] = (uint8_t)(entry >> 8);
+            }
+}
+
+static bool ArtScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
+{
+    const bool station = lines->centred == PORT_CENTRED_STATION;
+    const struct IntroArt *art = station ? &gIntroArtStation : &gIntroArtBeams;
+    const uint8_t *vram = (const uint8_t *)WL4_3DS_VRAM_HOST;
+    const uint16_t dispcnt = lines->dispcnt[PORT_VIEW_FULL_HEIGHT / 2];
+    uint32_t digest = 2166136261u;
+    unsigned int i;
+
+    if ((dispcnt & 0x0700u) != 0x0400u || (dispcnt & 0x17u) != (station ? 4u : 0u))
+        return false;
+    if (station)
+        digest = ArtDigest(digest, vram + 16 * PORT_SCREEN_WIDTH, INTRO_ART_INNER_HEIGHT * PORT_SCREEN_WIDTH);
+    else
+        digest = ArtDigest(ArtDigest(digest, vram + 0x9080, 0x400), vram, 0x4000);
+    if (digest != art->digest)
+        return false;
+    if (sArtBuilt != art) {
+        ArtBuild(art, station);
+        sArtBuilt = art;
+    }
+    memcpy(sDoorVram, sArtTiles, sizeof(sArtTiles));
+    memcpy(sDoorVram + 0x10000, vram + 0x10000, 0x8000);
+    memcpy(sArtPalette, view->memory.bg_palette, sizeof(sArtPalette));
+    for (i = 1; i < 16; i++)
+        sArtPalette[i] = view->memory.bg_palette[art->entries[i]];
+    memcpy(sRideIo, lines->io, sizeof(sRideIo));
+    for (i = 0; i < PORT_VIEW_FULL_HEIGHT; i++) {
+        uint8_t *io = sRideIo + (size_t)i * PPU_LINES_3DS_ROW;
+        const uint16_t cnt = (uint16_t)((io[0x0C] & 3u) | 0x4000u);
+
+        sArtDispcnt[i] = (uint16_t)((lines->dispcnt[i] & ~0x0717u) | 0x0300u);
+        io[0x00] = (uint8_t)sArtDispcnt[i];
+        io[0x01] = (uint8_t)(sArtDispcnt[i] >> 8);
+        io[0x08] = (uint8_t)cnt;
+        io[0x09] = (uint8_t)(cnt >> 8 | 0x0C);
+        io[0x0A] = (uint8_t)(cnt | 2u << 2);
+        io[0x0B] = (uint8_t)(cnt >> 8 | 0x1C);
+        memset(io + 0x10, 0, 8);
+        if (io[0x50] & 0x04u)
+            io[0x50] |= 0x03u;
+        if (io[0x51] & 0x04u)
+            io[0x51] |= 0x03u;
+    }
+    view->ioPerLine = sRideIo;
+    view->dispcntPerLine = sArtDispcnt;
+    view->frameDispcnt = sArtDispcnt[0];
+    view->affine = false;
+    view->memory.vram = sDoorVram;
+    view->memory.bg_palette = sArtPalette;
+    return true;
+}
+
+static void CentreOam(const uint16_t *oam, int scene, int shift)
+{
+    const bool ride = scene == PORT_CENTRED_RIDE, intro = scene >= PORT_CENTRED_RIDE;
+    // A sprite's X from here on is one to the left of the screen: the car's go far to the left.
+    const int wrap = scene == PORT_CENTRED_CAR ? PORT_SCREEN_WIDTH : 344;
     static const uint8_t kWidth[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
     static const uint8_t kHeight[3][4] = { { 8, 16, 32, 64 }, { 8, 8, 16, 32 }, { 16, 32, 32, 64 } };
     const int left = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2;
@@ -550,7 +761,7 @@ static void CentreOam(const uint16_t *oam, bool ride)
         height = kHeight[shape][size] * doubled;
         // The ride leaves out the sprites past either edge (PortIntroRideOamHidden), so a position
         // is that of one that shows.
-        if (ride ? x >= 344 : x + width > 512)
+        if (intro ? x >= wrap : x + width > 512)
             x -= 512;
         if (y + height > 256)
             y -= 256;
@@ -559,7 +770,12 @@ static void CentreOam(const uint16_t *oam, bool ride)
             sObjParked[i] = 1;
             continue;
         }
-        x += left;
+        // The other scenes of the intro too, at the left edge.
+        if (intro && x == 0 && (y == PORT_SCREEN_HEIGHT || y == 0xD0)) {
+            sObjParked[i] = 1;
+            continue;
+        }
+        x += left - shift;
         y += top;
         if (x >= PORT_VIEW_FULL_WIDTH || x + width <= 0 || y >= PORT_VIEW_FULL_HEIGHT || y + height <= 0) {
             sObjParked[i] = 1;
@@ -789,6 +1005,47 @@ static void ZoomLayers(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *
     view->zoomY0 = zoom.y0 + zoom.pc * contentX + zoom.pd * contentY;
 }
 
+// A mode 4 frame (the intro's station, the treasure after a boss): BG2 is a 240x160 bitmap of 8 bits a
+// pixel, which the renderer, of tiles, does not know. It gets a mode 0 frame with the same picture as
+// 8-bit tiles in the VRAM copy. The game never scrolls or turns it.
+static void BitmapScene(PpuGpu3DSFrameView *view)
+{
+    enum { COLS = PORT_SCREEN_WIDTH / 8, ROWS = PORT_SCREEN_HEIGHT / 8, MAP = 0xA000 };
+    const uint32_t *from = (const uint32_t *)(WL4_3DS_VRAM_HOST + ((view->frameDispcnt & 0x10u) ? 0xA000u : 0u));
+    uint32_t *tiles = (uint32_t *)(void *)sDoorVram;
+    uint16_t *map = (uint16_t *)(void *)(sDoorVram + MAP);
+    unsigned int c, r, y;
+
+    for (r = 0; r < ROWS; r++)
+        for (y = 0; y < 8; y++)
+            for (c = 0; c < COLS; c++, from += 2) {
+                uint32_t *to = tiles + ((r * COLS + c) * 8u + y) * 2u;
+
+                to[0] = from[0];
+                to[1] = from[1];
+            }
+    memset(tiles + COLS * ROWS * 16, 0, 64);
+    for (r = 0; r < 32; r++)
+        for (c = 0; c < 32; c++)
+            map[r * 32 + c] = (uint16_t)(c < COLS && r < ROWS ? r * COLS + c : COLS * ROWS);
+    memcpy(sDoorVram + 0x10000, (const uint8_t *)WL4_3DS_VRAM_HOST + 0x10000, 0x8000);
+    memcpy(sRideIo, view->ioPerLine, sizeof(sRideIo));
+    for (y = 0; y < PORT_VIEW_FULL_HEIGHT; y++) {
+        uint8_t *io = sRideIo + (size_t)y * PPU_LINES_3DS_ROW;
+
+        sArtDispcnt[y] = (uint16_t)((view->dispcntPerLine[y] & ~0x0317u) & ~0x0800u);
+        io[0x00] = (uint8_t)sArtDispcnt[y];
+        io[0x01] = (uint8_t)(sArtDispcnt[y] >> 8);
+        io[0x0C] = (uint8_t)((io[0x0C] & 0x43u) | 0x80u);
+        io[0x0D] = MAP / 0x800;
+        memset(io + 0x18, 0, 4);
+    }
+    view->ioPerLine = sRideIo;
+    view->dispcntPerLine = sArtDispcnt;
+    view->frameDispcnt = sArtDispcnt[0];
+    view->memory.vram = sDoorVram;
+}
+
 static void FillView(PpuGpu3DSFrameView *view, bool wide)
 {
     struct PpuLines3dsFrame lines;
@@ -834,12 +1091,23 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         // The affine background across the view; the text layers (BG0, BG1, and BG3 when not
         // affine) and the sprites in the GBA's screen in the middle.
         const uint8_t *door = lines.centred == PORT_CENTRED_DOOR ? DoorVram(&lines) : NULL;
+        int shift = 0;
 
         view->bgNativeMask = (view->frameDispcnt & 7u) == 2u ? 0x03 : 0x0B;
         if (lines.centred == PORT_CENTRED_RIDE) {
             view->bgNativeMask = 0;
             view->bgRepeatMask = 0x0F;
             RideScroll(view, &lines);
+        } else if (lines.centred == PORT_CENTRED_CAR) {
+            view->bgNativeMask = 0;
+            view->bgRepeatMask = 0x0F;
+            shift = CarScene(view, &lines);
+        } else if (lines.centred >= PORT_CENTRED_BEAMS) {
+            view->bgNativeMask = 0x0F;
+            if (ArtScene(view, &lines)) {
+                view->bgNativeMask = 0;
+                view->bgRepeatMask = 0x0F;
+            }
         } else if (door != NULL) {
             view->bgNativeMask = 0;
             view->bgRepeatMask = 0x0F;
@@ -849,7 +1117,7 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         } else if ((view->frameDispcnt & 7u) == 1u)
             view->affinePicture = VortexPicture((uint16_t)(lines.io[0x0C] | lines.io[0x0D] << 8),
                                                 &view->affinePictureVersion);
-        CentreOam(view->memory.oam_mem, lines.centred == PORT_CENTRED_RIDE);
+        CentreOam(view->memory.oam_mem, lines.centred, shift);
         if (door != NULL && Settings3dsGet()->aiArt)
             DoorWario(view->frameDispcnt);
         view->memory.oam_mem = sOamCentred;
@@ -876,6 +1144,8 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
         view->objHidden = sObjParked;
         ZoomLayers(view, &lines, contentX, contentY);
     }
+    if ((view->frameDispcnt & 7u) == 4u)
+        BitmapScene(view);
 }
 
 static void DrawTop(C3D_RenderTarget *target, C3D_Tex *texture, const PpuGpu3DSFrameView *view, bool wide)
