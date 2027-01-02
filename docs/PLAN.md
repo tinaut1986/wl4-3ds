@@ -118,8 +118,9 @@ Read this first in every session. Rules and repository layout: [`CLAUDE.md`](../
   repeats; the sky's first row is plain and goes on up, the ground's rows 18-19 repeat below, both
   written in VRAM map rows the GBA's screen never reaches (`PortIntroRideMaps`); the city's map
   lacks the lines above its first and below the road, which are plain colours found elsewhere in it
-  (`RideScroll`, `video_3ds.c`). The rocks are whole at their base, so they just stand on the new
-  ground. The car and the rocks come in and go out at the view's edges (`src/cutscenes.c`, only
+  (`RideScroll`, `video_3ds.c`). The rocks ended in a straight line at the GBA's bottom edge
+  (owner): each gets a base made at run time from its own last rows, mirrored and rounded
+  (`RideRocks`). The car and the rocks come in and go out at the view's edges (`src/cutscenes.c`, only
   while it is drawn wide). With Full View off the game's memory is the same but for those map rows.
   The other scenes, still 240x160: the logo and the cat in the crack have black sides already; the
   car in the dark has more picture on the right; the beams of light, the car with its headlights

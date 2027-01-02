@@ -787,6 +787,189 @@ static void CentreOam(const uint16_t *oam, int scene, int shift)
     }
 }
 
+// The ride's rocks end in a straight line at the GBA's bottom edge. Each gets a base below it, made from
+// its own pixels: the last rows mirrored downwards, so its cracks go on, to a depth that is rounded at
+// the sides and uneven in the middle, closed with its dark line and the light one outside it. They are
+// rows 160-167, in the 22 OBJ tiles the scene leaves free, and row 159 (the line) is drawn over in the
+// rocks' tiles; all in the VRAM copy.
+enum { ROCKS = 4, ROCK_TILES = 22, ROCK_FREE_TILE = 0x1CA, ROCK_LINE = 159, ROCK_TOP = 144, ROCK_ROWS = 24, ROCK_WIDTH = 64 };
+enum { ROCK_LIGHT = 12, ROCK_DARK = 13, ROCK_FILL = 10 };
+
+struct RockPiece {
+    uint8_t rock, dx, y, cols, rows;
+    uint16_t tile;
+};
+
+static const struct RockPiece kRockPieces[] = {
+    { 0, 0, 136, 2, 2, 0x0CE }, { 0, 16, 136, 1, 2, 0x0D0 }, { 0, 24, 136, 1, 1, 0x078 }, { 0, 24, 144, 1, 1, 0x079 },
+    { 0, 0, 152, 4, 1, 0x0EA }, { 1, 0, 128, 4, 2, 0x118 },  { 1, 32, 128, 1, 2, 0x11C }, { 1, 0, 144, 2, 2, 0x11D },
+    { 1, 16, 144, 1, 2, 0x11F }, { 1, 24, 144, 4, 2, 0x140 }, { 2, 8, 128, 4, 2, 0x097 }, { 2, 0, 144, 4, 2, 0x09B },
+    { 2, 32, 144, 1, 2, 0x09F }, { 3, 0, 128, 4, 2, 0x08E },  { 3, 0, 144, 4, 2, 0x092 }, { 3, 32, 144, 1, 2, 0x096 },
+};
+static const struct {
+    uint8_t depth, cols, firstTile;
+} kRockBases[ROCKS] = { { 6, 4, 0 }, { 7, 8, 4 }, { 7, 5, 12 }, { 7, 5, 17 } };
+
+static uint8_t sRockTiles[ROCK_TILES * 32];
+static uint8_t sRockLine[ROCKS][ROCK_WIDTH];  // row 159 of each rock, 0 where it is left as it is
+static uint32_t sRockDigest;
+
+static uint8_t *RockPixel(uint8_t *obj, const struct RockPiece *piece, int x, int y)
+{
+    return obj + ((piece->tile + (unsigned int)(y / 8 * 32 + x / 8)) & 0x3FFu) * 32u + (unsigned int)((y & 7) * 4 + (x & 7) / 2);
+}
+
+static void RockBuild(uint8_t *obj, unsigned int rock)
+{
+    static const uint8_t kUneven[16] = { 0, 1, 1, 0, 2, 2, 1, 0, 1, 2, 1, 1, 0, 0, 1, 2 };
+    uint8_t px[ROCK_ROWS][ROCK_WIDTH];
+    int depth[ROCK_WIDTH + 2], first = ROCK_WIDTH, last = -1, x, y, j, n;
+    const int line = ROCK_LINE - ROCK_TOP;
+    unsigned int i;
+
+    memset(px, 0, sizeof(px));
+    memset(depth, 0, sizeof(depth));
+    for (i = 0; i < sizeof(kRockPieces) / sizeof(kRockPieces[0]); i++) {
+        const struct RockPiece *piece = &kRockPieces[i];
+
+        if (piece->rock != rock)
+            continue;
+        for (y = 0; y < piece->rows * 8; y++)
+            for (x = 0; x < piece->cols * 8; x++) {
+                const int row = piece->y + y - ROCK_TOP;
+                const uint8_t p = (uint8_t)((*RockPixel(obj, piece, x, y) >> ((x & 1) * 4)) & 0xFu);
+
+                if (row >= 0 && p != 0 && px[row][piece->dx + x] == 0)
+                    px[row][piece->dx + x] = p;
+            }
+    }
+    for (x = 0; x < ROCK_WIDTH; x++)
+        if (px[line - 1][x] != 0) {
+            if (first > x)
+                first = x;
+            last = x;
+        }
+    n = last - first + 1;
+    for (x = first; x <= last; x++) {
+        const float t = (float)(2 * (x - first) + 1 - n) / (float)n;
+        const float d = (float)kRockBases[rock].depth * sqrtf(1.0f - t * t * t * t);
+
+        depth[x + 1] = (int)(d + 0.5f);
+        if (d > 3.0f)
+            depth[x + 1] -= kUneven[((unsigned int)(x - first) / 4u + rock * 5u) & 15u];
+        if (depth[x + 1] < 0)
+            depth[x + 1] = 0;
+    }
+    for (x = first; x <= last; x++) {
+        const int d = depth[x + 1];
+        int open = d;
+
+        if (open > depth[x])
+            open = depth[x];
+        if (open > depth[x + 2])
+            open = depth[x + 2];
+        for (j = 0; j <= d; j++) {
+            uint8_t p = px[line - 2 - j][x];
+
+            if (p == 0 || p == ROCK_LIGHT)
+                p = ROCK_FILL;
+            px[line + j][x] = j > open || j == d ? ROCK_DARK : p;
+        }
+        if (d >= 2)
+            px[line + d - 1][x] = ROCK_DARK;
+    }
+    for (x = 0; x < ROCK_WIDTH; x++)
+        sRockLine[rock][x] = x >= first && x <= last ? px[line][x] : 0;
+    for (y = line + 1; y < ROCK_ROWS; y++)
+        for (x = 0; x < kRockBases[rock].cols * 8; x++) {
+            uint8_t p = px[y][x];
+
+            if (p == 0 && ((px[y - 1][x] != 0 && px[y - 1][x] != ROCK_LIGHT) ||
+                           (x > 0 && px[y][x - 1] != 0 && px[y][x - 1] != ROCK_LIGHT) ||
+                           (x + 1 < ROCK_WIDTH && px[y][x + 1] != 0 && px[y][x + 1] != ROCK_LIGHT)))
+                p = px[y][x] = ROCK_LIGHT;
+            sRockTiles[(kRockBases[rock].firstTile + x / 8) * 32 + (y - line - 1) * 4 + (x & 7) / 2] |=
+                (uint8_t)(p << ((x & 1) * 4));
+        }
+}
+
+// After CentreOam, over the game's OAM: the bases of the rocks in sight, as more sprites.
+static void RideRocks(PpuGpu3DSFrameView *view, const uint16_t *oam)
+{
+    uint8_t *obj = sDoorVram + 0x10000;
+    uint32_t digest = 2166136261u;
+    unsigned int i, k, slot = 127;
+    int left[ROCKS];
+    int x;
+
+    memcpy(sDoorVram, (const uint8_t *)WL4_3DS_VRAM_HOST, sizeof(sDoorVram));
+    view->memory.vram = sDoorVram;
+    if (view->frameDispcnt & 0x40u)
+        return;
+    for (i = 0; i < ROCK_TILES * 32; i++)
+        if (obj[ROCK_FREE_TILE * 32 + i] != 0)
+            return;
+    for (i = 0; i < ROCKS; i++)
+        left[i] = 0x7FFF;
+    for (k = 0; k < 128; k++) {
+        const uint16_t *entry = &oam[k * 4];
+
+        if ((entry[0] & 0x300u) == 0x200u || (entry[2] >> 12) != 3u)
+            continue;
+        for (i = 0; i < sizeof(kRockPieces) / sizeof(kRockPieces[0]); i++)
+            if ((entry[2] & 0x3FFu) == kRockPieces[i].tile && (entry[0] & 0xFFu) == kRockPieces[i].y) {
+                x = entry[1] & 0x1FF;
+                left[kRockPieces[i].rock] = (x >= 344 ? x - 512 : x) - kRockPieces[i].dx;
+            }
+    }
+    for (i = 0; i < sizeof(kRockPieces) / sizeof(kRockPieces[0]); i++)
+        for (k = 0; k < kRockPieces[i].rows; k++)
+            digest = ArtDigest(digest, obj + (kRockPieces[i].tile + k * 32u) * 32u, kRockPieces[i].cols * 32u);
+    if (digest != sRockDigest) {
+        memset(sRockTiles, 0, sizeof(sRockTiles));
+        for (i = 0; i < ROCKS; i++)
+            RockBuild(obj, i);
+        sRockDigest = digest;
+    }
+    memcpy(obj + ROCK_FREE_TILE * 32, sRockTiles, sizeof(sRockTiles));
+    for (i = 0; i < sizeof(kRockPieces) / sizeof(kRockPieces[0]); i++) {
+        const struct RockPiece *piece = &kRockPieces[i];
+
+        if (piece->y + piece->rows * 8 != ROCK_LINE + 1)
+            continue;
+        for (x = 0; x < piece->cols * 8; x++) {
+            const uint8_t p = sRockLine[piece->rock][piece->dx + x];
+            uint8_t *at = RockPixel(obj, piece, x, piece->rows * 8 - 1);
+
+            if (p != 0)
+                *at = (uint8_t)((*at & (0xF0u >> ((x & 1) * 4))) | p << ((x & 1) * 4));
+        }
+    }
+    for (i = 0; i < ROCKS; i++) {
+        unsigned int column = 0;
+
+        while (left[i] != 0x7FFF && column < kRockBases[i].cols) {
+            const unsigned int cols = kRockBases[i].cols - column >= 4u ? 4u : 1u;  // 32x8 or 8x8
+            uint16_t *entry;
+
+            x = left[i] + (int)column * 8 + (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2;
+            if (x > -32 && x < PORT_VIEW_FULL_WIDTH) {
+                while (slot > 0 && !sObjParked[slot] && (sOamCentred[slot * 4] & 0x300u) != 0x200u)
+                    slot--;
+                if (slot == 0)
+                    return;
+                entry = &sOamCentred[slot * 4];
+                entry[0] = (uint16_t)((cols == 4u ? 0x4000u : 0u) | (ROCK_LINE + 1 + (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2));
+                entry[1] = (uint16_t)((cols == 4u ? 0x4000u : 0u) | (x & 0x1FF));
+                entry[2] = (uint16_t)(0x3000u | (ROCK_FREE_TILE + kRockBases[i].firstTile + column));
+                sObjParked[slot] = 0;
+                sObjYNegative[slot] = 0;
+            }
+            column += cols;
+        }
+    }
+}
+
 // The door opening's Wario: one 64x64 sprite of his back, scaled as he walks in, whose art stops at
 // his shoulders (the GBA's bottom edge hid the rest). Its continuation (door_art.c, made with a
 // generative AI, PLAN D20) is drawn as more sprites with his matrix, each placed where its part of
@@ -1118,6 +1301,8 @@ static void FillView(PpuGpu3DSFrameView *view, bool wide)
             view->affinePicture = VortexPicture((uint16_t)(lines.io[0x0C] | lines.io[0x0D] << 8),
                                                 &view->affinePictureVersion);
         CentreOam(view->memory.oam_mem, lines.centred, shift);
+        if (lines.centred == PORT_CENTRED_RIDE)
+            RideRocks(view, view->memory.oam_mem);
         if (door != NULL && Settings3dsGet()->aiArt)
             DoorWario(view->frameDispcnt);
         view->memory.oam_mem = sOamCentred;
