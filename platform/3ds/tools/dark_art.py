@@ -3,10 +3,12 @@
 
 usage: dark_art.py <out.c>
 
-The game's picture stops at the bars: the light on the floor is cut 8 pixels down and the tail light
+The game's picture stops at the bars and at its column 240: the light on the floor is cut 8 pixels down and the tail light
 24 pixels up. Both go on here by rule, in the palette entries the game draws them with; nothing is read from
 the ROM. The floor's light lies between two soft edges that get closer to the right and ends where they
 meet; the tail light is closed with a round top.
+The car's other rear wheel is a black tyre
+in the strip of light under the car.
 """
 
 import math
@@ -19,6 +21,8 @@ BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 FLOOR_TOP, FLOOR_ROWS, FLOOR_COLS = 144, 2, 32
 TAIL_LEFT, TAIL_TOP, TAIL_ROWS, TAIL_COLS, TAIL_HEIGHT = 200, 0, 2, 2, 12
 RED, EDGE = 13, 15
+WHEEL_LEFT, WHEEL_TOP, WHEEL_ROWS, WHEEL_COLS = 248, 120, 2, 4
+BLACK, DIM = 14, 2
 
 
 def floor(x, y, ramp=RAMPS[-1]):
@@ -37,6 +41,14 @@ def tail(x, y):
     return RED if off < half - 0.4 else EDGE if off < half + 0.9 else 0
 
 
+def wheel(x, y):
+    off, down = abs(x - 263.5), y - 124              # a tyre 26 wide with round corners, down to the ground
+    half = 13 if down <= 0 else 13 - 6 * (1 - math.sqrt(max(0, 1 - (down / 12) ** 2)))
+    if off <= half:
+        return DIM if y >= 127 and off > half - 1 else BLACK
+    return 0 if 127 <= y <= 133 else BLACK
+
+
 def tiles(pixel, x0, y0, cols, rows):
     return [[sum(pixel(x0 + c * 8 + x, y0 + r * 8 + y) << (x * 4) for x in range(8)) for y in range(8)]
             for r in range(rows) for c in range(cols)]
@@ -48,7 +60,8 @@ def main():
     for name, size, data in (
             ('gDarkFloorTiles', 'DARK_FLOOR_STEPS * DARK_FLOOR_TILES',
              sum((tiles(lambda x, y: floor(x, y, ramp), -8, FLOOR_TOP, FLOOR_COLS, FLOOR_ROWS) for ramp in RAMPS), [])),
-            ('gDarkTailTiles', 'DARK_TAIL_ROWS * DARK_TAIL_COLS', tiles(tail, TAIL_LEFT, TAIL_TOP, TAIL_COLS, TAIL_ROWS))):
+            ('gDarkTailTiles', 'DARK_TAIL_ROWS * DARK_TAIL_COLS', tiles(tail, TAIL_LEFT, TAIL_TOP, TAIL_COLS, TAIL_ROWS)),
+            ('gDarkWheelTiles', 'DARK_WHEEL_ROWS * DARK_WHEEL_COLS', tiles(wheel, WHEEL_LEFT, WHEEL_TOP, WHEEL_COLS, WHEEL_ROWS))):
         out.write('\nconst uint32_t %s[%s][8] = {\n' % (name, size))
         for t in data:
             out.write('    { ' + ', '.join('0x%08X' % v for v in t) + ' },\n')

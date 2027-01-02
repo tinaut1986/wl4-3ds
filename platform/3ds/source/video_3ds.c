@@ -659,7 +659,8 @@ static bool CrackScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *
 static bool DarkScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *lines)
 {
     enum { LEFT = (PORT_VIEW_FULL_WIDTH - PORT_SCREEN_WIDTH) / 2, TOP = (PORT_VIEW_FULL_HEIGHT - PORT_SCREEN_HEIGHT) / 2 };
-    enum { ROAD_ROW = 17, BLACK_ROW = 18, BODY_ROW = 8, LAST = 29, ROAD_COLUMN = 40, FLOOR = 0x180, TAIL = FLOOR + DARK_FLOOR_TILES };
+    enum { ROAD_ROW = 17, BLACK_ROW = 18, BODY_ROW = 8, LAST = 29, ROAD_COLUMN = 40, FLOOR = 0x180, TAIL = FLOOR + DARK_FLOOR_TILES,
+           WHEEL = TAIL + DARK_TAIL_ROWS * DARK_TAIL_COLS, LIGHT_ROWS = 5, LIGHT_COLS = 3, LIGHT2_LEFT = 33 };
     static const uint16_t kSteps[DARK_FLOOR_STEPS] = { 0x109, 0x0C7, 0x0DE, 0x0F2 };
     const uint8_t *mid = lines->io + (PORT_VIEW_FULL_HEIGHT / 2) * PPU_LINES_3DS_ROW;
     const int hofs = ((mid[0x10] | mid[0x11] << 8) & 0x1FF) - 512;
@@ -698,6 +699,17 @@ static bool DarkScene(PpuGpu3DSFrameView *view, const struct PpuLines3dsFrame *l
     for (r = 0; r < DARK_TAIL_ROWS; r++)
         for (c = 0; c < DARK_TAIL_COLS; c++)
             body[(DARK_TAIL_TOP + r) * 32 + DARK_TAIL_LEFT + c] = (uint16_t)(TAIL + r * DARK_TAIL_COLS + c);
+    // The other side of the car's back: the same light turned round, and the wheel.
+    memcpy(sDoorVram + WHEEL * 32, gDarkWheelTiles, sizeof(gDarkWheelTiles));
+    for (r = 0; r < LIGHT_ROWS; r++)
+        for (c = 0; c < LIGHT_COLS; c++)
+            body[0x400 + r * 32 + ((LIGHT2_LEFT + LIGHT_COLS - 1 - c) & 31)] = body[r * 32 + DARK_TAIL_LEFT + c] ^ 0x400;
+    for (r = 0; r < DARK_WHEEL_ROWS; r++)
+        for (c = 0; c < DARK_WHEEL_COLS; c++) {
+            const int at = DARK_WHEEL_LEFT + c;
+
+            road[(at >> 5) * 0x400 + (DARK_WHEEL_TOP + r) * 32 + (at & 31)] = (uint16_t)(WHEEL + r * DARK_WHEEL_COLS + c);
+        }
     for (c = 0; c < 32; c++) {
         for (r = PORT_SCREEN_HEIGHT / 8; r < (PORT_SCREEN_HEIGHT + TOP) / 8; r++)
             road[r * 32 + c] = road[0x400 + r * 32 + c] = black;
